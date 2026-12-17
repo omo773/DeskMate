@@ -97,7 +97,7 @@ def place_mini(rect: list, scale: float) -> None:
     area = wintypes.RECT()
     ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0)  # SPI_GETWORKAREA
     x, y, w, h = rect
-    cw, ch = int(360 * scale), int((area.bottom - area.top) * 0.5)
+    cw, ch = int(380 * scale), int((area.bottom - area.top) * 0.66)  # สูงขึ้น อ่านได้ทีละหลายบรรทัด
     gap = int(8 * scale)
     left = x - cw - gap
     if left < area.left:  # ชิดขอบซ้าย: ไปเปิดฝั่งขวาแทน
