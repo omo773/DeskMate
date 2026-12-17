@@ -13,6 +13,8 @@ New-Item -ItemType Directory -Force $out, "$out\godot", "$out\pet", "$out\notes"
 Copy-Item dist\Demak.exe $out
 if (-not (Test-Path "engine\llama-server.exe")) { Write-Host "หยุด: ไม่มีโฟลเดอร์ engine (ตัวรันสมอง)"; exit 1 }
 Copy-Item engine "$out\engine" -Recurse
+# 🎤 ตัวฟังเสียง (9 MB) ใส่ไปด้วย ส่วนสมองฟังเสียง (models\ggml-large-v3-turbo-q5_0.bin 574 MB) ยังไม่ใส่ ยังไม่มีปุ่มโหลดเอง
+if (Test-Path "ear\whisper-server.exe") { Copy-Item ear "$out\ear" -Recurse }
 # 1.5) โค้ดเดแม็ก (Demak.exe อ่านโค้ดจากโฟลเดอร์ app ทุกครั้งที่เปิด คนที่ได้ไปแก้เองได้ ไม่ต้องสร้างแอปใหม่)
 New-Item -ItemType Directory -Force "$out\app" | Out-Null
 Get-ChildItem *.py -Exclude "make_*.py", "launcher.py" | Copy-Item -Destination "$out\app"
@@ -58,6 +60,7 @@ Quest = เควสต์
 ของที่ใช้ทำเดแม็ก (แจกต่อได้ฟรี)
 - สมอง: Qwen3.5 4B ของ Qwen (สัญญาอนุญาต Apache 2.0)
 - ตัวรันสมอง: llama.cpp (สัญญาอนุญาต MIT ดูไฟล์ใน engine)
+- ตัวฟังเสียง: whisper.cpp (สัญญาอนุญาต MIT ดูไฟล์ใน ear) สมองฟังเสียง Whisper ของ OpenAI (MIT)
 
 อยากแก้หรือเพิ่มความสามารถเอง: โค้ดของเดแม็กอยู่ในโฟลเดอร์ app แก้แล้วปิด-เปิดเดแม็กใหม่ได้เลย
 

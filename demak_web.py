@@ -45,7 +45,8 @@ def push_event(kind: str, text: str = "") -> None:
 
 
 # ---------- สวิตช์เปิด/ปิดแต่ละฟังก์ชัน (หน้า ⚙️ ตั้งค่า) ----------
-FEATURES = {"web": True, "teach": True, "eye": True, "trans": True, "rate": True, "notes": True, "mini": True}
+FEATURES = {"web": True, "teach": True, "eye": True, "trans": True, "rate": True, "notes": True, "mini": True,
+            "mic": True}
 
 
 def features() -> dict:
@@ -300,7 +301,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
+        if self.path == "/listen":
+            # 🎤 เสียงโอม (WAV) → ข้อความ ใส่ในช่องพิมพ์ให้
+            import ear
+
+            wav = self.rfile.read(length)
+            try:
+                self._json({"text": ear.hear(wav)})
+            except Exception as e:
+                self._json({"error": str(e) if isinstance(e, ear.EarError) else f"ฟังไม่สำเร็จ: {type(e).__name__}"})
+            return
         data = json.loads(self.rfile.read(length) or b"{}")
+
+        if self.path == "/listen/warm":
+            # เพิ่งกด 🎤: เปิดตัวฟังเสียงรอไว้ระหว่างที่โอมพูด
+            import ear
+
+            ear.warm()
+            self._json({"ok": ear.ready()})
+            return
 
         if self.path == "/reset":
             with lock:
