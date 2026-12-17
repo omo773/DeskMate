@@ -7,6 +7,7 @@
 
 import json
 import os
+import re
 import sys
 import threading
 import webbrowser
@@ -461,7 +462,7 @@ class Handler(BaseHTTPRequestHandler):
             if not data.get("if_enabled") or load_settings().get("voice", True):
                 name = str(data.get("voice") or load_settings().get("voice_name", voice.DEFAULT_VOICE))
                 try:
-                    audio, mime, used = voice.speak_ex(str(data.get("text", "")), name)
+                    audio, mime, used = voice.speak_cached(str(data.get("text", "")), name)
                 except Exception:
                     audio = b""
             # X-Voice-Used = เสียงที่ใช้จริง (ถ้าเสียงที่เลือกล่ม จะเป็นเสียงสำรอง) ชื่อเป็นภาษาอังกฤษล้วน ใส่ใน header ได้
@@ -593,6 +594,7 @@ class Handler(BaseHTTPRequestHandler):
                             reply = reply.split(REPLACE)[-1]
                 except Exception as e:
                     reply += f"\n[ผิดพลาด: {type(e).__name__}]"
+            prefetch_voice(reply)
             self._send(200, reply.encode(), "text/plain; charset=utf-8")
             return
 
@@ -606,15 +608,30 @@ class Handler(BaseHTTPRequestHandler):
             history[:] = load_history()
             try:
                 extra = PET_STYLE if data.get("short") else ""  # ร่างเล็ก (เช่น Godot) ขอคำตอบสั้น
+                reply = ""
                 for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill")):
+                    reply += piece
                     self.wfile.write(piece.encode())
                     self.wfile.flush()
+                prefetch_voice(reply.split(REPLACE)[-1])
             except ollama.ResponseError as e:
                 self.wfile.write(f"\n[ผิดพลาดจาก Ollama: {e.error}]".encode())
             except ConnectionError:
                 self.wfile.write("\n[เชื่อมต่อ Ollama ไม่ได้ — เปิดโปรแกรม Ollama ก่อนนะครับ]".encode())
             except (BrokenPipeError, ConnectionResetError):
                 pass  # ผู้ใช้ปิดหน้าเว็บกลางคัน
+
+
+def prefetch_voice(reply: str) -> None:
+    """🔊 คำตอบเสร็จแล้ว: เริ่มทำเสียงทุกท่อนเลย (ก่อนหน้าแชท/ร่างจะมาขอ) เดแม็กจะเริ่มพูดเร็วขึ้น"""
+    s = load_settings()
+    if not s.get("voice", True) or not reply.strip() or reply.lstrip().startswith("["):
+        return
+    said = re.sub(r"^🔎[^\n]*\n+", "", reply.split(REPLACE)[-1])
+    try:
+        voice.prefetch(said, s.get("voice_name", voice.DEFAULT_VOICE))
+    except Exception:
+        pass
 
 
 def copy_to_clipboard(text: str) -> bool:

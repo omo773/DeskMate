@@ -193,6 +193,73 @@ def eleven_status() -> str:
 FEMALE_BACKUP = ["en-US-AvaMultilingualNeural+high", "en-US-EmmaMultilingualNeural+higher"]
 
 
+async def _edge_race(text: str, voice: str) -> bytes:
+    """ขอเสียงจาก Edge ถ้า 2.5 วิ ยังไม่มา ขอซ้ำอีกทางแข่งกัน เอาอันที่มาก่อน
+    (เสียง Ava/Emma ปกติ 1.5–4 วิ แต่บางครั้งค้างไป 15 วิ ขอซ้ำแล้วมักได้เร็วกว่า)"""
+    tasks = {asyncio.create_task(_edge(text, voice))}
+    done, _ = await asyncio.wait(tasks, timeout=2.5)
+    if not done:
+        tasks.add(asyncio.create_task(_edge(text, voice)))
+    error = None
+    try:
+        while tasks:
+            done, tasks = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for d in done:
+                if d.exception():
+                    error = d.exception()
+                elif d.result():
+                    return d.result()
+        if error:
+            raise error
+        return b""
+    finally:
+        for x in tasks:
+            x.cancel()
+
+
+# ---------- ทำเสียงล่วงหน้า: คำตอบเสร็จปุ๊บ ทำเสียงทุกท่อนพร้อมกันเลย ไม่ต้องรอหน้าแชท/ร่างมาขอทีละท่อน ----------
+_made: dict = {}
+_made_order: list = []
+
+
+def _pool():
+    import concurrent.futures
+
+    if not hasattr(_pool, "p"):
+        _pool.p = concurrent.futures.ThreadPoolExecutor(6, thread_name_prefix="voice")
+    return _pool.p
+
+
+def _job(part: str, voice: str):
+    import threading
+
+    key = (clean_for_speech(part), voice)
+    with _made_lock:
+        job = _made.get(key)
+        if job is None or (job.done() and (job.exception() or not job.result()[0])):
+            job = _made[key] = _pool().submit(speak_ex, part, voice)
+            _made_order.append(key)
+            while len(_made_order) > 60:
+                _made.pop(_made_order.pop(0), None)
+    return job
+
+
+import threading as _threading  # noqa: E402
+
+_made_lock = _threading.Lock()
+
+
+def prefetch(text: str, voice: str = DEFAULT_VOICE) -> None:
+    """เริ่มทำเสียงทุกท่อนของคำตอบไว้ก่อน (ทำพร้อมกัน)"""
+    for part in split_for_speech(text):
+        _job(part, voice)
+
+
+def speak_cached(text: str, voice: str = DEFAULT_VOICE) -> tuple[bytes, str, str]:
+    """เหมือน speak_ex แต่ถ้าเคยเริ่มทำเสียงท่อนนี้ไว้แล้ว รอผลอันเดิม ไม่ทำใหม่"""
+    return _job(text, voice).result(timeout=60)
+
+
 def _fallbacks(voice: str) -> list[str]:
     """ลำดับเสียงที่จะลอง: เสียงที่เลือก -> เสียงเพศเดียวกันสำรอง -> ภัทร (ไม่ต้องต่อเน็ต)
     เสียงผู้หญิง (โอมเลือก): Ava แหลมขึ้น -> Emma แหลมมาก -> ภัทร (ภัทรเป็นเสียงผู้ชาย ใช้เป็นทางสุดท้ายเท่านั้น)"""
@@ -231,7 +298,7 @@ def speak_ex(text: str, voice: str = DEFAULT_VOICE) -> tuple[bytes, str, str]:
             continue
         for i in range(TRIES.get(base, 2)):
             try:
-                mp3 = asyncio.run(asyncio.wait_for(_edge(text, name), timeout=wait))
+                mp3 = asyncio.run(asyncio.wait_for(_edge_race(text, name), timeout=wait + 4))
                 if mp3:
                     _down.pop(base, None)
                     return mp3, "audio/mpeg", name
