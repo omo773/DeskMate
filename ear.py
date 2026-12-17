@@ -22,7 +22,7 @@ SERVER_EXE = EAR_DIR / "whisper-server.exe"
 MODEL = APP_DIR / "models" / "ggml-large-v3-turbo-q5_0.bin"
 IDLE = 600
 # บอกตัวฟังเสียงล่วงหน้าว่าคุยเรื่องอะไร คำพวกนี้จะฟังถูกบ่อยขึ้น
-PROMPT = "คุยกับเดแม็ก เรื่องเกม Godot เหมา"
+PROMPT = "สวัสดีครับ คุยกับเดแม็กเรื่องเกม Godot กับเหมา ภาษาไทย"
 # ชื่อเดแม็กที่ตัวฟังเสียงชอบได้ยินผิด
 NAME_FIX = re.compile(r"\b(?:D[\s.\-]?Ma[cxk]s?|Damex|Demac|Demak|Dmax)\b|เดม(?:และ|แม็ค|แมค|แม็ก)", re.I)
 
@@ -106,8 +106,56 @@ def _safe(fn):
         pass
 
 
+REC_DIR = EAR_DIR / "recordings"  # เก็บเสียงล่าสุด 5 อันไว้ตรวจตอนฟังผิด (อยู่ในเครื่องเท่านั้น)
+
+
+def _loud(wav: bytes) -> tuple[bytes, float]:
+    """ขยายเสียงที่เบาให้ดังพอ (ไมค์ Legion Go เบา ตัวฟังเสียงจะเดามั่วเป็นภาษาอังกฤษ) คืน (เสียงใหม่, ความดังเดิม)"""
+    import array
+
+    pcm = array.array("h", wav[44:])
+    if not pcm:
+        return wav, 0.0
+    peak = max(abs(min(pcm)), max(pcm)) / 32768
+    gain = min(20.0, 0.9 / peak) if peak > 0 else 1.0
+    if gain > 1.2:
+        pcm = array.array("h", (max(-32768, min(32767, int(v * gain))) for v in pcm))
+    return wav[:44] + pcm.tobytes(), peak
+
+
+def _keep(wav: bytes, text: str, peak: float) -> None:
+    try:
+        REC_DIR.mkdir(exist_ok=True)
+        stamp = time.strftime("%H%M%S")
+        (REC_DIR / f"{stamp}.wav").write_bytes(wav)
+        (REC_DIR / f"{stamp}.txt").write_text(f"peak={peak:.3f}\n{text}", encoding="utf-8")
+        files = sorted(REC_DIR.glob("*.wav"))
+        for old in files[:-5]:
+            old.unlink(missing_ok=True)
+            old.with_suffix(".txt").unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _thai(text: str) -> bool:
+    return any("\u0e00" <= ch <= "\u0e7f" for ch in text)
+
+
 def hear(wav: bytes) -> str:
     """เสียง (WAV 16 kHz โมโน 16 บิต) → ข้อความภาษาไทย"""
+    raw = wav
+    wav, peak = _loud(wav)
+    text = _ask(wav)
+    if text and not _thai(text) and re.search(r"[A-Za-z]{3}", text):
+        # ได้ภาษาอังกฤษ/คำอ่านแบบอังกฤษ (เช่น Savaddi) ทั้งที่สั่งภาษาไทย: ลองใหม่อีกรอบแบบให้กล้าเดามากขึ้น
+        again = _ask(wav, temperature="0.4")
+        if _thai(again):
+            text = again
+    _keep(raw, text, peak)
+    return text
+
+
+def _ask(wav: bytes, temperature: str = "0.0") -> str:
     global _used
     port = ensure()
     seconds = max(0.0, (len(wav) - 44) / 32000)
@@ -116,7 +164,8 @@ def hear(wav: bytes) -> str:
     # ฟังเฉพาะช่วงที่มีเสียงจริง (ปกติตัวฟังเสียงฟังทีละ 30 วิ เสมอ ช้ามาก): 50 ช่องต่อวินาที + เผื่อ
     audio_ctx = min(1500, int(seconds * 50) + 100)
     boundary = uuid.uuid4().hex
-    fields = {"response_format": "json", "language": "th", "audio_ctx": str(audio_ctx), "prompt": PROMPT}
+    fields = {"response_format": "json", "language": "th", "audio_ctx": str(audio_ctx), "prompt": PROMPT,
+              "temperature": temperature}
     body = b"".join(
         f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8")
         for k, v in fields.items())

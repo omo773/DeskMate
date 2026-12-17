@@ -867,7 +867,7 @@ async function startMic() {
   speakToken++; if (audio) audio.pause();  // เดแม็กหยุดพูดก่อน ไมค์จะได้ไม่อัดเสียงเดแม็กเอง
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
     statusEl.textContent = "🎤 เปิดไมค์ไม่ได้ (" + (e.name === "NotAllowedError" ? "ไม่ได้รับอนุญาต" : "ไม่เจอไมค์") + ")";
     return;
