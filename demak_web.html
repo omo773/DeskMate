@@ -258,6 +258,7 @@
   body.mini .empty { margin-top: 8vh; }
   body.mini .empty b { font-size: 17px; }
   #scopeMini.on { background: var(--accent); color: #2a1a10; border-radius: 50%; }
+  body.mini #voiceMini.off { opacity: .45; }
 </style>
 <!-- ธีมที่ผู้ใช้แต่งเอง (โฟลเดอร์ theme) มาทีหลังสุด จึงทับสีเดิมได้ -->
 <link rel="stylesheet" href="/theme.css">
@@ -273,6 +274,7 @@
     <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่เดแม็กจำไว้">📒</button>
     <button id="setBtn" class="full-only" title="ตั้งค่า: เปิด/ปิดทุกอย่าง">⚙️</button>
     <button id="scopeMini" class="mini-only" title="🎯 สโคปแปลเกม: เล็งกรอบที่บทพูด แล้วเดแม็กแปลส่งมาในแชท">🎯</button>
+    <button id="voiceMini" class="mini-only" title="เปิด/ปิดเสียงพูด">🔊</button>
     <button id="fullBtn" class="mini-only" title="เปิดแอปเต็ม">⤢</button>
     <button id="hideMini" class="mini-only" title="พับเก็บ (คลิกที่ร่างเพื่อเปิดอีกครั้ง)">–</button>
   </div>
@@ -297,6 +299,8 @@
         <span class="sw"><input type="checkbox" id="petSw"><span></span></span></label>
       <label class="row"><span class="ic">💬</span><span class="tx">กล่องแชทข้างร่าง<small>คลิกที่ร่าง แล้วแชทแบบ Messenger เด้งออกมา</small></span>
         <span class="sw"><input type="checkbox" data-f="mini"><span></span></span></label>
+      <label class="row"><span class="ic">🔊</span><span class="tx">เสียงพูด<small>เดแม็กอ่านคำตอบออกเสียง</small></span>
+        <span class="sw"><input type="checkbox" id="voiceSw"><span></span></span></label>
     </div>
     <h3>ความสามารถ <span class="muted">(ปิดแล้วจะหายจากปุ่ม ＋)</span></h3>
     <div class="group">
@@ -310,7 +314,7 @@
     </div>
     <h3>ลึกขึ้นอีกนิด</h3>
     <div class="group">
-      <div class="row" id="goModel"><span class="ic">🧩</span><span class="tx">สมองและร่าง<small id="brainName2">…</small></span><span class="go">›</span></div>
+      <div class="row" id="goModel"><span class="ic">🧩</span><span class="tx">สมอง เสียง และร่าง<small id="brainName2">…</small></span><span class="go">›</span></div>
       <div class="row" id="chipBtn"><span class="ic">🔌</span><span class="tx">ชิปตัวตน<small>ชื่อ นิสัย กฎ · คะแนน · สำรองชิป</small></span><span class="go">›</span></div>
       <div class="row" id="reset"><span class="ic">🗑️</span><span class="tx">ล้างแชท<small>โน้ตในสมุดไม่หาย</small></span><span class="go">›</span></div>
     </div>
@@ -372,6 +376,30 @@
   <div class="body">
     <p class="muted" style="margin-top:0">สมองคือตัวคิด เปลี่ยนได้ตลอด ส่วนชิป ความจำ และโน้ต ยังเป็นของ{{NAME}}เหมือนเดิม</p>
     <div id="brainList"></div>
+
+    <h3>🔊 เสียงของ{{NAME}}</h3>
+    <div class="addnote">
+      <select id="voicePick" class="pick"></select>
+      <button id="voiceTest" type="button">ลองฟัง</button>
+    </div>
+    <details id="elevenBox" style="margin:10px 0 4px">
+      <summary style="cursor:pointer">🎙️ ตั้งค่าเสียง ElevenLabs <span class="muted" id="elevenState"></span></summary>
+      <p class="muted">ใช้เสียงที่ชอบจาก ElevenLabs (เช่นใน Voice Library) ต้องสมัครแพ็กเกจเสียเงิน
+        คิดเครดิตตามจำนวนตัวอักษรที่พูด ถ้ารหัสผิด เครดิตหมด หรือเน็ตหลุด เดแม็กจะใช้เสียงเปรมวดีน่ารัก/นิวัฒน์แทนให้เอง</p>
+      <p class="muted">1) รหัส API: elevenlabs.io → Developers → API Keys → สร้างรหัส แล้ววางในช่องนี้
+        (รหัสเก็บไว้ในเครื่องนี้เท่านั้น ห้ามวางในแชทหรือให้ใครเห็น)</p>
+      <div class="addnote"><input id="elevenKey" type="password" placeholder="รหัส API ของ ElevenLabs" autocomplete="off"></div>
+      <p class="muted">2) รหัสเสียง (Voice ID): กดเพิ่มเสียงจาก Voice Library เข้า My Voices แล้วกดคัดลอก Voice ID</p>
+      <div class="addnote"><input id="elevenVoice" placeholder="เช่น 21m00Tcm4TlvDq8ikWAM" autocomplete="off"></div>
+      <p class="muted">3) รุ่นเสียง (ต้องเป็นรุ่นที่รองรับภาษาไทย)</p>
+      <select id="elevenModel" class="pick"></select>
+      <div class="chiprow">
+        <button class="solid" id="elevenSave" type="button">💾 บันทึก</button>
+        <button class="ghost" id="elevenDel" type="button">ลบรหัส</button>
+      </div>
+      <p class="muted">บันทึกแล้ว เลือกเสียง "ElevenLabs" ในช่องด้านบน แล้วกดลองฟัง</p>
+    </details>
+    <p class="muted" id="voiceStatus">เลือกแล้วจะได้ยินเสียงตัวอย่างทันที · เสียงที่ต้องต่อเน็ต ถ้าเน็ตหลุดหรือบริการไม่ตอบ จะใช้เสียง Windows แทนให้เอง</p>
 
     <h3>🎮 สมองสำหรับแปลเกม (Ctrl+Alt+T)</h3>
     <select id="transBrain" class="pick"></select>
@@ -788,9 +816,10 @@ async function sendMessage() {
   statusEl.textContent = "พร้อมคุย";
   if (!/^\[/.test(reply.trim()) && !reply.includes("[เชื่อมต่อเดแม็กไม่ได้")) attachRate(bot, text, reply);
   fetch("/history").then(r => r.json()).then(h => { histKey = keyOf(h); }).catch(() => {});  // จำว่าเห็นข้อความนี้แล้ว
-  const said = reply.replace(/^🔎[^\n]*\n+/, "");  // ข้ามบรรทัด "ค้นเน็ต: ..."
-  // กล่องแชทข้างร่าง: บอกร่างให้ทำหน้าตามอารมณ์ของคำตอบ
+  const said = reply.replace(/^🔎[^\n]*\n+/, "");  // พูดคำตอบ (ข้ามบรรทัด "ค้นเน็ต: ...")
+  // กล่องแชทข้างร่าง: ให้ร่างเป็นคนพูด ปากกับสีหน้าจะได้ขยับตาม
   if (MINI) post("/body_event", { type: "mini_reply", text: said }).catch(() => {});
+  else speak(said);
   input.focus();
 }
 
@@ -868,6 +897,58 @@ input.addEventListener("input", autosize);
 input.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
 });
+// ----- ปุ่ม 🔊 เสียงพูด (เสียงภาษาไทยของ Windows) -----
+const voiceSw = document.getElementById("voiceSw"), voiceMini = document.getElementById("voiceMini");
+let voiceOn = true;
+let audio = null;
+function paintVoice() {
+  voiceSw.checked = voiceOn;
+  voiceMini.classList.toggle("off", !voiceOn);
+  voiceMini.textContent = voiceOn ? "🔊" : "🔇";
+}
+const syncVoice = () => fetch("/voice").then(r => r.json()).then(d => { voiceOn = d.on; paintVoice(); }).catch(() => {});
+syncVoice();
+async function setVoice(on) {
+  voiceOn = on; paintVoice();
+  if (!voiceOn) { speakToken++; if (audio) audio.pause(); }
+  await post("/voice", { on: voiceOn });
+}
+voiceSw.addEventListener("change", () => setVoice(voiceSw.checked));
+voiceMini.addEventListener("click", () => setVoice(!voiceOn));
+// พูดทีละท่อน: ทำเสียงท่อนแรก (สั้น) เสร็จก็เริ่มพูดเลย ระหว่างพูดค่อยทำเสียงท่อนถัดไปรอไว้
+let speakToken = 0;
+async function fetchPart(text) {
+  try {
+    const r = await fetch("/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    return r.status === 200 ? await r.blob() : null;
+  } catch { return null; }
+}
+function playBlob(blob, token) {
+  return new Promise(resolve => {
+    if (token !== speakToken) return resolve();
+    if (audio) audio.pause();
+    audio = new Audio(URL.createObjectURL(blob));
+    audio.onended = audio.onpause = audio.onerror = () => resolve();
+    audio.play().catch(resolve);
+  });
+}
+async function speak(text) {
+  if (!voiceOn || !text.trim()) return;
+  const token = ++speakToken;  // ถ้ามีคำตอบใหม่มา ให้หยุดอ่านอันเก่า
+  if (audio) audio.pause();
+  let parts = [];
+  try {
+    parts = (await fetch("/speak_parts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }).then(r => r.json())).parts;
+  } catch { return; }
+  let next = parts.length ? fetchPart(parts[0]) : null;
+  for (let i = 0; i < parts.length; i++) {
+    const blob = await next;
+    if (token !== speakToken) return;
+    next = i + 1 < parts.length ? fetchPart(parts[i + 1]) : null;  // ทำท่อนถัดไปรอไว้ระหว่างพูด
+    if (blob) await playBlob(blob, token);
+  }
+}
+
 // ----- ปุ่ม 🤖 เดแม็กตัวเดิน -----
 const petSw = document.getElementById("petSw");
 let petOn = false;
@@ -912,7 +993,7 @@ async function loadBrains() {
   document.getElementById("pullStatus").textContent = p;
   return d;
 }
-function openModel() { closeSet(); document.body.classList.add("model-open"); loadBrains(); }
+function openModel() { closeSet(); document.body.classList.add("model-open"); loadBrains(); loadVoices(); }
 function closeModel() { document.body.classList.remove("model-open"); input.focus(); }
 document.getElementById("brainPick").addEventListener("click", openModel);
 document.getElementById("closeModel").addEventListener("click", closeModel);
@@ -923,7 +1004,56 @@ document.getElementById("brainList").addEventListener("click", async e => {
   loadBrains();
   checkEngine(false);  // เลือกสมองในตัวที่ยังไม่ได้โหลด: โชว์แถบโหลด
 });
+// ----- เลือกเสียง -----
+async function loadVoices() {
+  const v = await fetch("/voice").then(r => r.json());
+  const e = v.eleven;
+  document.getElementById("elevenState").textContent = "· " + e.status;
+  document.getElementById("elevenVoice").value = e.voice_id;
+  document.getElementById("elevenKey").placeholder = e.has_key ? "มีรหัสแล้ว (ใส่ใหม่เพื่อเปลี่ยน)" : "รหัส API ของ ElevenLabs";
+  document.getElementById("elevenModel").innerHTML = e.models.map(m =>
+    `<option value="${esc(m.id)}" ${m.id === e.model ? "selected" : ""}>${esc(m.label)}</option>`).join("");
+  document.getElementById("voicePick").innerHTML = v.voices.map(x =>
+    `<option value="${esc(x.id)}" ${x.id === v.voice ? "selected" : ""}>${esc(x.label)}</option>`).join("");
+}
 document.getElementById("goModel").addEventListener("click", openModel);
+async function testVoice() {
+  // เล่นเสียงตัวอย่าง และบอกตรง ๆ ถ้าเสียงที่เลือกใช้ไม่ได้ (แอปจะใช้เสียงภัทรแทน)
+  const pick = document.getElementById("voicePick");
+  const status = document.getElementById("voiceStatus");
+  const name = pick.options[pick.selectedIndex].text.split(" (")[0];
+  status.textContent = `⏳ กำลังทำเสียง${name}...`;
+  try {
+    const r = await fetch("/speak", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: `สวัสดีครับ ผม${NAME} เสียงนี้เป็นยังไงบ้างครับ`, voice: pick.value }) });
+    if (r.status !== 200) { status.textContent = "❌ ทำเสียงไม่ได้ ลองใหม่อีกครั้ง"; return; }
+    const used = r.headers.get("X-Voice-Used") || pick.value;
+    const usedName = ([...pick.options].find(o => o.value === used)?.text || used).split(" (")[0];
+    status.textContent = used !== pick.value
+      ? `⚠️ เสียง${name}ใช้ไม่ได้ตอนนี้ (บริการไม่ตอบ) เลยใช้เสียง${usedName}แทนไปก่อน เดแม็กจะลองเสียง${name}ใหม่ทุกครั้งที่พูด`
+      : `✅ ตอนนี้ใช้เสียง${name}`;
+    if (audio) audio.pause();
+    audio = new Audio(URL.createObjectURL(await r.blob()));
+    audio.play();
+  } catch { status.textContent = "❌ ทำเสียงไม่ได้ ลองใหม่อีกครั้ง"; }
+}
+document.getElementById("voicePick").addEventListener("change", async e => {
+  await post("/voice_name", { voice: e.target.value });
+  testVoice();
+});
+document.getElementById("voiceTest").addEventListener("click", testVoice);
+async function saveEleven(del) {
+  const box = document.getElementById("elevenKey");
+  const body = { voice_id: document.getElementById("elevenVoice").value, model: document.getElementById("elevenModel").value };
+  if (del) body.key = "";
+  else if (box.value.trim()) body.key = box.value.trim();  // ช่องว่าง = ใช้รหัสเดิม
+  box.value = "";
+  const r = await post("/voice/eleven", body);
+  document.getElementById("elevenState").textContent = "· " + r.status;
+  loadVoices();
+}
+document.getElementById("elevenSave").addEventListener("click", () => saveEleven(false));
+document.getElementById("elevenDel").addEventListener("click", () => { if (confirm("ลบรหัส ElevenLabs ออกจากเครื่องนี้ไหม?")) saveEleven(true); });
 document.getElementById("transBrain").addEventListener("change", e => post("/translate_brain", { id: e.target.value }));
 document.getElementById("bodyList").addEventListener("click", async e => {
   const el = e.target.closest(".body");
@@ -1051,7 +1181,7 @@ function closeBrain() { document.body.classList.remove("brain-open"); input.focu
 document.getElementById("brainBtn").addEventListener("click", openBrain);
 document.getElementById("closeBrain").addEventListener("click", closeBrain);
 // ----- ⚙️ หน้าตั้งค่า -----
-function openSet() { document.body.classList.add("set-open"); loadFeatures(); syncPet(); }
+function openSet() { document.body.classList.add("set-open"); loadFeatures(); syncPet(); syncVoice(); }
 function closeSet() { document.body.classList.remove("set-open"); }
 document.getElementById("setBtn").addEventListener("click", openSet);
 document.getElementById("closeSet").addEventListener("click", () => { closeSet(); input.focus(); });
@@ -1064,6 +1194,7 @@ document.addEventListener("keydown", e => {
 // ----- 💬 ปุ่มบนกล่องแชทข้างร่าง -----
 document.getElementById("hideMini").addEventListener("click", () => post("/mini", { show: false }));
 document.getElementById("fullBtn").addEventListener("click", () => post("/main/show"));
+if (MINI) setInterval(syncVoice, 4000);
 
 document.getElementById("addForm").addEventListener("submit", async e => {
   e.preventDefault();
