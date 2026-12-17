@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ร่างแชทข้างอวาตาร์</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e8eaf0; --muted:#8b93a7; --accent:#7c9cff; --me:#2a3350; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#05060a; color:var(--text); font-family:"Leelawadee UI","Segoe UI",sans-serif; padding:16px; }
+  .note { max-width:900px; margin:0 auto 12px; color:var(--muted); font-size:14px; line-height:1.6; }
+  .note b { color:var(--text); }
+  /* จอคอมจำลอง 16:10 */
+  .screen { position:relative; max-width:900px; aspect-ratio:16/10; margin:0 auto; border-radius:10px; overflow:hidden;
+    background:linear-gradient(160deg,#2b3a5c,#5a4a7a 55%,#c27a6a); border:1px solid var(--line); }
+  .win { position:absolute; left:4%; top:6%; width:46%; height:58%; background:#1e1e24cc; border-radius:8px; border:1px solid #ffffff22; color:#aaa; font-size:12px; padding:10px; }
+  .taskbar { position:absolute; left:0; right:0; bottom:0; height:5.5%; background:#0b0d12ee; }
+  .avatar { position:absolute; right:3%; bottom:5.5%; height:46%; cursor:pointer; filter:drop-shadow(0 4px 10px #0007); }
+  .hint { position:absolute; right:4%; bottom:53%; background:#fff; color:#222; font-size:12px; padding:5px 9px; border-radius:10px; }
+  /* กล่องแชท Messenger */
+  .chat { position:absolute; right:27%; bottom:7.5%; width:31%; height:50%; background:var(--bg); border:1px solid var(--line);
+    border-radius:16px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 12px 30px #000a;
+    transform-origin:bottom right; transition:transform .2s, opacity .2s; }
+  .chat.closed { transform:scale(.6); opacity:0; pointer-events:none; }
+  .chat header { display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .face { width:28px; height:28px; border-radius:50%; background:#f3c9a8 url(mao_preview.png) center 18% / 260% no-repeat; border:2px solid var(--accent); }
+  .who { flex:1; line-height:1.15; font-size:13px; }
+  .who small { display:block; color:#5ad17a; font-size:10px; }
+  .hb { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; padding:4px 6px; border-radius:6px; }
+  .hb:hover { background:var(--line); color:var(--text); }
+  .log { flex:1; overflow:auto; padding:10px; display:flex; flex-direction:column; gap:6px; }
+  .m { max-width:80%; padding:6px 10px; border-radius:16px; font-size:12.5px; line-height:1.45; }
+  .me { align-self:flex-end; background:var(--accent); color:#0f1115; border-bottom-right-radius:4px; }
+  .bot { align-self:flex-start; background:var(--panel); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .time { align-self:center; color:var(--muted); font-size:10px; }
+  .typing { align-self:flex-start; color:var(--muted); font-size:12px; }
+  form { display:flex; gap:6px; padding:8px; border-top:1px solid var(--line); }
+  form input { flex:1; min-width:0; background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:16px; padding:6px 10px; font:inherit; font-size:12.5px; }
+  form button { background:var(--accent); border:0; border-radius:50%; width:30px; height:30px; cursor:pointer; color:#0f1115; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="note">
+  <b>ร่าง: แชทแบบ Messenger ข้างตัวอวาตาร์ (ยังไม่ใช่ของจริง)</b><br>
+  คลิกที่ตัวเหมา = เปิด/ปิดกล่องแชท · กล่องสูงราวครึ่งจอ เด้งออกมาข้างตัว · ประวัติแชทเดียวกับแอปหลัก ·
+  ปุ่ม <b>–</b> พับเก็บ ปุ่ม <b>⤢</b> เปิดแอปเต็ม · ลองพิมพ์แล้วกดส่งได้
+</div>
+<div class="screen">
+  <div class="win">เกม / โปรแกรมที่โอมเปิดอยู่</div>
+  <div class="hint" id="hint">คลิกผมเพื่อคุย 💬</div>
+  <img class="avatar" id="avatar" src="mao_preview.png" alt="อวาตาร์">
+  <div class="chat closed" id="chat">
+    <header>
+      <div class="face"></div>
+      <div class="who"><b>เดแม็ก</b><small>● ออนไลน์</small></div>
+      <button class="hb" title="ปิดเสียง">🔊</button>
+      <button class="hb" title="เปิดแอปเต็ม">⤢</button>
+      <button class="hb" id="min" title="พับเก็บ">–</button>
+    </header>
+    <div class="log" id="log">
+      <div class="time">วันนี้ 13:05</div>
+      <div class="m me">วันนี้ทำอะไรดี</div>
+      <div class="m bot">ลองทำด่านแรกของเกมกระโดดต่อไหมครับ 😊</div>
+    </div>
+    <form id="form">
+      <input id="inp" placeholder="พิมพ์ข้อความ..." autocomplete="off">
+      <button title="ส่ง">➤</button>
+    </form>
+  </div>
+  <div class="taskbar"></div>
+</div>
+<script>
+  const chat = document.getElementById("chat"), log = document.getElementById("log");
+  document.getElementById("avatar").onclick = () => { chat.classList.toggle("closed"); document.getElementById("hint").style.display = "none"; };
+  document.getElementById("min").onclick = () => chat.classList.add("closed");
+  document.getElementById("form").onsubmit = e => {
+    e.preventDefault();
+    const v = document.getElementById("inp").value.trim(); if (!v) return;
+    document.getElementById("inp").value = "";
+    log.insertAdjacentHTML("beforeend", `<div class="m me"></div><div class="typing">เดแม็กกำลังพิมพ์…</div>`);
+    log.querySelector(".m.me:last-of-type").textContent = v;
+    log.scrollTop = log.scrollHeight;
+    setTimeout(() => { log.querySelector(".typing").remove();
+      log.insertAdjacentHTML("beforeend", `<div class="m bot">(ตัวอย่าง) ได้เลยครับ 👍</div>`); log.scrollTop = log.scrollHeight; }, 900);
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ร่างหน้าตาเดแม็ก</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e8eaf0; --muted:#8b93a7; --accent:#7c9cff; --me:#2a3350; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#05060a; color:var(--text); font-family:"Leelawadee UI","Segoe UI",sans-serif; display:flex; justify-content:center; padding:20px 12px; gap:24px; flex-wrap:wrap; }
+  .note { max-width:300px; color:var(--muted); font-size:14px; line-height:1.6; }
+  .note b { color:var(--text); }
+  .app { width:420px; max-width:100%; height:640px; background:var(--bg); border:1px solid var(--line); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; position:relative; }
+  header { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+  .ava { width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,var(--accent),#b38cff); display:grid; place-items:center; font-size:18px; }
+  .who { flex:1; line-height:1.2; }
+  .who b { font-size:16px; }
+  .who small { display:block; color:var(--muted); font-size:12px; }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#5ad17a; margin-right:4px; }
+  .icon { background:none; border:0; color:var(--muted); font-size:20px; cursor:pointer; padding:6px; border-radius:8px; }
+  .icon:hover { background:var(--line); color:var(--text); }
+  main { flex:1; overflow:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:82%; padding:9px 12px; border-radius:14px; font-size:14px; line-height:1.5; }
+  .me { align-self:flex-end; background:var(--me); border-bottom-right-radius:4px; }
+  .bot { align-self:flex-start; background:var(--panel); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .chips { display:flex; gap:6px; padding:0 14px 8px; flex-wrap:wrap; }
+  .chip { font-size:12px; padding:3px 9px; border-radius:20px; background:var(--me); color:var(--text); border:1px solid var(--accent); cursor:pointer; }
+  .chip:hover { opacity:.7; }
+  form { display:flex; gap:8px; padding:10px 14px 14px; border-top:1px solid var(--line); position:relative; }
+  form input { flex:1; background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:12px; padding:10px 12px; font:inherit; font-size:14px; }
+  .send { background:var(--accent); color:#0f1115; border:0; border-radius:12px; padding:0 16px; font:inherit; font-weight:600; cursor:pointer; }
+  .plus { background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:12px; width:40px; font-size:20px; cursor:pointer; }
+  .menu { position:absolute; bottom:62px; left:14px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:6px; width:230px; box-shadow:0 8px 24px #0008; display:none; }
+  .menu.open { display:block; }
+  .menu button { display:flex; gap:10px; width:100%; background:none; border:0; color:var(--text); font:inherit; font-size:14px; padding:8px 10px; border-radius:8px; cursor:pointer; text-align:left; }
+  .menu button:hover { background:var(--line); }
+  .menu button small { display:block; color:var(--muted); font-size:11px; }
+  .menu button.off { display:none; }
+  /* หน้าตั้งค่า */
+  .settings { position:absolute; inset:0; background:var(--bg); display:none; flex-direction:column; }
+  .settings.open { display:flex; }
+  .settings main { gap:18px; }
+  h3 { margin:0 0 6px; font-size:12px; color:var(--muted); font-weight:600; letter-spacing:.5px; }
+  .group { background:var(--panel); border:1px solid var(--line); border-radius:12px; }
+  .row { display:flex; align-items:center; gap:12px; padding:11px 12px; border-top:1px solid var(--line); cursor:pointer; }
+  .row:first-child { border-top:0; }
+  .row .e { font-size:18px; width:24px; text-align:center; }
+  .row .t { flex:1; font-size:14px; line-height:1.3; }
+  .row .t small { display:block; color:var(--muted); font-size:12px; }
+  .row .v { color:var(--muted); font-size:13px; }
+  .sw { width:40px; height:24px; border-radius:12px; background:var(--line); position:relative; transition:.2s; flex:none; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:.2s; }
+  .on .sw { background:var(--accent); }
+  .on .sw::after { left:19px; }
+  .row.dim { opacity:.45; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="ava">🤖</div>
+    <div class="who"><b>เดแม็ก</b><small><span class="dot"></span>สมองในตัว · พร้อมคุย</small></div>
+    <button class="icon" title="สมุดโน้ต (สมองที่ 2)">📒</button>
+    <button class="icon" id="gear" title="ตั้งค่า">⚙️</button>
+  </header>
+  <main>
+    <div class="msg bot">สวัสดีครับโอม วันนี้ทำเกมอะไรอยู่ครับ 😊</div>
+    <div class="msg me">ช่วยดูโค้ดกระโดดให้หน่อย</div>
+    <div class="msg bot">ได้ครับ ลองแปะโค้ดส่วนที่กดปุ่มกระโดดมาให้ดูหน่อย 🎓</div>
+  </main>
+  <div class="chips" id="chips"></div>
+  <form onsubmit="return false">
+    <button class="plus" type="button" id="plus" title="เครื่องมือ">＋</button>
+    <input placeholder="พิมพ์คุยกับเดแม็ก...">
+    <button class="send">ส่ง</button>
+    <div class="menu" id="menu">
+      <button data-f="web">🌐<span>ค้นเน็ต<small>หาข้อมูลล่าสุดก่อนตอบ</small></span></button>
+      <button data-f="teach">🎓<span>โหมดครูทำเกม<small>ใบ้ทีละขั้น ไม่เฉลยทั้งหมด</small></span></button>
+      <button data-f="eye">👁️<span>อ่านจอ<small>ดูหน้าจอแล้วตอบ</small></span></button>
+      <button data-f="trans">🎮<span>แปลเกมตอนนี้<small>หรือกด Ctrl+Alt+T</small></span></button>
+    </div>
+  </form>
+
+  <div class="settings" id="settings">
+    <header>
+      <button class="icon" id="back" title="กลับ">←</button>
+      <div class="who"><b>ตั้งค่า</b><small>แตะสวิตช์เพื่อเปิด/ปิดแต่ละอย่าง</small></div>
+    </header>
+    <main>
+      <div>
+        <h3>ร่างกาย</h3>
+        <div class="group">
+          <div class="row on" data-f="body"><span class="e">🧍</span><span class="t">ร่างบนจอ<small>เหมา (Live2D) · Ctrl+Alt+D</small></span><span class="sw"></span></div>
+          <div class="row on" data-f="voice"><span class="e">🔊</span><span class="t">เสียงพูด<small>นิวัฒน์</small></span><span class="sw"></span></div>
+          <div class="row on" data-f="walk"><span class="e">🚶</span><span class="t">เดินไปมาบนจอ</span><span class="sw"></span></div>
+        </div>
+      </div>
+      <div>
+        <h3>ความสามารถ</h3>
+        <div class="group">
+          <div class="row on" data-f="web"><span class="e">🌐</span><span class="t">ค้นเน็ต</span><span class="sw"></span></div>
+          <div class="row on" data-f="teach"><span class="e">🎓</span><span class="t">โหมดครูทำเกม</span><span class="sw"></span></div>
+          <div class="row on" data-f="eye"><span class="e">👁️</span><span class="t">อ่านจอ</span><span class="sw"></span></div>
+          <div class="row on" data-f="trans"><span class="e">🎮</span><span class="t">แปลเกม<small>ปุ่มลัด Ctrl+Alt+T</small></span><span class="sw"></span></div>
+          <div class="row on" data-f="rate"><span class="e">👍</span><span class="t">ให้คะแนนคำตอบ<small>เดแม็กเรียนรู้จาก 👍👎</small></span><span class="sw"></span></div>
+          <div class="row on" data-f="notes"><span class="e">📒</span><span class="t">สมุดโน้ต (สมองที่ 2)</span><span class="sw"></span></div>
+        </div>
+      </div>
+      <div>
+        <h3>ลึกขึ้นอีกนิด</h3>
+        <div class="group">
+          <div class="row"><span class="e">🧩</span><span class="t">สมอง</span><span class="v">สมองในตัว ›</span></div>
+          <div class="row"><span class="e">🔌</span><span class="t">ชิปตัวตน<small>ชื่อ นิสัย กฎ · สำรองชิป</small></span><span class="v">›</span></div>
+          <div class="row"><span class="e">🗑️</span><span class="t">ล้างแชท</span><span class="v">›</span></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="note">
+  <b>ร่างหน้าตาใหม่ (ยังไม่ใช่แอปจริง)</b><br><br>
+  • หัวแอปเหลือแค่ 2 ปุ่ม: 📒 สมุดโน้ต และ ⚙️ ตั้งค่า<br>
+  • เครื่องมือ (ค้นเน็ต ครู อ่านจอ แปลเกม) ย้ายไปอยู่ในปุ่ม ＋ ข้างช่องพิมพ์ ตัวที่เปิดอยู่จะขึ้นเป็นป้ายเล็ก ๆ เหนือช่องพิมพ์ กดป้ายเพื่อปิด<br>
+  • ⚙️ ตั้งค่า = หน้าเดียวรวมสวิตช์เปิด/ปิดทุกฟังก์ชัน<br>
+  • ฟังก์ชันไหนปิดในตั้งค่า จะหายไปจากเมนู ＋ ด้วย<br><br>
+  ลองกด ⚙️ แล้วปิดสวิตช์ดู จากนั้นกลับมากด ＋
+</div>
+
+<script>
+  const $ = s => document.querySelector(s);
+  const enabled = { web:true, teach:true, eye:true, trans:true, rate:true, notes:true, body:true, voice:true, walk:true };
+  const active = new Set(["teach"]);
+  const names = { web:"🌐 ค้นเน็ต", teach:"🎓 โหมดครู", eye:"👁️ อ่านจอ" };
+  function paint() {
+    document.querySelectorAll(".menu button").forEach(b => b.classList.toggle("off", !enabled[b.dataset.f]));
+    $("#chips").innerHTML = [...active].filter(f => enabled[f]).map(f => `<span class="chip" data-f="${f}">${names[f]} ✕</span>`).join("");
+    document.querySelectorAll("#chips .chip").forEach(c => c.onclick = () => { active.delete(c.dataset.f); paint(); });
+    $("header .icon[title^='สมุด']").style.display = enabled.notes ? "" : "none";
+  }
+  $("#plus").onclick = () => $("#menu").classList.toggle("open");
+  document.querySelectorAll(".menu button").forEach(b => b.onclick = () => {
+    const f = b.dataset.f;
+    if (f in names) { active.has(f) ? active.delete(f) : active.add(f); }
+    $("#menu").classList.remove("open"); paint();
+  });
+  $("#gear").onclick = () => $("#settings").classList.add("open");
+  $("#back").onclick = () => $("#settings").classList.remove("open");
+  document.querySelectorAll(".row[data-f]").forEach(r => r.onclick = () => {
+    const f = r.dataset.f; enabled[f] = !enabled[f]; r.classList.toggle("on", enabled[f]);
+    if (f === "body") document.querySelector(".row[data-f=walk]").classList.toggle("dim", !enabled.body);
+    paint();
+  });
+  paint();
+</script>
+</body>
+</html>

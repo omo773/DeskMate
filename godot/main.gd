@@ -45,6 +45,10 @@ var input: LineEdit
 var http: HTTPRequest
 var voice_http: HTTPRequest
 var events_http: HTTPRequest
+var mini_http: HTTPRequest  # 💬 กล่องแชทข้างร่าง (หน้าต่างของแอปเดแม็ก)
+var mini_open := false
+var mini_last := Vector2.INF  # ตำแหน่งล่าสุดที่บอกกล่องแชทไป
+var mini_toggling := false
 var tray_menu: PopupMenu
 var floor_y := 0.0  # ตำแหน่งหน้าต่างตอนยืน (ใช้เมื่อ has_floor = true)
 var has_floor := false  # false = ยืนที่ขอบล่างจอ
@@ -218,6 +222,9 @@ func _build_ui() -> void:
 	events_http = HTTPRequest.new()
 	events_http.request_completed.connect(_on_events)
 	add_child(events_http)
+	mini_http = HTTPRequest.new()
+	mini_http.request_completed.connect(_on_mini)
+	add_child(mini_http)
 	var poll := Timer.new()
 	poll.wait_time = 0.8
 	poll.autostart = true
@@ -399,6 +406,25 @@ func _on_events(result: int, code: int, _headers: PackedStringArray, body: Packe
 				state = "talk"
 				_feel("thinking", -1.0)
 				say(text)
+			"mini":  # กล่องแชทข้างร่างเปิด/ปิด
+				mini_open = text == "1"
+				mini_last = Vector2.INF
+				if mini_open:
+					_wake_up()
+					state = "idle"
+			"mini_thinking":  # พิมพ์ในกล่องแชทแล้ว รอคำตอบ
+				talking = true
+				state = "talk"
+				_wake_up()
+				_feel("thinking", -1.0)
+			"mini_reply":  # คำตอบมาแล้ว: ทำหน้าตามอารมณ์ แล้วพูด (ข้อความอยู่ในกล่องแชทแล้ว ไม่ต้องขึ้นฟอง)
+				talking = false
+				var r := clean(text)
+				_feel(emotion_of(r), 8.0 + r.length() * 0.06)
+				flap_until = 0.0
+				state = "idle"
+				timer = 3.0
+				_speak(r)
 			"translation":
 				talking = false
 				_feel("", -1.0)
@@ -428,6 +454,47 @@ func say(text: String, seconds := -1.0) -> void:
 	bubble_label.text = text
 	bubble.visible = true
 	bubble_hide_at = (Time.get_ticks_msec() / 1000.0 + seconds) if seconds > 0 else -1.0
+
+
+# ---------- 💬 กล่องแชทข้างร่าง ----------
+func _screen_rect() -> Array:
+	# ตัวเดแม็กอยู่ตรงไหนบนจอจริง (พิกเซลจริง) ส่งให้แอปวางกล่องแชทข้าง ๆ
+	var r := sprite_rect()
+	var p := Vector2(get_window().position) + r.position
+	return [int(p.x), int(p.y), int(r.size.x), int(r.size.y)]
+
+
+func _mini_post(data: Dictionary) -> void:
+	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+	if port == "" or mini_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		if data.has("toggle"):
+			open_input()  # แอปยังไม่เปิด: ใช้ช่องพิมพ์เล็กแบบเดิม
+		return
+	data["rect"] = _screen_rect()
+	data["scale"] = dpi
+	mini_toggling = data.has("toggle")
+	mini_last = pos
+	mini_http.request("http://127.0.0.1:%s/mini" % port, ["Content-Type: application/json"],
+		HTTPClient.METHOD_POST, JSON.stringify(data))
+
+
+func _toggle_mini() -> void:
+	_wake_up()
+	if test_mode:
+		open_input()
+		return
+	_mini_post({"toggle": true})
+
+
+func _on_mini(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var d = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else null
+	var was_toggle := mini_toggling
+	mini_toggling = false
+	if typeof(d) != TYPE_DICTIONARY or not d.get("ok", false):
+		if was_toggle:
+			open_input()  # ปิดกล่องแชทไว้ใน ⚙️ หรือแอปไม่ตอบ: ใช้ช่องพิมพ์เล็กแบบเดิม
+		return
+	mini_open = d.get("open", false)
 
 
 func open_input() -> void:
@@ -588,7 +655,7 @@ func _input(e: InputEvent) -> void:
 				if moved:
 					_drop()
 				else:
-					open_input()
+					_toggle_mini()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed and sprite_rect().has_point(mb.position):
 			# คลิกขวา = เมนู (หยุดเดิน / คุย / แปลเกม / เก็บร่าง ฯลฯ) แบบเดียวกับเมนูในถาดไอคอน
 			tray_menu.popup(Rect2i(DisplayServer.mouse_get_position(), Vector2i.ZERO))
@@ -633,7 +700,7 @@ func _process(d: float) -> void:
 		"idle":
 			frame = "blink" if fmod(anim_t, 4.0) < 0.15 else "stand"
 			timer -= d
-			if timer <= 0.0 and not talking and not input.visible and walk_enabled and not _sleepy():
+			if timer <= 0.0 and not talking and not input.visible and not mini_open and walk_enabled and not _sleepy():
 				state = "walk"
 				dir = [-1, 1].pick_random()
 				timer = randf_range(3.0, 9.0)
@@ -666,6 +733,8 @@ func _process(d: float) -> void:
 		sp.flip_h = dir < 0
 	if not test_mode:
 		get_window().position = Vector2i(pos)
+		if mini_open and pos.distance_to(mini_last) > 3.0:
+			_mini_post({"move": true})  # ร่างถูกลากไป กล่องแชทตามไปด้วย
 
 	if bubble_hide_at > 0.0 and Time.get_ticks_msec() / 1000.0 > bubble_hide_at and not talking:
 		bubble.visible = false

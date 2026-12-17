@@ -43,9 +43,63 @@ def push_event(kind: str, text: str = "") -> None:
         events.append({"type": kind, "text": text})
 
 
+# ---------- สวิตช์เปิด/ปิดแต่ละฟังก์ชัน (หน้า ⚙️ ตั้งค่า) ----------
+FEATURES = {"web": True, "teach": True, "eye": True, "trans": True, "rate": True, "notes": True, "mini": True}
+
+
+def features() -> dict:
+    saved = load_settings().get("features", {})
+    return {k: bool(saved.get(k, v)) for k, v in FEATURES.items()}
+
+
+# ---------- กล่องแชทแบบ Messenger ข้างร่างอวาตาร์ (demak_app ใส่ตัวควบคุมหน้าต่างไว้ให้) ----------
+MINI: dict = {}  # "window" = หน้าต่างกล่องแชท, "main" = หน้าต่างแอปหลัก
+mini_state = {"open": False}
+
+
+def place_mini(rect: list, scale: float) -> None:
+    """วางกล่องแชทข้างตัวอวาตาร์ rect = [x, y, w, h] บนจอจริง (พิกเซลจริง)"""
+    win = MINI.get("window")
+    if not win or not rect:
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    area = wintypes.RECT()
+    ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0)  # SPI_GETWORKAREA
+    x, y, w, h = rect
+    cw, ch = int(360 * scale), int((area.bottom - area.top) * 0.5)
+    gap = int(8 * scale)
+    left = x - cw - gap
+    if left < area.left:  # ชิดขอบซ้าย: ไปเปิดฝั่งขวาแทน
+        left = min(x + w + gap, area.right - cw)
+    top = max(area.top, min(y + h - ch, area.bottom - ch))
+    try:
+        win.resize(round(cw / scale), round(ch / scale))
+        win.move(round(left / scale), round(top / scale))
+    except Exception:
+        pass
+
+
+def show_mini(on: bool) -> None:
+    win = MINI.get("window")
+    if not win:
+        return
+    mini_state["open"] = on
+    push_event("mini", "1" if on else "0")  # บอกร่างว่ากล่องแชทเปิดอยู่ไหม (เปิดอยู่ = หยุดเดิน แต่ตามไปถ้าถูกลาก)
+    try:
+        if on:
+            win.show()
+            win.evaluate_js("log.scrollTop = log.scrollHeight; input.focus();")  # เลื่อนไปข้อความล่าสุด พร้อมพิมพ์
+        else:
+            win.hide()
+    except Exception:
+        pass
+
+
 def start_translation() -> None:
     """🎮 แปลเกม: ทำเบื้องหลัง แล้วส่งผลไปให้ร่างเดแม็กพูด (กด Ctrl+Alt+T หรือเมนูในถาดไอคอน)"""
-    if translating.is_set():
+    if translating.is_set() or not features()["trans"]:
         return
     translating.set()
     if not petctl.is_running():
@@ -78,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
     def do_GET(self):
-        if self.path == "/":
+        if self.path in ("/", "/?mini=1"):  # ?mini=1 = กล่องแชทเล็กข้างร่าง (หน้าเดียวกัน)
             html = PAGE.read_text(encoding="utf-8").replace("{{NAME}}", chip.name())
             self._send(200, html.encode(), "text/html; charset=utf-8")
         elif self.path == "/history":
@@ -104,6 +158,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, path.read_bytes(), ctype)
             else:
                 self._send(404, b"not found", "text/plain")
+        elif self.path == "/features":
+            self._json(features())
         elif self.path == "/events":
             with events_lock:
                 out = events[:]
@@ -142,6 +198,51 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
             return
 
+        if self.path == "/features":
+            # ⚙️ เปิด/ปิดฟังก์ชัน: {"web": false} แบบนี้ ส่งมาทีละตัวหรือหลายตัวก็ได้
+            f = features()
+            for k, v in data.items():
+                if k in FEATURES:
+                    f[k] = bool(v)
+            save_setting("features", f)
+            if not f["teach"]:
+                save_setting("teach", False)
+            if not f["mini"]:
+                show_mini(False)
+            self._json(f)
+            return
+        if self.path == "/mini":
+            # ร่างอวาตาร์ถูกคลิก (toggle) หรือย้ายที่ (move) / ปุ่มในกล่องแชท (show:false)
+            if not MINI.get("window") or not features()["mini"]:
+                self._json({"ok": False})  # ไม่มีกล่องแชท: ร่างจะใช้ช่องพิมพ์แบบเดิม
+                return
+            scale = float(data.get("scale") or 1.0)
+            if data.get("toggle"):
+                place_mini(data.get("rect"), scale)
+                show_mini(not mini_state["open"])
+            elif "show" in data:
+                show_mini(bool(data["show"]))
+            elif data.get("move") and mini_state["open"]:
+                place_mini(data.get("rect"), scale)
+            self._json({"ok": True, "open": mini_state["open"]})
+            return
+        if self.path == "/main/show":
+            # ปุ่ม ⤢ ในกล่องแชท: เปิดแอปเต็ม
+            win = MINI.get("main")
+            if win:
+                try:
+                    win.restore(); win.show()
+                except Exception:
+                    pass
+            show_mini(False)
+            self._json({"ok": True})
+            return
+        if self.path == "/body_event":
+            # กล่องแชทข้างอวาตาร์: บอกร่างให้ทำหน้ากำลังคิด / พูดคำตอบ (ร่างเป็นคนพูด ปากจะได้ขยับตาม)
+            if data.get("type") in ("mini_thinking", "mini_reply"):
+                push_event(data["type"], str(data.get("text", "")))
+            self._json({"ok": True})
+            return
         if self.path == "/translate_game":
             start_translation()
             self._json({"ok": True})

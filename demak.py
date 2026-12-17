@@ -192,7 +192,8 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
     system += extra  # คำสั่งเพิ่มเติม เช่น เดแม็กตัวเดินขอให้ตอบสั้น / ข้อมูลจากความสามารถเสริม
     if load_settings().get("teach"):
         system += TEACH_STYLE  # 🎓 โหมดครูทำเกม (ใช้กับทุกร่าง)
-    system += feedback.lessons()  # 👍👎 สิ่งที่เรียนรู้จากคะแนนที่เจ้าของให้
+    if load_settings().get("features", {}).get("rate", True):
+        system += feedback.lessons()  # 👍👎 สิ่งที่เรียนรู้จากคะแนนที่เจ้าของให้ (ปิดได้ใน ⚙️)
     system += LANG_GUARD
     results: list[dict] = []
     if query:

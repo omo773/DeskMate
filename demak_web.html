@@ -6,8 +6,9 @@
 <title>{{NAME}}</title>
 <style>
   :root {
-    --bg: #0f1115; --panel: #171a21; --line: #262b36;
-    --text: #e8eaf0; --muted: #8b93a7; --accent: #7c9cff; --me: #2a3350;
+    /* โทนอุ่น ๆ แบบ cozy: น้ำตาลเข้ม + ส้มพีช */
+    --bg: #1d1916; --panel: #26211d; --line: #3a322b;
+    --text: #f4ebe0; --muted: #a8998b; --accent: #f2a971; --me: #4a3a2d; --ink: #2a1c10;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -22,27 +23,24 @@
   }
   .avatar {
     width: 38px; height: 38px; border-radius: 50%;
-    background: linear-gradient(135deg, var(--accent), #b38cff);
-    display: grid; place-items: center; font-weight: 700; color: #0f1115;
+    background: linear-gradient(135deg, var(--accent), #e98a8a);
+    display: grid; place-items: center; font-weight: 700; color: var(--ink);
   }
   header h1 { font-size: 18px; margin: 0; }
   header .status { font-size: 13px; color: var(--muted); }
-  #voiceBtn { margin-left: auto; filter: grayscale(1); opacity: .6; }
-  #voiceBtn.on { filter: none; opacity: 1; border-color: var(--accent); }
-  #petBtn { filter: grayscale(1); opacity: .75; white-space: nowrap; }
-  #petBtn.on { filter: none; opacity: 1; border-color: var(--accent); }
+  .hbtns { margin-left: auto; display: flex; gap: 4px; }
   header button {
-    background: none; color: var(--muted);
-    border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px;
-    font: inherit; font-size: 14px; cursor: pointer;
+    background: none; color: var(--muted); border: 0; border-radius: 12px;
+    width: 40px; height: 40px; font: inherit; font-size: 19px; cursor: pointer;
   }
-  header button:hover { color: var(--text); border-color: var(--muted); }
+  header button:hover { background: var(--line); color: var(--text); }
 
   #log { flex: 1; overflow-y: auto; padding: 24px 16px; }
   .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-  .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; }
-  .me  { align-self: flex-end; background: var(--me); border-bottom-right-radius: 4px; }
-  .bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg { max-width: 85%; padding: 10px 15px; border-radius: 20px; white-space: pre-wrap; word-wrap: break-word; }
+  .me  { align-self: flex-end; background: var(--accent); color: var(--ink); border-bottom-right-radius: 6px; }
+  .me a { color: var(--ink); }
+  .bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
   .bot.thinking { color: var(--muted); }
   .empty { text-align: center; color: var(--muted); margin-top: 18vh; }
   .empty b { color: var(--text); font-size: 22px; display: block; margin-bottom: 4px; }
@@ -54,7 +52,7 @@
   #engineFill { height: 100%; width: 0; background: var(--accent); transition: width .5s; }
   #engineBar small { color: var(--muted); display: block; }
   #engineBar button {
-    margin-top: 8px; background: var(--accent); color: #0f1115; border: 0; border-radius: 10px;
+    margin-top: 8px; background: var(--accent); color: var(--ink); border: 0; border-radius: 10px;
     padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer;
   }
   .hello input {
@@ -62,7 +60,7 @@
     padding: 8px 12px; font: inherit; width: min(240px, 60vw);
   }
   .hello button {
-    background: var(--accent); color: #0f1115; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--ink); border: 0; border-radius: 10px;
     padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer;
   }
   code { background: #0b0d11; padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; }
@@ -79,33 +77,41 @@
   .codebox pre { margin: 0; padding: 10px 12px; overflow-x: auto; white-space: pre; }
   .codebox code { background: none; padding: 0; font-size: 14px; line-height: 1.5; }
 
-  #form { border-top: 1px solid var(--line); background: var(--panel); padding: 14px 16px; }
-  #form .wrap { flex-direction: row; gap: 10px; }
+  #form { padding: 6px 14px 14px; }
+  #form .wrap { flex-direction: row; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  #chips { flex-basis: 100%; display: flex; gap: 6px; flex-wrap: wrap; }
+  #chips:empty { display: none; }
+  .chip {
+    background: #3a2c20; border: 1px solid var(--accent); color: var(--text); border-radius: 999px;
+    padding: 1px 6px 1px 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;
+  }
+  #form .chip button { width: auto; height: auto; border-radius: 0; font-weight: 400; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; padding: 0 2px; }
   textarea {
     flex: 1; resize: none; max-height: 160px; min-height: 46px;
-    background: var(--bg); color: var(--text); border: 1px solid var(--line);
-    border-radius: 12px; padding: 11px 14px; font: inherit; outline: none;
+    background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 23px; padding: 10px 16px; font: inherit; outline: none;
   }
   textarea:focus { border-color: var(--accent); }
   #form button {
-    background: var(--accent); color: #0f1115; border: 0; border-radius: 12px;
-    padding: 0 20px; font: inherit; font-weight: 700; cursor: pointer;
+    background: var(--accent); color: var(--ink); border: 0; border-radius: 50%;
+    width: 46px; height: 46px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; flex: none;
   }
+  #form #plusBtn { background: var(--panel); border: 1px solid var(--line); color: var(--text); font-size: 24px; font-weight: 400; }
+  #plusMenu {
+    position: fixed; bottom: 72px; left: 14px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 16px; padding: 6px; box-shadow: 0 10px 30px #0008; display: none; min-width: 210px;
+  }
+  body.plus-open #plusMenu { display: block; }
+  #plusMenu button {
+    display: flex; gap: 10px; align-items: center; width: 100%; background: none; border: 0; color: var(--text);
+    padding: 9px 12px; border-radius: 10px; font: inherit; font-size: 15px; cursor: pointer; text-align: left;
+  }
+  #plusMenu button:hover { background: var(--line); }
+  #plusMenu button.on::after { content: "✓"; margin-left: auto; color: var(--accent); }
+  #plusMenu .none { color: var(--muted); font-size: 13px; padding: 8px 12px; }
   #form button:disabled { opacity: .45; cursor: default; }
   .tip { display: block; margin-top: 10px; font-size: 14px; }
   .msg a { color: var(--accent); text-decoration: underline; cursor: pointer; word-break: break-all; }
-  #form #webBtn {
-    background: var(--bg); border: 1px solid var(--line); color: var(--muted);
-    padding: 0 13px; font-size: 20px; filter: grayscale(1); opacity: .7;
-  }
-  #form #eyeBtn {
-    background: var(--bg); border: 1px solid var(--line); padding: 0 13px; font-size: 20px;
-  }
-  #form #webBtn.on, #form #teachBtn.on { border-color: var(--accent); background: #1e2640; filter: none; opacity: 1; }
-  #form #teachBtn {
-    background: var(--bg); border: 1px solid var(--line); color: var(--muted);
-    padding: 0 13px; font-size: 20px; filter: grayscale(1); opacity: .7;
-  }
   /* ----- 👍👎 ใต้คำตอบ ----- */
   .rate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
   .rate button {
@@ -130,8 +136,8 @@
     transform: translateX(100%); transition: transform .2s ease;
     display: flex; flex-direction: column;
   }
-  body.brain-open #shade, body.chip-open #shade { display: block; }
-  body.brain-open #drawer, body.chip-open #chipDrawer { transform: none; }
+  body.brain-open #shade, body.chip-open #shade, body.set-open #shade { display: block; }
+  body.brain-open #drawer, body.chip-open #chipDrawer, body.set-open #setDrawer { transform: none; }
   .drawer .top { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
   .drawer .top h2 { font-size: 17px; margin: 0; flex: 1; }
   .drawer .top button { background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; }
@@ -145,7 +151,7 @@
   }
   .addnote input:focus { border-color: var(--accent); }
   .addnote button, .ghost {
-    background: var(--accent); color: #0f1115; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--ink); border: 0; border-radius: 10px;
     padding: 0 14px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
   }
   .ghost { background: none; color: var(--accent); border: 1px solid var(--line); padding: 7px 12px; }
@@ -171,7 +177,7 @@
     display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px;
     background: var(--bg); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
   }
-  .brain.on { border-color: var(--accent); background: #1e2640; }
+  .brain.on { border-color: var(--accent); background: #3a2c20; }
   .brain b { display: block; font-size: 15px; }
   .brain small { color: var(--muted); font-size: 13px; }
   .brain .tag { font-size: 18px; line-height: 1.3; }
@@ -187,9 +193,43 @@
   }
   .chiprow { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
   .solid {
-    background: var(--accent); color: #0f1115; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--ink); border: 0; border-radius: 10px;
     padding: 8px 16px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
   }
+  /* ----- ⚙️ ตั้งค่า: สวิตช์เปิด/ปิด ----- */
+  .group { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: #2c2620; }
+  .row .ic { font-size: 20px; width: 26px; text-align: center; }
+  .row .tx { flex: 1; line-height: 1.3; }
+  .row .tx small { display: block; color: var(--muted); font-size: 12.5px; }
+  .row .go { color: var(--muted); }
+  .sw { position: relative; width: 44px; height: 26px; flex: none; }
+  .sw input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .sw span { position: absolute; inset: 0; background: var(--line); border-radius: 999px; transition: .2s; }
+  .sw span::before { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; background: #f4ebe0; border-radius: 50%; transition: .2s; }
+  .sw input:checked + span { background: var(--accent); }
+  .sw input:checked + span::before { transform: translateX(18px); }
+
+  /* ----- 💬 กล่องแชทข้างร่าง (หน้าต่างเล็ก ?mini=1) ----- */
+  .mini-only { display: none; }
+  body.mini .mini-only { display: inline-block; }
+  body.mini .full-only, body.mini .rate, body.mini #engineBar { display: none !important; }
+  body.mini { font-size: 14px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  body.mini header { padding: 8px 10px; gap: 8px; }
+  body.mini header h1 { font-size: 15px; }
+  body.mini .avatar { width: 30px; height: 30px; font-size: 14px; }
+  body.mini header button { width: 32px; height: 32px; font-size: 15px; }
+  body.mini #log { padding: 12px 10px; }
+  body.mini .wrap { gap: 8px; }
+  body.mini .msg { padding: 7px 12px; max-width: 88%; }
+  body.mini #form { padding: 4px 8px 8px; }
+  body.mini textarea { min-height: 38px; padding: 7px 13px; border-radius: 19px; }
+  body.mini #form button { width: 38px; height: 38px; font-size: 15px; }
+  body.mini .empty { margin-top: 8vh; }
+  body.mini .empty b { font-size: 17px; }
+  body.mini #voiceMini.off { opacity: .45; }
 </style>
 <!-- ธีมที่ผู้ใช้แต่งเอง (โฟลเดอร์ theme) มาทีหลังสุด จึงทับสีเดิมได้ -->
 <link rel="stylesheet" href="/theme.css">
@@ -199,13 +239,15 @@
   <div class="avatar">ด</div>
   <div>
     <h1>{{NAME}}</h1>
-    <div class="status"><span id="status">พร้อมคุย</span> · <a id="brainPick" title="เปลี่ยนสมอง">🧩 <span id="brainName">…</span></a></div>
+    <div class="status"><span id="status">พร้อมคุย</span><span class="full-only"> · <a id="brainPick" title="เปลี่ยนสมอง">🧩 <span id="brainName">…</span></a></span></div>
   </div>
-  <button id="voiceBtn" title="เสียงพูดของเดแม็ก">🔊</button>
-  <button id="petBtn" title="เรียก/เก็บเดแม็กตัวเดินบนหน้าจอ">🤖</button>
-  <button id="chipBtn" title="ชิปหลัก: ตัวตนของเดแม็ก (ชื่อ นิสัย กฎ) + สำรองชิป">🔌</button>
-  <button id="brainBtn" title="สมองที่ 2: โน้ตและไฟล์บทเรียนที่เดแม็กจำไว้">🧠</button>
-  <button id="reset" title="ล้างบทสนทนา (โน้ตในสมองที่ 2 ไม่หาย)">ล้างแชท</button>
+  <div class="hbtns">
+    <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่เดแม็กจำไว้">📒</button>
+    <button id="setBtn" class="full-only" title="ตั้งค่า: เปิด/ปิดทุกอย่าง">⚙️</button>
+    <button id="voiceMini" class="mini-only" title="เปิด/ปิดเสียงพูด">🔊</button>
+    <button id="fullBtn" class="mini-only" title="เปิดแอปเต็ม">⤢</button>
+    <button id="hideMini" class="mini-only" title="พับเก็บ (คลิกที่ร่างเพื่อเปิดอีกครั้ง)">–</button>
+  </div>
 </header>
 <div id="engineBar" hidden>
   <div class="wrap">
@@ -218,8 +260,38 @@
 </div>
 
 <div id="shade"></div>
-<aside id="drawer" class="drawer" aria-label="สมองที่ 2">
-  <div class="top"><h2>🧠 สมองที่ 2</h2><button id="closeBrain" title="ปิด">×</button></div>
+<aside id="setDrawer" class="drawer" aria-label="ตั้งค่า">
+  <div class="top"><h2>⚙️ ตั้งค่า</h2><button id="closeSet" title="ปิด">×</button></div>
+  <div class="body">
+    <h3>ร่างกาย</h3>
+    <div class="group">
+      <label class="row"><span class="ic">🧍</span><span class="tx">ร่างบนจอ<small>ตัวเดแม็กบนหน้าจอ · Ctrl+Alt+D</small></span>
+        <span class="sw"><input type="checkbox" id="petSw"><span></span></span></label>
+      <label class="row"><span class="ic">💬</span><span class="tx">กล่องแชทข้างร่าง<small>คลิกที่ร่าง แล้วแชทแบบ Messenger เด้งออกมา</small></span>
+        <span class="sw"><input type="checkbox" data-f="mini"><span></span></span></label>
+      <label class="row"><span class="ic">🔊</span><span class="tx">เสียงพูด<small>เดแม็กอ่านคำตอบออกเสียง</small></span>
+        <span class="sw"><input type="checkbox" id="voiceSw"><span></span></span></label>
+    </div>
+    <h3>ความสามารถ <span class="muted">(ปิดแล้วจะหายจากปุ่ม ＋)</span></h3>
+    <div class="group">
+      <label class="row"><span class="ic">🌐</span><span class="tx">ค้นเน็ต</span><span class="sw"><input type="checkbox" data-f="web"><span></span></span></label>
+      <label class="row"><span class="ic">🎓</span><span class="tx">โหมดครูทำเกม<small>ใบ้และสอน ไม่เขียนโค้ดให้หมด</small></span><span class="sw"><input type="checkbox" data-f="teach"><span></span></span></label>
+      <label class="row"><span class="ic">👁️</span><span class="tx">อ่านจอ</span><span class="sw"><input type="checkbox" data-f="eye"><span></span></span></label>
+      <label class="row"><span class="ic">🎮</span><span class="tx">แปลเกม<small>ปุ่มลัด Ctrl+Alt+T</small></span><span class="sw"><input type="checkbox" data-f="trans"><span></span></span></label>
+      <label class="row"><span class="ic">👍</span><span class="tx">ให้คะแนนคำตอบ<small>ปุ่ม 👍👎 ใต้คำตอบ เดแม็กเรียนรู้จากคะแนน</small></span><span class="sw"><input type="checkbox" data-f="rate"><span></span></span></label>
+      <label class="row"><span class="ic">📒</span><span class="tx">สมุดโน้ต<small>ปุ่ม 📒 บนหัวแอป</small></span><span class="sw"><input type="checkbox" data-f="notes"><span></span></span></label>
+    </div>
+    <h3>ลึกขึ้นอีกนิด</h3>
+    <div class="group">
+      <div class="row" id="goModel"><span class="ic">🧩</span><span class="tx">สมอง เสียง และร่าง<small id="brainName2">…</small></span><span class="go">›</span></div>
+      <div class="row" id="chipBtn"><span class="ic">🔌</span><span class="tx">ชิปตัวตน<small>ชื่อ นิสัย กฎ · คะแนน · สำรองชิป</small></span><span class="go">›</span></div>
+      <div class="row" id="reset"><span class="ic">🗑️</span><span class="tx">ล้างแชท<small>โน้ตในสมุดไม่หาย</small></span><span class="go">›</span></div>
+    </div>
+  </div>
+</aside>
+
+<aside id="drawer" class="drawer" aria-label="สมุดโน้ต">
+  <div class="top"><h2>📒 สมุดโน้ต</h2><button id="closeBrain" title="ปิด">×</button></div>
   <div class="body">
     <h3>จดโน้ตใหม่</h3>
     <form class="addnote" id="addForm">
@@ -286,7 +358,7 @@
     <p class="muted">กด Ctrl+Alt+T ตอนเล่นเกม แล้ว{{NAME}}จะอ่านภาษาอังกฤษบนจอ แปลแล้วบอกในกรอบคำพูด
       แก้คำแปลศัพท์เกมได้ในไฟล์ game_dictionary.txt</p>
 
-    <h3>ร่างของ{{NAME}}บนหน้าจอ (ปุ่ม 🤖)</h3>
+    <h3>ร่างของ{{NAME}}บนหน้าจอ</h3>
     <div id="bodyList"></div>
 
     <h3>รหัส Claude (สำหรับสมอง Claude)</h3>
@@ -313,13 +385,13 @@
 
 <form id="form">
   <div class="wrap">
-    <button type="button" id="webBtn" aria-label="โหมดค้นเน็ต">🌐</button>
-    <button type="button" id="teachBtn" aria-label="โหมดครูทำเกม">🎓</button>
-    <button type="button" id="eyeBtn" title="👁️ อ่านจอ: เดแม็กดูหน้าจอแล้วตอบ (พิมพ์คำถามก่อนกดก็ได้ เช่น &quot;แปลให้หน่อย&quot;)">👁️</button>
+    <div id="chips"></div>
+    <button type="button" id="plusBtn" class="full-only" title="เครื่องมือ">＋</button>
     <textarea id="input" rows="1" placeholder="พิมพ์ข้อความถึง{{NAME}}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" autofocus></textarea>
-    <button id="send">ส่ง</button>
+    <button id="send" title="ส่ง">➤</button>
   </div>
 </form>
+<div id="plusMenu"></div>
 
 <script>
 const msgs = document.getElementById("msgs");
@@ -377,36 +449,69 @@ document.addEventListener("click", e => {
 });
 
 // ปุ่ม 🌐 = โหมดค้นเน็ต (จำค่าไว้ แม้ปิดแอป)
-const webBtn = document.getElementById("webBtn");
-let webMode = localStorage.getItem("demak-web") === "1";
-function paintWeb() {
-  webBtn.classList.toggle("on", webMode);
-  webBtn.title = webMode ? "โหมดค้นเน็ต: เปิด (ทุกข้อความจะค้นเน็ตก่อนตอบ)" : "โหมดค้นเน็ต: ปิด (กดเพื่อเปิด)";
-  input.placeholder = webMode ? "🌐 ถามอะไรก็ได้ เดี๋ยวเดแม็กค้นเน็ตให้…" : `พิมพ์ข้อความถึง${NAME}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)`;
-}
-webBtn.addEventListener("click", () => {
-  webMode = !webMode;
-  localStorage.setItem("demak-web", webMode ? "1" : "0");
-  paintWeb();
-  input.focus();
-});
-paintWeb();
+const MINI = new URLSearchParams(location.search).has("mini");  // กล่องแชทข้างร่าง (หน้าต่างเล็ก)
+if (MINI) document.body.classList.add("mini");
 
-// ปุ่ม 🎓 = โหมดครูทำเกม: เดแม็กจะใบ้และสอน ไม่เขียนโค้ดให้ทั้งหมด (ใช้กับร่างหุ่นด้วย)
-const teachBtn = document.getElementById("teachBtn");
-let teachOn = false;
-function paintTeach() {
-  teachBtn.classList.toggle("on", teachOn);
-  teachBtn.title = teachOn
-    ? "โหมดครูทำเกม: เปิด (เดแม็กจะใบ้และสอน ไม่เขียนโค้ดให้ทั้งหมด) กดเพื่อปิด"
-    : "โหมดครูทำเกม: ปิด (กดเพื่อให้เดแม็กเป็นครู สอนให้คุณเขียนเกมเอง)";
+// ----- ⚙️ สวิตช์เปิด/ปิดฟังก์ชัน (เก็บในเครื่อง ทุกร่างใช้ค่าเดียวกัน) -----
+let feat = { web: true, teach: true, eye: true, trans: true, rate: true, notes: true, mini: true };
+async function loadFeatures() {
+  try { feat = await fetch("/features").then(r => r.json()); } catch {}
+  document.querySelectorAll("[data-f]").forEach(el => { el.checked = !!feat[el.dataset.f]; });
+  document.getElementById("brainBtn").hidden = !feat.notes;
+  if (!feat.web && webMode) { webMode = false; localStorage.setItem("demak-web", "0"); }
+  if (!feat.teach) teachOn = false;
+  paintTools();
 }
-fetch("/teach").then(r => r.json()).then(d => { teachOn = d.on; paintTeach(); }).catch(() => {});
-teachBtn.addEventListener("click", async () => {
-  teachOn = !teachOn; paintTeach();
-  await post("/teach", { on: teachOn });
+document.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change", async () => {
+  feat = await post("/features", { [el.dataset.f]: el.checked });
+  await loadFeatures();
+  loadHistory();  // เปิด/ปิด 👍👎 ให้เห็นผลทันที
+}));
+
+// ----- ＋ เครื่องมือ: 🌐 ค้นเน็ต / 🎓 ครู (เปิดค้างไว้ โชว์เป็นป้ายเหนือช่องพิมพ์) · 👁️ อ่านจอ / 🎮 แปลเกม (กดแล้วทำเลย) -----
+let webMode = localStorage.getItem("demak-web") === "1";
+let teachOn = false;
+const plusMenu = document.getElementById("plusMenu");
+function paintTools() {
+  const tools = [];
+  if (feat.web) tools.push(`<button type="button" data-t="web" class="${webMode ? "on" : ""}">🌐 ค้นเน็ต</button>`);
+  if (feat.teach) tools.push(`<button type="button" data-t="teach" class="${teachOn ? "on" : ""}">🎓 โหมดครู</button>`);
+  if (feat.eye) tools.push(`<button type="button" data-t="eye">👁️ อ่านจอแล้วตอบ</button>`);
+  if (feat.trans) tools.push(`<button type="button" data-t="trans">🎮 แปลเกมบนจอ</button>`);
+  plusMenu.innerHTML = tools.join("") || `<div class="none">ปิดเครื่องมือหมดแล้ว เปิดได้ที่ ⚙️</div>`;
+  const chips = [];
+  if (webMode) chips.push(`<span class="chip">🌐 ค้นเน็ต<button type="button" data-off="web" title="ปิด">✕</button></span>`);
+  if (teachOn) chips.push(`<span class="chip">🎓 โหมดครู<button type="button" data-off="teach" title="ปิด">✕</button></span>`);
+  document.getElementById("chips").innerHTML = MINI ? "" : chips.join("");
+  input.placeholder = webMode ? "🌐 ถามอะไรก็ได้ เดี๋ยวค้นเน็ตให้…" : `พิมพ์ข้อความถึง${NAME}…`;
+}
+async function setTool(t, on) {
+  if (t === "web") { webMode = on; localStorage.setItem("demak-web", on ? "1" : "0"); }
+  if (t === "teach") { teachOn = on; await post("/teach", { on }); }
+  paintTools();
+}
+document.getElementById("plusBtn").addEventListener("click", e => { e.stopPropagation(); document.body.classList.toggle("plus-open"); });
+document.addEventListener("click", e => { if (!plusMenu.contains(e.target)) document.body.classList.remove("plus-open"); });
+plusMenu.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-t]");
+  if (!b) return;
+  document.body.classList.remove("plus-open");
+  const t = b.dataset.t;
+  if (t === "web") await setTool("web", !webMode);
+  else if (t === "teach") await setTool("teach", !teachOn);
+  else if (t === "eye") {
+    if (send.disabled) return;
+    input.value = ("อ่านจอ " + input.value).trim();  // ขึ้นต้นด้วย "อ่านจอ" = ให้เดแม็กดูหน้าจอก่อนตอบ
+    sendMessage();
+    return;
+  } else if (t === "trans") { post("/translate_game"); statusEl.textContent = "🎮 กำลังแปลจอ ดูที่ร่างเดแม็กนะ"; setTimeout(() => statusEl.textContent = "พร้อมคุย", 5000); }
   input.focus();
 });
+document.getElementById("chips").addEventListener("click", e => {
+  const b = e.target.closest("button[data-off]");
+  if (b) setTool(b.dataset.off, false);
+});
+fetch("/teach").then(r => r.json()).then(d => { teachOn = d.on; paintTools(); }).catch(() => {});
 
 function showEmpty() {
   msgs.innerHTML = `<div class="empty"><b>สวัสดีครับ ผม${NAME}</b>พิมพ์อะไรก็ได้ด้านล่างเพื่อเริ่มคุย`
@@ -476,6 +581,7 @@ function rateAnswer(question, answer, good, why = "") {
   return post("/feedback", { question, answer, good, why });
 }
 function attachRate(div, question, answer) {
+  if (!feat.rate || MINI) return;  // ปิด 👍👎 ไว้ใน ⚙️ หรืออยู่ในกล่องแชทเล็ก
   if (!answer.trim() || answer.startsWith("📝")) return;  // ข้อความ "จดแล้ว" ไม่ต้องให้คะแนน
   const row = document.createElement("div");
   row.className = "rate";
@@ -542,13 +648,14 @@ async function sendMessage() {
   bot.classList.add("thinking");
   send.disabled = true;
   statusEl.textContent = "กำลังพิมพ์…";
+  if (MINI) post("/body_event", { type: "mini_thinking" }).catch(() => {});  // ร่างทำหน้ากำลังคิด
 
   let reply = "";
   try {
     const res = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, web: webMode }),
+      body: JSON.stringify({ text, web: webMode && feat.web && !MINI, short: MINI }),
     });
     const reader = res.body.getReader();
     const dec = new TextDecoder();
@@ -570,7 +677,10 @@ async function sendMessage() {
   statusEl.textContent = "พร้อมคุย";
   if (!/^\[/.test(reply.trim()) && !reply.includes("[เชื่อมต่อเดแม็กไม่ได้")) attachRate(bot, text, reply);
   fetch("/history").then(r => r.json()).then(h => { histKey = keyOf(h); }).catch(() => {});  // จำว่าเห็นข้อความนี้แล้ว
-  speak(reply.replace(/^🔎[^\n]*\n+/, ""));  // พูดคำตอบ (ข้ามบรรทัด "ค้นเน็ต: ...")
+  const said = reply.replace(/^🔎[^\n]*\n+/, "");  // พูดคำตอบ (ข้ามบรรทัด "ค้นเน็ต: ...")
+  // กล่องแชทข้างร่าง: ให้ร่างเป็นคนพูด ปากกับสีหน้าจะได้ขยับตาม
+  if (MINI) post("/body_event", { type: "mini_reply", text: said }).catch(() => {});
+  else speak(said);
   input.focus();
 }
 
@@ -584,27 +694,24 @@ input.addEventListener("input", autosize);
 input.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
 });
-// ----- ปุ่ม 👁️ อ่านจอ (ความสามารถเสริม) -----
-document.getElementById("eyeBtn").addEventListener("click", () => {
-  if (send.disabled) return;
-  input.value = ("อ่านจอ " + input.value).trim();  // ขึ้นต้นด้วย "อ่านจอ" = ให้เดแม็กดูหน้าจอก่อนตอบ
-  sendMessage();
-});
-
 // ----- ปุ่ม 🔊 เสียงพูด (เสียงภาษาไทยของ Windows) -----
-const voiceBtn = document.getElementById("voiceBtn");
+const voiceSw = document.getElementById("voiceSw"), voiceMini = document.getElementById("voiceMini");
 let voiceOn = true;
 let audio = null;
 function paintVoice() {
-  voiceBtn.classList.toggle("on", voiceOn);
-  voiceBtn.title = voiceOn ? "เดแม็กพูดออกเสียงอยู่ (กดเพื่อปิดเสียง)" : "ปิดเสียงอยู่ (กดเพื่อให้เดแม็กพูด)";
+  voiceSw.checked = voiceOn;
+  voiceMini.classList.toggle("off", !voiceOn);
+  voiceMini.textContent = voiceOn ? "🔊" : "🔇";
 }
-fetch("/voice").then(r => r.json()).then(d => { voiceOn = d.on; paintVoice(); });
-voiceBtn.addEventListener("click", async () => {
-  voiceOn = !voiceOn; paintVoice();
+const syncVoice = () => fetch("/voice").then(r => r.json()).then(d => { voiceOn = d.on; paintVoice(); }).catch(() => {});
+syncVoice();
+async function setVoice(on) {
+  voiceOn = on; paintVoice();
   if (!voiceOn) { speakToken++; if (audio) audio.pause(); }
-  await fetch("/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: voiceOn }) });
-});
+  await post("/voice", { on: voiceOn });
+}
+voiceSw.addEventListener("change", () => setVoice(voiceSw.checked));
+voiceMini.addEventListener("click", () => setVoice(!voiceOn));
 // พูดทีละท่อน: ทำเสียงท่อนแรก (สั้น) เสร็จก็เริ่มพูดเลย ระหว่างพูดค่อยทำเสียงท่อนถัดไปรอไว้
 let speakToken = 0;
 async function fetchPart(text) {
@@ -640,23 +747,17 @@ async function speak(text) {
 }
 
 // ----- ปุ่ม 🤖 เดแม็กตัวเดิน -----
-const petBtn = document.getElementById("petBtn");
+const petSw = document.getElementById("petSw");
 let petOn = false;
-function paintPet() {
-  petBtn.classList.toggle("on", petOn);
-  petBtn.textContent = petOn ? "🤖 ปิดร่าง" : "🤖 เปิดร่าง";
-  petBtn.title = (petOn ? "ร่างเดแม็กออกมาอยู่ กดเพื่อเก็บ" : "กดเพื่อเรียกร่างเดแม็กออกมาบนจอ") + " (ปุ่มลัด Ctrl+Alt+D)";
-}
 async function syncPet() {
-  try { petOn = (await fetch("/pet").then(r => r.json())).running; paintPet(); } catch {}
+  try { petOn = (await fetch("/pet").then(r => r.json())).running; petSw.checked = petOn; } catch {}
 }
-petBtn.addEventListener("click", async () => {
-  petOn = !petOn; paintPet();
-  await fetch("/pet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: petOn }) });
+petSw.addEventListener("change", async () => {
+  petOn = petSw.checked;
+  await post("/pet", { on: petOn });
   setTimeout(syncPet, 2500);
 });
-syncPet();
-setInterval(syncPet, 4000);  // เผื่อเก็บตัวเดินจากเมนูของมันเอง ปุ่มจะได้อัปเดตตาม
+if (!MINI) { syncPet(); setInterval(syncPet, 4000); }  // เผื่อเก็บร่างจากเมนูของมันเอง สวิตช์จะได้อัปเดตตาม
 
 // ----- 🧩 เลือกสมอง -----
 const ICON = { local: "💻", cloud: "☁️", claude: "✳️" };
@@ -667,6 +768,7 @@ const post = (url, data) => fetch(url, {
 async function loadBrains() {
   const d = await fetch("/brains").then(r => r.json());
   document.getElementById("brainName").textContent = d.current_label;
+  document.getElementById("brainName2").textContent = "ตอนนี้: " + d.current_label;
   document.getElementById("brainList").innerHTML = d.brains.map(b => `
     <div class="brain ${b.id === d.current ? "on" : ""}" data-id="${esc(b.id)}">
       <span class="tag">${ICON[b.kind] || "🧠"}</span>
@@ -688,7 +790,7 @@ async function loadBrains() {
   document.getElementById("pullStatus").textContent = p;
   return d;
 }
-function openModel() { document.body.classList.add("model-open"); loadBrains(); }
+function openModel() { closeSet(); document.body.classList.add("model-open"); loadBrains(); loadVoices(); }
 function closeModel() { document.body.classList.remove("model-open"); input.focus(); }
 document.getElementById("brainPick").addEventListener("click", openModel);
 document.getElementById("closeModel").addEventListener("click", closeModel);
@@ -705,7 +807,7 @@ async function loadVoices() {
   document.getElementById("voicePick").innerHTML = v.voices.map(x =>
     `<option value="${esc(x.id)}" ${x.id === v.voice ? "selected" : ""}>${esc(x.label)}</option>`).join("");
 }
-document.getElementById("brainPick").addEventListener("click", loadVoices);
+document.getElementById("goModel").addEventListener("click", openModel);
 async function testVoice() {
   // เล่นเสียงตัวอย่าง และบอกตรง ๆ ถ้าเสียงที่เลือกใช้ไม่ได้ (แอปจะใช้เสียงภัทรแทน)
   const pick = document.getElementById("voicePick");
@@ -794,6 +896,7 @@ checkEngine(true);
 const chipText = document.getElementById("chipText");
 const chipStatus = document.getElementById("chipStatus");
 async function openChip() {
+  closeSet();
   document.body.classList.add("chip-open");
   chipStatus.textContent = "";
   const c = await fetch("/chip").then(r => r.json());
@@ -855,9 +958,21 @@ function openBrain() { document.body.classList.add("brain-open"); loadBrain(); }
 function closeBrain() { document.body.classList.remove("brain-open"); input.focus(); }
 document.getElementById("brainBtn").addEventListener("click", openBrain);
 document.getElementById("closeBrain").addEventListener("click", closeBrain);
-const closeAll = () => { closeBrain(); closeChip(); closeModel(); };
+// ----- ⚙️ หน้าตั้งค่า -----
+function openSet() { document.body.classList.add("set-open"); loadFeatures(); syncPet(); syncVoice(); }
+function closeSet() { document.body.classList.remove("set-open"); }
+document.getElementById("setBtn").addEventListener("click", openSet);
+document.getElementById("closeSet").addEventListener("click", () => { closeSet(); input.focus(); });
+const closeAll = () => { closeBrain(); closeChip(); closeModel(); closeSet(); document.body.classList.remove("plus-open"); };
 document.getElementById("shade").addEventListener("click", closeAll);
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeAll(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (MINI) post("/mini", { show: false }); else closeAll();
+});
+// ----- 💬 ปุ่มบนกล่องแชทข้างร่าง -----
+document.getElementById("hideMini").addEventListener("click", () => post("/mini", { show: false }));
+document.getElementById("fullBtn").addEventListener("click", () => post("/main/show"));
+if (MINI) setInterval(syncVoice, 4000);
 
 document.getElementById("addForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -885,7 +1000,7 @@ document.getElementById("reset").addEventListener("click", async () => {
   showEmpty();
 });
 
-loadHistory();
+loadFeatures().then(loadHistory);
 setInterval(syncHistory, 3000);
 </script>
 </body>

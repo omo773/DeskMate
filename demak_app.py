@@ -88,11 +88,26 @@ def chat_main() -> None:
         min_size=(360, 480),
         background_color="#0f1115",
     )
+    # 💬 กล่องแชทแบบ Messenger ข้างร่าง: ซ่อนไว้ก่อน คลิกที่ร่างแล้วค่อยโผล่ข้างตัว
+    mini = webview.create_window(
+        f"{NAME} แชท",
+        f"http://127.0.0.1:{port}/?mini=1",
+        width=360,
+        height=480,
+        frameless=True,
+        easy_drag=False,
+        on_top=True,
+        hidden=True,
+        background_color="#1d1916",
+    )
+    demak_web.MINI["window"] = mini
+    demak_web.MINI["main"] = window
     # ความสามารถ 👁️ อ่านจอ: ย่อหน้าต่างแชทลงก่อนถ่ายจอ แล้วค่อยเอากลับมา
     import skills
 
     skills.WINDOW_HOOKS["hide"] = window.minimize
     skills.WINDOW_HOOKS["show"] = window.restore
+    window.events.closed += lambda: mini.destroy()  # ปิดแอปหลัก = ปิดกล่องแชทด้วย
     webview.start()  # รอจนกว่าจะปิดหน้าต่าง (ตัวเดินยังเดินต่อได้ เก็บจากเมนูคลิกขวาของมัน)
     # ปลดป้าย "เปิดอยู่" ทันทีที่หน้าต่างปิด ระหว่างที่โปรแกรมเก็บกวาดไฟล์ชั่วคราว
     # ผู้ใช้จะได้เปิดเดแม็กใหม่ได้เลย ไม่ต้องรอ
