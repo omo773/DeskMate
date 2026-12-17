@@ -229,6 +229,7 @@
   body.mini #form button { width: 38px; height: 38px; font-size: 15px; }
   body.mini .empty { margin-top: 8vh; }
   body.mini .empty b { font-size: 17px; }
+  #scopeMini.on { background: var(--accent); color: #2a1a10; border-radius: 50%; }
 </style>
 <!-- ธีมที่ผู้ใช้แต่งเอง (โฟลเดอร์ theme) มาทีหลังสุด จึงทับสีเดิมได้ -->
 <link rel="stylesheet" href="/theme.css">
@@ -243,6 +244,7 @@
   <div class="hbtns">
     <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่เดแม็กจำไว้">📒</button>
     <button id="setBtn" class="full-only" title="ตั้งค่า: เปิด/ปิดทุกอย่าง">⚙️</button>
+    <button id="scopeMini" class="mini-only" title="🎯 สโคปแปลเกม: เล็งกรอบที่บทพูด แล้วเดแม็กแปลส่งมาในแชท">🎯</button>
     <button id="fullBtn" class="mini-only" title="เปิดแอปเต็ม">⤢</button>
     <button id="hideMini" class="mini-only" title="พับเก็บ (คลิกที่ร่างเพื่อเปิดอีกครั้ง)">–</button>
   </div>
@@ -460,6 +462,14 @@ document.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change"
 // ----- ＋ เครื่องมือ: 🌐 ค้นเน็ต / 🎓 ครู (เปิดค้างไว้ โชว์เป็นป้ายเหนือช่องพิมพ์) · 👁️ อ่านจอ / 🎮 แปลเกม (กดแล้วทำเลย) -----
 let webMode = localStorage.getItem("demak-web") === "1";
 let teachOn = false;
+let scopeOn = false;  // 🎯 สโคปแปลเกม (รันแยกโปรแกรม เช็กสถานะกับแอปเป็นระยะ)
+async function setScope(on) {
+  try { scopeOn = (await post("/scope", { on })).on; } catch {}
+  paintTools();
+}
+async function syncScope() {
+  try { const on = (await fetch("/scope").then(r => r.json())).on; if (on !== scopeOn) { scopeOn = on; paintTools(); } } catch {}
+}
 const plusMenu = document.getElementById("plusMenu");
 function paintTools() {
   const tools = [];
@@ -467,10 +477,14 @@ function paintTools() {
   if (feat.teach) tools.push(`<button type="button" data-t="teach" class="${teachOn ? "on" : ""}">🎓 โหมดครู</button>`);
   if (feat.eye) tools.push(`<button type="button" data-t="eye">👁️ อ่านจอแล้วตอบ</button>`);
   if (feat.trans) tools.push(`<button type="button" data-t="trans">🎮 แปลเกมบนจอ</button>`);
+  if (feat.trans) tools.push(`<button type="button" data-t="scope" class="${scopeOn ? "on" : ""}">🎯 สโคปแปลเกม</button>`);
   plusMenu.innerHTML = tools.join("") || `<div class="none">ปิดเครื่องมือหมดแล้ว เปิดได้ที่ ⚙️</div>`;
   const chips = [];
   if (webMode) chips.push(`<span class="chip">🌐 ค้นเน็ต<button type="button" data-off="web" title="ปิด">✕</button></span>`);
   if (teachOn) chips.push(`<span class="chip">🎓 โหมดครู<button type="button" data-off="teach" title="ปิด">✕</button></span>`);
+  if (scopeOn) chips.push(`<span class="chip">🎯 สโคปเปิดอยู่<button type="button" data-off="scope" title="ปิดสโคป">✕</button></span>`);
+  document.getElementById("scopeMini").classList.toggle("on", scopeOn);
+  document.getElementById("scopeMini").hidden = !feat.trans;
   document.getElementById("chips").innerHTML = MINI ? "" : chips.join("");
   input.placeholder = webMode ? "🌐 ถามอะไรก็ได้ เดี๋ยวค้นเน็ตให้…" : `พิมพ์ข้อความถึง${NAME}…`;
 }
@@ -488,6 +502,7 @@ plusMenu.addEventListener("click", async e => {
   const t = b.dataset.t;
   if (t === "web") await setTool("web", !webMode);
   else if (t === "teach") await setTool("teach", !teachOn);
+  else if (t === "scope") { await setScope(!scopeOn); return; }
   else if (t === "eye") {
     if (send.disabled) return;
     input.value = ("อ่านจอ " + input.value).trim();  // ขึ้นต้นด้วย "อ่านจอ" = ให้เดแม็กดูหน้าจอก่อนตอบ
@@ -498,7 +513,8 @@ plusMenu.addEventListener("click", async e => {
 });
 document.getElementById("chips").addEventListener("click", e => {
   const b = e.target.closest("button[data-off]");
-  if (b) setTool(b.dataset.off, false);
+  if (b && b.dataset.off === "scope") setScope(false);
+  else if (b) setTool(b.dataset.off, false);
 });
 fetch("/teach").then(r => r.json()).then(d => { teachOn = d.on; paintTools(); }).catch(() => {});
 
@@ -553,7 +569,7 @@ async function showHistory(h) {
   h.forEach(m => {
     const div = add(m.role, m.content);
     if (m.role === "user") q = m.content;
-    else attachRate(div, q, m.content);
+    else if (!m.scope) attachRate(div, q, m.content);  // 🎯 คำแปลจากสโคป ไม่ต้องให้คะแนน
   });
 }
 async function loadHistory() {
@@ -907,6 +923,9 @@ document.getElementById("reset").addEventListener("click", async () => {
 
 loadFeatures().then(loadHistory);
 setInterval(syncHistory, 3000);
+setInterval(syncScope, 3000);
+syncScope();
+document.getElementById("scopeMini").addEventListener("click", () => setScope(!scopeOn));
 </script>
 </body>
 </html>

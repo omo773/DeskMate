@@ -121,18 +121,37 @@ def start_translation() -> None:
 SCOPE: dict = {"proc": None}
 
 
-def toggle_scope() -> None:
-    """🎯 Ctrl+Alt+S: เปิดสโคปแปลเกม (ลากกรอบ) / ปิดสโคป ตัวสโคปรันแยกโปรแกรม (scope.py)"""
+def scope_on() -> bool:
     proc = SCOPE["proc"]
-    if proc and proc.poll() is None:
+    return bool(proc and proc.poll() is None)
+
+
+def scope_message(text: str) -> None:
+    """🎯 เดแม็กส่งข้อความเข้าแชท (เห็นทั้งแอปและกล่องแชทข้างร่าง) ติดป้าย scope ไว้ สมองจะได้ไม่อ่าน"""
+    with lock:
+        history[:] = load_history()
+        history.append({"role": "assistant", "content": text, "scope": True})
+        save_history(history)
+
+
+def toggle_scope(on: bool | None = None) -> None:
+    """🎯 เปิดสโคปแปลเกม (ลากกรอบ) / ปิดสโคป — Ctrl+Alt+S, ปุ่ม 🎯 ในแชท หรือป้ายสโคปในแชท
+    ตัวสโคปรันแยกโปรแกรม (scope.py) คำแปลส่งมาเป็นข้อความในแชท"""
+    if on is None:
+        on = not scope_on()
+    proc = SCOPE["proc"]
+    if not on:
+        if not scope_on():
+            return
         import subprocess
 
         # Demak.exe เปิดตัวเองซ้อน 2 ชั้น: ปิดทั้งต้นทั้งลูก (/T) ไม่งั้นสโคปค้างบนจอ
         subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
                        creationflags=subprocess.CREATE_NO_WINDOW)
         SCOPE["proc"] = None
+        scope_message("🎯 ปิดสโคปแล้วครับ")
         return
-    if not features()["trans"]:
+    if scope_on() or not features()["trans"]:
         return
     game = gametrans.blocked_game()
     if game:
@@ -144,6 +163,11 @@ def toggle_scope() -> None:
         cmd = [sys.executable, "--scope"]
     else:
         cmd = [sys.executable, str(Path(__file__).with_name("scope.py"))]
+    for win in (MINI.get("main"), MINI.get("window")):  # หลบหน้าต่างเดแม็กก่อน จะได้เห็นเกมตอนลากกรอบ
+        try:
+            win.minimize() if win is MINI.get("main") else show_mini(False)
+        except Exception:
+            pass
     SCOPE["proc"] = subprocess.Popen(cmd, cwd=str(Path(__file__).parent), env=petctl.fresh_env(),
                                      creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -193,6 +217,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, b"not found", "text/plain")
         elif self.path == "/features":
             self._json(features())
+        elif self.path == "/scope":
+            self._json({"on": scope_on()})
         elif self.path == "/code":
             # โค้ดเดแม็กโหลดมาจากไฟล์ไหน (ไว้เช็กว่าแก้โค้ดแล้วมีผลโดยไม่ต้องสร้าง Demak.exe ใหม่)
             names = ("demak_app", "demak_web", "demak", "brains", "petctl")
@@ -277,14 +303,25 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
             return
         if self.path == "/scope/translate":
+            # สโคปส่งข้อความในกรอบมา: แปลแล้วเดแม็กส่งเป็นข้อความเข้าแชท
             try:
-                self._json(gametrans.scope_translate(str(data.get("text", ""))))
+                r = gametrans.scope_translate(str(data.get("text", "")))
             except Exception as e:
-                self._json({"text": f"แปลไม่สำเร็จ: {type(e).__name__}"})
+                r = {"text": f"แปลไม่สำเร็จ: {type(e).__name__}"}
+            if r.get("text"):
+                scope_message("🎯 " + r["text"])
+            self._json(r)
+            return
+        if self.path == "/scope/ready":
+            # ลากกรอบเสร็จ: เปิดกล่องแชทข้างร่าง คำแปลจะเด้งเข้ามาตรงนั้น
+            scope_message("🎯 เล็งไว้แล้วครับ บทพูดในกรอบเปลี่ยนเมื่อไหร่ ผมจะแปลส่งมาในแชทนี้ · กด 🎯 ในแชทเพื่อปิดสโคป")
+            if MINI.get("window") and features()["mini"]:
+                show_mini(True)
+            self._json({"ok": True})
             return
         if self.path == "/scope":
-            toggle_scope()
-            self._json({"ok": True})
+            toggle_scope(data.get("on"))
+            self._json({"on": scope_on()})
             return
         if self.path == "/translate_game":
             start_translation()

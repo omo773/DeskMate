@@ -3,7 +3,8 @@
 เปิด/ปิด: Ctrl+Alt+S (หน้าต่างแชทของเดแม็กต้องเปิดอยู่ เพราะใช้สมองตัวเดียวกัน)
   1) จอมืดลงนิดหน่อย → ลากกรอบรอบข้อความที่อยากแปล (Esc = ยกเลิก)
   2) เหลือมุมกรอบสีพีชค้างบนจอ คลิกทะลุได้ ไม่บังเกม
-  3) ข้อความในกรอบเปลี่ยน (และนิ่งแล้ว) → คำแปลขึ้นเป็นซับไตเติลเหนือกรอบ
+  3) ข้อความในกรอบเปลี่ยน (และนิ่งแล้ว) → เดแม็กแปลแล้วส่งเป็นข้อความเข้าแชท (กล่องแชทข้างร่างเด้งขึ้นมาให้)
+ปิด: ปุ่ม 🎯 ในกล่องแชท / ป้าย "🎯 สโคป ✕" ในแอป / Ctrl+Alt+S
 รันแยกโปรแกรม: Demak.exe --scope  หรือ  python scope.py
 """
 
@@ -20,10 +21,9 @@ import urllib.request
 
 from chip import APP_DIR
 
-PEACH, DARK, CREAM, KEY = "#f4a67a", "#2a231e", "#f6e8d8", "#010203"  # KEY = สีที่ทำให้โปร่งใส
+PEACH, CREAM, KEY = "#f4a67a", "#f6e8d8", "#010203"  # KEY = สีที่ทำให้โปร่งใส
 PAD = 8  # มุมกรอบอยู่นอกพื้นที่อ่านนิดหน่อย จะได้ไม่ถูกอ่านไปด้วย
 POLL = 0.7  # ดูในกรอบทุกกี่วินาที
-FONT = ("Leelawadee UI", 15)
 
 u32 = ctypes.windll.user32
 try:
@@ -74,7 +74,6 @@ class Scope:
         self.root = tk.Tk()
         self.root.withdraw()
         self.rect: tuple[int, int, int, int] | None = None
-        self.sub: tk.Toplevel | None = None
 
     # ---------- 1) ลากกรอบ ----------
     def choose(self) -> None:
@@ -136,45 +135,18 @@ class Scope:
             c.create_line(cx, cy + dy * t / 2, cx + dx * L, cy + dy * t / 2, fill=PEACH, width=t)
             c.create_line(cx + dx * t / 2, cy, cx + dx * t / 2, cy + dy * L, fill=PEACH, width=t)
         click_through(f)
-        self.say("🎯 เล็งไว้แล้ว รอบทพูดอยู่… (Ctrl+Alt+S = ปิดสโคป)", 3000)
         threading.Thread(target=self.watch, daemon=True).start()
-
-    # ---------- 3) ซับไตเติล ----------
-    def say(self, text: str, hide_ms: int = 0) -> None:
-        """โชว์คำแปลเหนือกรอบ (ถ้าข้างบนไม่มีที่ ไปไว้ใต้กรอบ) เรียกจากเธรด tk เท่านั้น"""
-        if self.sub:
-            self.sub.destroy()
-        x0, y0, x1, y1 = self.rect
-        width = max(x1 - x0 + PAD * 2, 360)
-        s = tk.Toplevel(self.root)
-        s.overrideredirect(True)
-        s.attributes("-topmost", True)
-        s.attributes("-alpha", 0.94)
-        s.configure(bg=PEACH)  # ขอบสีพีช 1 พิกเซล
-        tk.Label(s, text=text, bg=DARK, fg=CREAM, font=FONT, justify="left", anchor="w",
-                 wraplength=width - 28, padx=12, pady=8).pack(fill="both", padx=1, pady=1)
-        s.update_idletasks()
-        h = s.winfo_reqheight()
-        top = y0 - PAD - 6 - h
-        if top < 0:
-            top = y1 + PAD + 6
-        s.geometry(f"{width}x{h}+{x0 - PAD}+{top}")
-        click_through(s)
-        self.sub = s
-        if hide_ms:
-            s.after(hide_ms, lambda: self.sub is s and self.hide())
-
-    def hide(self) -> None:
-        if self.sub:
-            self.sub.destroy()
-            self.sub = None
 
     def ui(self, fn, *args) -> None:
         self.root.after(0, fn, *args)  # งานหน้าจอต้องทำในเธรดของ tk
 
     # ---------- ดูในกรอบ แล้วแปลเมื่อข้อความเปลี่ยน ----------
     def watch(self) -> None:
-        prev, done, empty_since, fails = "", "", time.time(), 0
+        prev, done, fails = "", "", 0
+        try:
+            _post("/scope/ready", {}, timeout=10)  # แอปบอกในแชทว่าเล็งแล้ว + เปิดกล่องแชทข้างร่าง
+        except Exception:
+            pass
         while True:
             time.sleep(POLL)
             try:
@@ -182,11 +154,8 @@ class Scope:
             except Exception:
                 continue
             if not text.strip():
-                if self.sub and time.time() - empty_since > 4:  # บทพูดหายไปนานแล้ว: เก็บซับ
-                    self.ui(self.hide)
                 prev = ""
                 continue
-            empty_since = time.time()
             # รอให้ข้อความนิ่งก่อน (เกมที่ตัวหนังสือค่อย ๆ พิมพ์ออกมา จะได้ไม่แปลครึ่งประโยค)
             stable = same(text, prev)
             prev = text
@@ -203,8 +172,6 @@ class Scope:
                     return
                 done = ""
                 continue
-            if r.get("text"):
-                self.ui(self.say, r["text"])
             if r.get("stop"):  # เปิดเกมที่มีระบบกันโกง
                 time.sleep(5)
                 self.ui(self.root.destroy)

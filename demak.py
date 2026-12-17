@@ -174,7 +174,7 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
     # ความสามารถเสริม (เช่น "อ่านจอ ...") : ผู้เชี่ยวชาญไปหาข้อมูล/รูปมาก่อน แล้วสมองค่อยตอบ
     sk, sk_question = skills.find(text, force=skill)
     images: list[bytes] = []
-    model_history = history
+    model_history = [m for m in history if not m.get("scope")]  # 🎯 คำแปลจากสโคปไม่ต้องให้สมองอ่าน
     prefix = ""
     if sk:
         yield (prefix := f"{sk.name}…\n\n")
@@ -187,7 +187,7 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
             return
         images = res.images
         extra += res.context
-        model_history = history[:-1] + [{"role": "user", "content": res.question}]
+        model_history = model_history[:-1] + [{"role": "user", "content": res.question}]
 
     query = None if sk else (web_command(text) or (text if web else None))
     system, _, context = build_system(query or sk_question)
