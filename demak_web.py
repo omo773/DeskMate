@@ -175,8 +175,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(out)
         elif self.path == "/voice":
             s = load_settings()
+            c = voice.eleven_config()  # ไม่ส่งรหัสกลับไปที่หน้าแอป บอกแค่ว่ามีหรือไม่มี
             self._json({"on": s.get("voice", True), "voice": s.get("voice_name", voice.DEFAULT_VOICE),
-                        "voices": [{"id": v, "label": l} for v, l in voice.VOICES]})
+                        "voices": [{"id": v, "label": l} for v, l in voice.VOICES],
+                        "eleven": {"has_key": bool(c["key"]), "voice_id": c["voice_id"], "model": c["model"],
+                                   "models": [{"id": m, "label": l} for m, l in voice.ELEVEN_MODELS],
+                                   "status": voice.eleven_status()}})
         elif self.path == "/brains":
             cur = brains.current()
             self._json({
@@ -309,6 +313,11 @@ class Handler(BaseHTTPRequestHandler):
             feedback.rate(str(data.get("question", "")), str(data.get("answer", "")),
                           None if good is None else bool(good), str(data.get("why", "")))
             self._json({"ok": True})
+            return
+        if self.path == "/voice/eleven":
+            # 🎙️ ElevenLabs: key ไม่ส่งมา = ไม่แตะรหัสเดิม, key ว่าง = ลบรหัส
+            voice.set_eleven(data.get("key"), data.get("voice_id"), data.get("model"))
+            self._json({"status": voice.eleven_status()})
             return
         if self.path == "/voice_name":
             if data.get("voice") in {v for v, _ in voice.VOICES}:

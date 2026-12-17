@@ -78,6 +78,7 @@ def speak_wav(text: str, rate: float = 1.1) -> bytes:
 # หมายเหตุ: ใช้บริการอ่านออกเสียงของ Edge ผ่านแพ็กเกจ edge-tts (ไม่ใช่บริการที่ Microsoft เปิดให้ใช้แบบทางการ)
 # บางครั้งบริการปิดการเชื่อมต่อ/เปลี่ยนแปลงได้ ถ้าใช้ไม่ได้ จะกลับไปใช้เสียง Pattara ให้เอง
 VOICES = [
+    ("elevenlabs", "ElevenLabs (เสียงที่ตั้งไว้ด้านล่าง ต้องมีรหัส ใช้เครดิต)"),
     ("th-TH-NiwatNeural", "นิวัฒน์ (ชาย เป็นธรรมชาติ ต้องต่อเน็ต)"),
     ("th-TH-PremwadeeNeural", "เปรมวดี (หญิง เป็นธรรมชาติ ต้องต่อเน็ต)"),
     ("th-TH-PremwadeeNeural+cute", "เปรมวดีน่ารัก (หญิง เสียงสูงขึ้นนิด ต้องต่อเน็ต)"),
@@ -106,8 +107,86 @@ async def _edge(text: str, voice: str) -> bytes:
     return bytes(buf)
 
 
+# ---------- ElevenLabs (เสียงจาก Voice Library ต้องใช้แพ็กเกจเสียเงิน) ----------
+# ส่งข้อความไปที่ ElevenLabs แล้วได้ MP3 กลับมา คิดเครดิตตามจำนวนตัวอักษร
+# รหัสเก็บใน demak_secrets.json (ไฟล์เดียวกับรหัส Claude ไม่อยู่ในไฟล์สำรองชิป และห้ามวางในแชท)
+ELEVEN_MODELS = [
+    ("eleven_v3", "Eleven v3 (รองรับไทย 1 เครดิตต่อตัวอักษร)"),
+    ("eleven_v4", "Eleven v4 (ใหม่สุด รองรับไทย 1 เครดิตต่อตัวอักษร)"),
+    ("eleven_v4_turbo", "Eleven v4 Turbo (เร็ว ถูกกว่า รองรับไทย)"),
+]
+ELEVEN_REST = 600.0  # รหัสผิด / เครดิตหมด / โดนจำกัด: พัก 10 นาที ใช้เสียงสำรองไปก่อน
+
+
+def eleven_config() -> dict:
+    import brains
+
+    s = brains._read(brains.SETTINGS_FILE)
+    return {
+        "key": brains._read(brains.SECRETS_FILE).get("elevenlabs_api_key", ""),
+        "voice_id": s.get("eleven_voice_id", ""),
+        "model": s.get("eleven_model", ELEVEN_MODELS[0][0]),
+    }
+
+
+def set_eleven(key: str | None = None, voice_id: str | None = None, model: str | None = None) -> None:
+    """key: None = ไม่แตะ, "" = ลบรหัสทิ้ง"""
+    import brains
+
+    if key is not None:
+        sec = brains._read(brains.SECRETS_FILE)
+        if key.strip():
+            sec["elevenlabs_api_key"] = key.strip()
+        else:
+            sec.pop("elevenlabs_api_key", None)
+        brains._write(brains.SECRETS_FILE, sec)
+    st = brains._read(brains.SETTINGS_FILE)
+    if voice_id is not None:
+        st["eleven_voice_id"] = re.sub(r"[^A-Za-z0-9]", "", voice_id)[:64]
+    if model is not None and model in {m for m, _ in ELEVEN_MODELS}:
+        st["eleven_model"] = model
+    brains._write(brains.SETTINGS_FILE, st)
+    _down.pop("elevenlabs", None)  # ตั้งค่าใหม่แล้ว ลองได้ทันที
+
+
+def _eleven(text: str, timeout: float) -> bytes:
+    import json
+    import urllib.error
+    import urllib.request
+
+    c = eleven_config()
+    if not c["key"] or not c["voice_id"]:
+        raise RuntimeError("ยังไม่ได้ใส่รหัส ElevenLabs หรือรหัสเสียง")
+    req = urllib.request.Request(
+        f"https://api.elevenlabs.io/v1/text-to-speech/{c['voice_id']}?output_format=mp3_44100_128",
+        data=json.dumps({"text": text, "model_id": c["model"], "language_code": "th"}).encode(),
+        headers={"xi-api-key": c["key"], "Content-Type": "application/json", "Accept": "audio/mpeg"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:200].decode("utf-8", "replace")  # ข้อความจาก ElevenLabs (ไม่มีรหัสของเราอยู่ในนี้)
+        raise RuntimeError(f"ElevenLabs ตอบ {e.code}: {detail}") from None
+
+
+def eleven_status() -> str:
+    """ไว้โชว์ในหน้าตั้งค่า: ElevenLabs ใช้ได้ไหม"""
+    c = eleven_config()
+    if not c["key"]:
+        return "ยังไม่มีรหัส"
+    if not c["voice_id"]:
+        return "มีรหัสแล้ว ยังไม่ได้ใส่รหัสเสียง"
+    if _down.get("elevenlabs", 0) > time.monotonic():
+        return "ใช้ไม่ได้ชั่วคราว (ดูสาเหตุใน demak_log.txt) ใช้เสียงสำรองไปก่อน"
+    return "พร้อมใช้"
+
+
 def _fallbacks(voice: str) -> list[str]:
-    """ลำดับเสียงที่จะลอง: เสียงที่เลือก -> นิวัฒน์ (ถ้ายังไม่ได้ลอง) -> ภัทร (ไม่ต้องต่อเน็ต)"""
+    """ลำดับเสียงที่จะลอง: เสียงที่เลือก -> นิวัฒน์ (ถ้ายังไม่ได้ลอง) -> ภัทร (ไม่ต้องต่อเน็ต)
+    ElevenLabs: -> เปรมวดีน่ารัก -> นิวัฒน์ -> ภัทร"""
+    if voice == "elevenlabs":
+        return ["elevenlabs", "th-TH-PremwadeeNeural+cute", "th-TH-NiwatNeural", "pattara"]
     order = [voice] if voice != "pattara" else []
     if voice.partition("+")[0] != "th-TH-NiwatNeural" and voice != "pattara":
         order.append("th-TH-NiwatNeural")
@@ -127,6 +206,15 @@ def speak_ex(text: str, voice: str = DEFAULT_VOICE) -> tuple[bytes, str, str]:
         base = name.partition("+")[0]
         if _down.get(base, 0) > time.monotonic():
             continue  # เพิ่งล่มไป ยังพักอยู่
+        if name == "elevenlabs":
+            try:
+                mp3 = _eleven(text, timeout=10.0 + len(text) / 15)
+                if mp3:
+                    return mp3, "audio/mpeg", name
+            except Exception as e:
+                print(f"[voice] elevenlabs ใช้ไม่ได้: {type(e).__name__}: {str(e)[:200]}", flush=True)
+                _down[name] = time.monotonic() + ELEVEN_REST
+            continue
         for i in range(TRIES.get(base, 2)):
             try:
                 mp3 = asyncio.run(asyncio.wait_for(_edge(text, name), timeout=wait))

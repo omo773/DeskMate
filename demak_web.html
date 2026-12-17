@@ -351,6 +351,23 @@
       <select id="voicePick" class="pick"></select>
       <button id="voiceTest" type="button">ลองฟัง</button>
     </div>
+    <details id="elevenBox" style="margin:10px 0 4px">
+      <summary style="cursor:pointer">🎙️ ตั้งค่าเสียง ElevenLabs <span class="muted" id="elevenState"></span></summary>
+      <p class="muted">ใช้เสียงที่ชอบจาก ElevenLabs (เช่นใน Voice Library) ต้องสมัครแพ็กเกจเสียเงิน
+        คิดเครดิตตามจำนวนตัวอักษรที่พูด ถ้ารหัสผิด เครดิตหมด หรือเน็ตหลุด เดแม็กจะใช้เสียงเปรมวดีน่ารัก/นิวัฒน์แทนให้เอง</p>
+      <p class="muted">1) รหัส API: elevenlabs.io → Developers → API Keys → สร้างรหัส แล้ววางในช่องนี้
+        (รหัสเก็บไว้ในเครื่องนี้เท่านั้น ห้ามวางในแชทหรือให้ใครเห็น)</p>
+      <div class="addnote"><input id="elevenKey" type="password" placeholder="รหัส API ของ ElevenLabs" autocomplete="off"></div>
+      <p class="muted">2) รหัสเสียง (Voice ID): กดเพิ่มเสียงจาก Voice Library เข้า My Voices แล้วกดคัดลอก Voice ID</p>
+      <div class="addnote"><input id="elevenVoice" placeholder="เช่น 21m00Tcm4TlvDq8ikWAM" autocomplete="off"></div>
+      <p class="muted">3) รุ่นเสียง (ต้องเป็นรุ่นที่รองรับภาษาไทย)</p>
+      <select id="elevenModel" class="pick"></select>
+      <div class="chiprow">
+        <button class="solid" id="elevenSave" type="button">💾 บันทึก</button>
+        <button class="ghost" id="elevenDel" type="button">ลบรหัส</button>
+      </div>
+      <p class="muted">บันทึกแล้ว เลือกเสียง "ElevenLabs" ในช่องด้านบน แล้วกดลองฟัง</p>
+    </details>
     <p class="muted" id="voiceStatus">เลือกแล้วจะได้ยินเสียงตัวอย่างทันที · เสียงที่ต้องต่อเน็ต ถ้าเน็ตหลุดหรือบริการไม่ตอบ จะใช้เสียง Windows แทนให้เอง</p>
 
     <h3>🎮 สมองสำหรับแปลเกม (Ctrl+Alt+T)</h3>
@@ -804,6 +821,12 @@ document.getElementById("brainList").addEventListener("click", async e => {
 // ----- เลือกเสียง -----
 async function loadVoices() {
   const v = await fetch("/voice").then(r => r.json());
+  const e = v.eleven;
+  document.getElementById("elevenState").textContent = "· " + e.status;
+  document.getElementById("elevenVoice").value = e.voice_id;
+  document.getElementById("elevenKey").placeholder = e.has_key ? "มีรหัสแล้ว (ใส่ใหม่เพื่อเปลี่ยน)" : "รหัส API ของ ElevenLabs";
+  document.getElementById("elevenModel").innerHTML = e.models.map(m =>
+    `<option value="${esc(m.id)}" ${m.id === e.model ? "selected" : ""}>${esc(m.label)}</option>`).join("");
   document.getElementById("voicePick").innerHTML = v.voices.map(x =>
     `<option value="${esc(x.id)}" ${x.id === v.voice ? "selected" : ""}>${esc(x.label)}</option>`).join("");
 }
@@ -833,6 +856,18 @@ document.getElementById("voicePick").addEventListener("change", async e => {
   testVoice();
 });
 document.getElementById("voiceTest").addEventListener("click", testVoice);
+async function saveEleven(del) {
+  const box = document.getElementById("elevenKey");
+  const body = { voice_id: document.getElementById("elevenVoice").value, model: document.getElementById("elevenModel").value };
+  if (del) body.key = "";
+  else if (box.value.trim()) body.key = box.value.trim();  // ช่องว่าง = ใช้รหัสเดิม
+  box.value = "";
+  const r = await post("/voice/eleven", body);
+  document.getElementById("elevenState").textContent = "· " + r.status;
+  loadVoices();
+}
+document.getElementById("elevenSave").addEventListener("click", () => saveEleven(false));
+document.getElementById("elevenDel").addEventListener("click", () => { if (confirm("ลบรหัส ElevenLabs ออกจากเครื่องนี้ไหม?")) saveEleven(true); });
 document.getElementById("transBrain").addEventListener("change", e => post("/translate_brain", { id: e.target.value }));
 document.getElementById("bodyList").addEventListener("click", async e => {
   const el = e.target.closest(".body");
