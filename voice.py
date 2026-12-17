@@ -86,13 +86,16 @@ VOICES = [
     ("th-TH-PremwadeeNeural", "เปรมวดี (หญิง เป็นธรรมชาติ ต้องต่อเน็ต)"),
     ("th-TH-PremwadeeNeural+cute", "เปรมวดีน่ารัก (หญิง เสียงสูงขึ้นนิด ต้องต่อเน็ต)"),
     ("th-TH-PremwadeeNeural+cuter", "เปรมวดีน่ารักมาก (หญิง แนวการ์ตูน ต้องต่อเน็ต)"),
+    ("en-US-AvaMultilingualNeural+high", "Ava แหลมขึ้น (หญิง โอมเลือก ต้องต่อเน็ต)"),
+    ("en-US-EmmaMultilingualNeural+higher", "Emma แหลมมาก (หญิง โอมเลือก ต้องต่อเน็ต)"),
     ("en-US-AvaMultilingualNeural", "Ava (หญิง พูดไทยสำเนียงฝรั่งนิด ๆ ต้องต่อเน็ต)"),
     ("en-US-EmmaMultilingualNeural", "Emma (หญิง พูดไทยสำเนียงฝรั่งนิด ๆ ต้องต่อเน็ต)"),
     ("pattara", "ภัทร (ชาย เสียง Windows ไม่ต้องต่อเน็ต แต่แข็ง ๆ)"),
 ]
-DEFAULT_VOICE = "th-TH-PremwadeeNeural"  # โอมเลือกเสียงผู้หญิง (17 ธ.ค.)
+DEFAULT_VOICE = "en-US-AvaMultilingualNeural+high"  # โอมเลือก: Ava แหลมขึ้น (17 ธ.ค.) เปรมวดีล่มบ่อยเกิน
 # ปรับเสียง: ชื่อเสียง+แบบ -> (ความเร็ว, ความสูงของเสียง)
-STYLES = {"": ("+5%", "+0Hz"), "cute": ("+8%", "+20Hz"), "cuter": ("+12%", "+40Hz")}
+STYLES = {"": ("+5%", "+0Hz"), "cute": ("+8%", "+20Hz"), "cuter": ("+12%", "+40Hz"),
+          "high": ("+8%", "+25Hz"), "higher": ("+8%", "+50Hz")}
 # ลองทำเสียงกี่รอบ ก่อนเปลี่ยนไปเสียงสำรอง
 TRIES = {"th-TH-PremwadeeNeural": 1, "th-TH-NiwatNeural": 2}  # เปรมวดีล่มทีไรล่มยาว ลองครั้งเดียวพอ
 # เปรมวดีล่มบ่อย และตอนล่มบริการจะค้างนาน 12-14 วินาทีกว่าจะตัด
@@ -187,12 +190,12 @@ def eleven_status() -> str:
     return "พร้อมใช้"
 
 
-FEMALE_BACKUP = ["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural"]
+FEMALE_BACKUP = ["en-US-AvaMultilingualNeural+high", "en-US-EmmaMultilingualNeural+higher"]
 
 
 def _fallbacks(voice: str) -> list[str]:
     """ลำดับเสียงที่จะลอง: เสียงที่เลือก -> เสียงเพศเดียวกันสำรอง -> ภัทร (ไม่ต้องต่อเน็ต)
-    เสียงผู้หญิง (โอมเลือก): เปรมวดี -> Ava -> Emma -> ภัทร (ภัทรเป็นเสียงผู้ชาย ใช้เป็นทางสุดท้ายเท่านั้น)"""
+    เสียงผู้หญิง (โอมเลือก): Ava แหลมขึ้น -> Emma แหลมมาก -> ภัทร (ภัทรเป็นเสียงผู้ชาย ใช้เป็นทางสุดท้ายเท่านั้น)"""
     if voice == "pattara":
         return ["pattara"]
     if voice == "elevenlabs":
@@ -200,7 +203,7 @@ def _fallbacks(voice: str) -> list[str]:
     elif voice.partition("+")[0] == "th-TH-NiwatNeural":
         order = [voice]
     else:
-        order = [voice] + [v for v in FEMALE_BACKUP if v != voice]
+        order = [voice] + [v for v in FEMALE_BACKUP if v.partition("+")[0] != voice.partition("+")[0]]
     return order + ["pattara"]
 
 
