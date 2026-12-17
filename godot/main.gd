@@ -13,6 +13,7 @@ const RigScript := preload("res://rig.gd")  # ร่าง 2 มิติขย�
 const BODY_H := 120.0  # ความสูงของร่างขยับได้บนจอ (พิกเซล ก่อนคูณความละเอียดจอ)
 const Live2DScript := preload("res://live2d_body.gd")  # ร่าง Live2D แบบ VTuber (โมเดลใน pet/live2d)
 const LIVE2D_H := 330.0  # ความสูงของร่าง Live2D ในหน้าต่าง (พิกเซล)
+const LIVE2D_CROP := 0.55  # โชว์ส่วนบนของโมเดลกี่ส่วน (1 = ทั้งตัว, 0.55 = หัวถึงเอว แบบ VTuber)
 const SLEEP_AFTER := 180.0  # ไม่มีใครเล่นด้วยนานเท่านี้ (วินาที) = ง่วง
 const EMOTION_WORDS := {
 	"happy": ["😊", "😄", "😁", "😆", "🥰", "😍", "🤩", "🎉", "👍", "💪", "🔥", "✨", "🎮", "555", "ดีใจ", "เยี่ยม", "สุดยอด", "เก่งมาก"],
@@ -131,7 +132,7 @@ func _load_frames() -> void:
 			tex[n] = ImageTexture.create_from_image(img)
 	# เลือกร่าง: Live2D (pet/live2d) > ชิ้นส่วนขยับได้ (pet/parts) > รูปพิกเซลแบบเดิม
 	var l2 := Live2DScript.new()
-	if l2.setup(app_dir.path_join("pet/live2d"), LIVE2D_H):
+	if l2.setup(app_dir.path_join("pet/live2d"), LIVE2D_H, LIVE2D_CROP):
 		rig = l2
 		sprite = l2
 		sprite_size = l2.size
@@ -552,6 +553,9 @@ func clean(t: String) -> String:
 
 # ---------- เมาส์ ----------
 func sprite_rect() -> Rect2:
+	if rig and rig.has_method("hit_rect"):  # ร่าง Live2D: รับคลิกเฉพาะช่วงที่มีตัว
+		var r: Rect2 = rig.hit_rect()
+		return Rect2(sprite.position + r.position, r.size)
 	return Rect2(sprite.position - sprite_size / 2.0, sprite_size)
 
 
@@ -598,6 +602,8 @@ func _process(d: float) -> void:
 	if sprite == null:
 		return
 	anim_t += d
+	# ประหยัดเครื่อง: ยืนเฉย ๆ วาด 30 ภาพ/วินาทีก็พอ ตอนถูกลากหรือตกค่อยวาด 60 ให้ลื่น
+	Engine.max_fps = 60 if pressed or state == "fall" else 30
 	var frame := "stand"
 	# กำลังลาก: ยึดตามตำแหน่งเมาส์จริงทุกเฟรม (ไม่พึ่งเหตุการณ์เมาส์ ลากเร็วแค่ไหนก็ไม่หลุด)
 	if pressed:
