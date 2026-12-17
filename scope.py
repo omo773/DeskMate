@@ -5,6 +5,7 @@
   2) เหลือมุมกรอบสีพีชค้างบนจอ คลิกทะลุได้ ไม่บังเกม
   3) ข้อความในกรอบเปลี่ยน (และนิ่งแล้ว) → เดแม็กแปลแล้วส่งเป็นข้อความเข้าแชท (กล่องแชทข้างร่างเด้งขึ้นมาให้)
 ปิด: ปุ่ม 🎯 ในกล่องแชท / ป้าย "🎯 สโคป ✕" ในแอป / Ctrl+Alt+S
+ปิดเอง: ปิดเกมที่อยู่ใต้กรอบ / ไม่มีบทพูดใหม่ 15 นาที / ปิดหน้าต่างแชทเดแม็ก
 รันแยกโปรแกรม: Demak.exe --scope  หรือ  python scope.py
 """
 
@@ -12,6 +13,7 @@ import ctypes
 import difflib
 import io
 import json
+import os
 import re
 import sys
 import threading
@@ -24,6 +26,7 @@ from chip import APP_DIR
 PEACH, CREAM, KEY = "#f4a67a", "#f6e8d8", "#010203"  # KEY = สีที่ทำให้โปร่งใส
 PAD = 8  # มุมกรอบอยู่นอกพื้นที่อ่านนิดหน่อย จะได้ไม่ถูกอ่านไปด้วย
 POLL = 0.7  # ดูในกรอบทุกกี่วินาที
+IDLE_MIN = 15  # ไม่มีบทพูดใหม่ให้แปลนานกี่นาที = ปิดสโคปเอง (เลิกเล่นแล้ว ลืมปิด)
 
 u32 = ctypes.windll.user32
 try:
@@ -63,6 +66,29 @@ def read_text(rect: tuple[int, int, int, int]) -> str:
     return "\n".join(lines)[:1500]
 
 
+def window_owner(x: int, y: int) -> int:
+    """โปรแกรมไหนอยู่ตรงจุดนี้บนจอ (คืนเลขโปรแกรม pid, 0 = ไม่รู้)"""
+    from ctypes import wintypes
+
+    hwnd = u32.WindowFromPoint(wintypes.POINT(x, y))
+    hwnd = u32.GetAncestor(hwnd, 2) if hwnd else 0  # GA_ROOT: หน้าต่างหลักของมัน
+    pid = wintypes.DWORD()
+    if hwnd:
+        u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value
+
+
+def alive(pid: int) -> bool:
+    k32 = ctypes.windll.kernel32
+    h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    code = ctypes.c_ulong()
+    k32.GetExitCodeProcess(h, ctypes.byref(code))
+    k32.CloseHandle(h)
+    return code.value == 259  # STILL_ACTIVE
+
+
 def same(a: str, b: str) -> bool:
     """ข้อความเดิมไหม (ยอมให้ตัวอ่านอ่านเพี้ยนไปนิดหน่อย)"""
     na, nb = (re.sub(r"\W+", " ", s).strip().lower() for s in (a, b))
@@ -74,6 +100,7 @@ class Scope:
         self.root = tk.Tk()
         self.root.withdraw()
         self.rect: tuple[int, int, int, int] | None = None
+        self.game = 0  # pid ของเกมใต้กรอบ ปิดเกม = ปิดสโคปเอง
 
     # ---------- 1) ลากกรอบ ----------
     def choose(self) -> None:
@@ -111,6 +138,10 @@ class Scope:
                 return
             self.rect = (x0, y0, x1, y1)
             w.destroy()
+            self.root.update()  # รอจอมืดหายก่อน แล้วดูว่าใต้กรอบเป็นโปรแกรมอะไร
+            pid = window_owner((x0 + x1) // 2, (y0 + y1) // 2)
+            if pid and pid != os.getpid() and pid != os.getppid():
+                self.game = pid
             self.start_frame()
 
         c.bind("<ButtonPress-1>", press)
@@ -141,14 +172,30 @@ class Scope:
         self.root.after(0, fn, *args)  # งานหน้าจอต้องทำในเธรดของ tk
 
     # ---------- ดูในกรอบ แล้วแปลเมื่อข้อความเปลี่ยน ----------
+    def quit(self, why: str) -> None:
+        """ปิดสโคปเอง แล้วบอกในแชทว่าทำไม (เรียกจากเธรดไหนก็ได้)"""
+        try:
+            _post("/scope/closed", {"why": why}, timeout=10)
+        except Exception:
+            pass
+        self.ui(self.root.destroy)
+
     def watch(self) -> None:
         prev, done, fails = "", "", 0
+        last_new = time.time()
         try:
             _post("/scope/ready", {}, timeout=10)  # แอปบอกในแชทว่าเล็งแล้ว + เปิดกล่องแชทข้างร่าง
         except Exception:
             pass
         while True:
             time.sleep(POLL)
+            if not (APP_DIR / "demak_port.txt").exists():  # หน้าต่างแชทของเดแม็กปิดแล้ว
+                self.ui(self.root.destroy)
+                return
+            if self.game and not alive(self.game):
+                return self.quit("ปิดเกมแล้ว")
+            if time.time() - last_new > IDLE_MIN * 60:
+                return self.quit(f"ไม่มีบทพูดใหม่มา {IDLE_MIN} นาทีแล้ว")
             try:
                 text = read_text(self.rect)
             except Exception:
@@ -162,6 +209,7 @@ class Scope:
             if not stable or same(text, done):
                 continue
             done = text
+            last_new = time.time()
             try:
                 r = _post("/scope/translate", {"text": text})
                 fails = 0

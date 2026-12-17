@@ -319,6 +319,11 @@ class Handler(BaseHTTPRequestHandler):
                 show_mini(True)
             self._json({"ok": True})
             return
+        if self.path == "/scope/closed":
+            # สโคปปิดตัวเอง (ปิดเกมแล้ว / ไม่มีบทพูดนาน)
+            scope_message(f"🎯 ปิดสโคปให้เองแล้วครับ ({str(data.get('why', ''))[:80]}) · กด 🎯 เพื่อเปิดใหม่")
+            self._json({"ok": True})
+            return
         if self.path == "/scope":
             toggle_scope(data.get("on"))
             self._json({"on": scope_on()})
