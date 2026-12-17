@@ -9,11 +9,32 @@ const H := 460  # สูงพอให้กรอบคำแปลเกม�
 const SPEED := 70.0  # ความเร็วเดิน (พิกเซล/วินาที)
 const GRAVITY := 2600.0
 const FRAMES := ["stand", "blink", "walk1", "walk2", "talk"]
+const RigScript := preload("res://rig.gd")  # ร่าง 2 มิติขยับได้ (ชิ้นส่วนใน pet/parts)
+const BODY_H := 120.0  # ความสูงของร่างขยับได้บนจอ (พิกเซล ก่อนคูณความละเอียดจอ)
+const SLEEP_AFTER := 180.0  # ไม่มีใครเล่นด้วยนานเท่านี้ (วินาที) = ง่วง
+const EMOTION_WORDS := {
+	"happy": ["😊", "😄", "😁", "😆", "🥰", "😍", "🤩", "🎉", "👍", "💪", "🔥", "✨", "🎮", "555", "ดีใจ", "เยี่ยม", "สุดยอด", "เก่งมาก"],
+	"sad": ["😢", "😭", "😞", "😔", "🥺", "เสียใจ", "เศร้า"],
+	"surprised": ["😮", "😲", "😱", "🤯", "ว้าว", "ตกใจ", "จริงเหรอ"],
+	"thinking": ["🤔", "อืม"],
+	"awkward": ["😅", "😓", "🙏", "ขอโทษ", "แหะ"],
+	"angry": ["😠", "😡", "💢"],
+	"sleepy": ["😴", "💤", "ง่วง", "ฝันดี", "ราตรีสวัสดิ์"],
+}
 
 var app_dir := ""
 var tex := {}
 var dpi := 1.0
-var sprite: Sprite2D
+var sprite: Node2D  # ตัวเดแม็ก: รูปพิกเซลแบบเดิม (Sprite2D) หรือร่างขยับได้ (rig)
+var rig = null  # ร่างขยับได้ (rig.gd) ถ้ามีชิ้นส่วนใน pet/parts
+var force_mouth := -1  # โหมดทดสอบ: บังคับท่าปาก
+var spectrum: AudioEffectSpectrumAnalyzerInstance  # ฟังเสียงพูด เพื่อขยับปากตาม
+var voice_peak := 0.02
+var mouth_level := 0
+var mouth_hold := 0.0
+var flap_until := 0.0  # ไม่มีเสียง (ปิดเสียงไว้): ขยับปากถึงเวลานี้
+var last_active := 0.0  # ครั้งล่าสุดที่มีคนเล่นด้วย (วินาที)
+var test_mode := false  # โหมดทดสอบ: ไม่ยุ่งกับร่างจริงที่เปิดอยู่ (ไม่เขียนไฟล์ ไม่เปิดแอป)
 var sprite_size := Vector2.ZERO
 var bubble: PanelContainer
 var bubble_label: Label
@@ -51,13 +72,17 @@ var last_passthrough := Rect2()
 
 func _ready() -> void:
 	app_dir = ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
+	test_mode = DisplayServer.get_name() == "headless" or OS.get_environment("DEMAK_SNAPSHOT") != ""
 	# บอกแอปเดแม็กว่าร่าง Godot ออกมาแล้ว (แอปจะได้ไม่เปิดร่างซ้ำ และเก็บร่างได้ด้วยปุ่ม 🤖)
-	var f := FileAccess.open(app_dir.path_join("godot/.pid"), FileAccess.WRITE)
-	if f:
-		f.store_string(str(OS.get_process_id()))
-		f.close()
+	if not test_mode:
+		var f := FileAccess.open(app_dir.path_join("godot/.pid"), FileAccess.WRITE)
+		if f:
+			f.store_string(str(OS.get_process_id()))
+			f.close()
 	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
-	if port == "":
+	if test_mode:
+		pass
+	elif port == "":
 		_wake_brain()  # เปิดร่างก่อน: ไปเปิดแอปเดแม็ก (สมอง) ให้เอง
 	else:
 		# มีไฟล์บอก port แต่อาจค้างจากครั้งก่อน (แอปถูกปิดกะทันหัน): ลองทักดูก่อน ไม่ตอบ = ไปปลุก
@@ -93,6 +118,8 @@ func _ready() -> void:
 	var auto := OS.get_environment("DEMAK_AUTOTEST")
 	if auto != "":
 		get_tree().create_timer(3.0).timeout.connect(_on_submit.bind(auto))
+	if OS.get_environment("DEMAK_SNAPSHOT") != "":
+		_snapshot(OS.get_environment("DEMAK_SNAPSHOT"))
 
 
 func _load_frames() -> void:
@@ -100,15 +127,26 @@ func _load_frames() -> void:
 		var img := Image.load_from_file(app_dir.path_join("pet").path_join(n + ".png"))
 		if img:
 			tex[n] = ImageTexture.create_from_image(img)
+	# มีชิ้นส่วนร่างขยับได้ (pet/parts/body.png) = ใช้ร่างขยับได้ ไม่งั้นใช้รูปพิกเซลแบบเดิม
+	var r := RigScript.new()
+	if r.setup(app_dir.path_join("pet/parts"), BODY_H * dpi):
+		rig = r
+		sprite = r
+		sprite_size = r.size
+		sprite.position = Vector2(W / 2.0, H - sprite_size.y / 2.0)
+		add_child(sprite)
+		return
+	r.free()
 	if not tex.has("stand"):
 		push_error("ไม่เจอรูปเดแม็กในโฟลเดอร์ pet")
 		return
 	var t: Texture2D = tex["stand"]
 	var s := float(max(1, roundi(88.0 * dpi / t.get_height())))
-	sprite = Sprite2D.new()
-	sprite.texture = t
+	var sp := Sprite2D.new()
+	sp.texture = t
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite = sp
 	sprite.scale = Vector2(s, s)
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite_size = Vector2(t.get_width(), t.get_height()) * s
 	sprite.position = Vector2(W / 2.0, H - sprite_size.y / 2.0)
 	add_child(sprite)
@@ -189,11 +227,19 @@ func _build_ui() -> void:
 			state = "idle"
 			timer = 2.0)
 	add_child(voice_player)
+	# ส่งเสียงพูดผ่านช่องเสียงที่มีตัววัดความดัง ปากของร่างขยับได้จะขยับตามเสียงจริง
+	var bus := AudioServer.bus_count
+	AudioServer.add_bus(bus)
+	AudioServer.set_bus_name(bus, "DemakVoice")
+	AudioServer.set_bus_send(bus, "Master")
+	AudioServer.add_bus_effect(bus, AudioEffectSpectrumAnalyzer.new())
+	voice_player.bus = "DemakVoice"
+	spectrum = AudioServer.get_bus_effect_instance(bus, 0) as AudioEffectSpectrumAnalyzerInstance
 
 
 # ---------- ไอคอนในถาดไอคอน (มุมขวาล่างของจอ) ----------
 func _build_tray() -> void:
-	if not tex.has("stand"):
+	if not tex.has("stand") and rig == null:
 		return
 	var menu := PopupMenu.new()
 	menu.add_item("คุยกับเดแม็ก", 0)
@@ -210,8 +256,9 @@ func _build_tray() -> void:
 	menu.id_pressed.connect(_on_tray_menu)
 	add_child(menu)
 
-	var img: Image = (tex["stand"] as Texture2D).get_image()
-	img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	var img: Image = rig.icon_image() if rig else (tex["stand"] as Texture2D).get_image()
+	var k := maxi(1, 44 / maxi(img.get_width(), img.get_height()))
+	img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
 	var tray := StatusIndicator.new()
 	tray.icon = ImageTexture.create_from_image(img)
 	tray.tooltip = "เดแม็ก"
@@ -274,6 +321,8 @@ func _place_file() -> String:
 
 
 func _save_place() -> void:
+	if test_mode:
+		return  # ทดสอบอยู่: ไม่จำตำแหน่งทับของจริง
 	var c := ConfigFile.new()
 	c.set_value("place", "x", pos.x)
 	c.set_value("place", "floor_y", floor_y)
@@ -331,9 +380,11 @@ func _on_events(result: int, code: int, _headers: PackedStringArray, body: Packe
 			"thinking":
 				talking = true
 				state = "talk"
+				_feel("thinking", -1.0)
 				say(text)
 			"translation":
 				talking = false
+				_feel("", -1.0)
 				say(text, 10.0 + text.length() * 0.08)
 				state = "idle"
 				timer = 4.0
@@ -349,6 +400,8 @@ func _wake_brain() -> void:
 
 
 func _exit_tree() -> void:
+	if test_mode:
+		return
 	_save_place()  # จำว่าเดแม็กอยู่ตรงไหนตอนปิด
 	DirAccess.remove_absolute(app_dir.path_join("godot/.pid"))
 
@@ -361,6 +414,7 @@ func say(text: String, seconds := -1.0) -> void:
 
 
 func open_input() -> void:
+	_wake_up()
 	bubble.visible = false
 	input.visible = true
 	input.text = ""
@@ -384,6 +438,8 @@ func _on_submit(text: String) -> void:
 		return
 	talking = true
 	state = "talk"
+	_wake_up()
+	_feel("thinking", -1.0)
 	say("…กำลังคิด…")
 	var body := JSON.stringify({"text": text, "short": true, "whole": true})
 	http.request("http://127.0.0.1:%s/chat" % port, ["Content-Type: application/json"], HTTPClient.METHOD_POST, body)
@@ -397,6 +453,8 @@ func _on_reply(result: int, code: int, _headers: PackedStringArray, body: Packed
 		_wake_brain()
 		reply = "ติดต่อสมองไม่ได้ ผมกำลังเปิดแอปเดแม็กให้ รอแป๊บแล้วถามใหม่นะครับ"
 	reply = clean(reply)
+	_feel(emotion_of(reply), 8.0 + reply.length() * 0.06)  # ทำหน้าตามอารมณ์ของคำตอบ
+	flap_until = 0.0
 	say(reply, 7.0 + reply.length() * 0.06)
 	state = "idle"
 	timer = 3.0
@@ -427,6 +485,9 @@ func _on_parts(result: int, code: int, _headers: PackedStringArray, body: Packed
 		return
 	voice_parts = PackedStringArray(d.get("parts", []))
 	voice_next = 0
+	if voice_parts.is_empty() and bubble.visible:
+		# ปิดเสียงไว้: ขยับปากเหมือนพูดตามความยาวข้อความแทน
+		flap_until = Time.get_ticks_msec() / 1000.0 + clampf(bubble_label.text.length() * 0.05, 1.0, 5.0)
 	_fetch_next_part()
 
 
@@ -497,6 +558,7 @@ func _input(e: InputEvent) -> void:
 		var mb := e as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed and sprite_rect().has_point(mb.position):
+				_wake_up()
 				pressed = true
 				moved = false
 				drag_start = Vector2(DisplayServer.mouse_get_position())
@@ -549,7 +611,7 @@ func _process(d: float) -> void:
 		"idle":
 			frame = "blink" if fmod(anim_t, 4.0) < 0.15 else "stand"
 			timer -= d
-			if timer <= 0.0 and not talking and not input.visible and walk_enabled:
+			if timer <= 0.0 and not talking and not input.visible and walk_enabled and not _sleepy():
 				state = "walk"
 				dir = [-1, 1].pick_random()
 				timer = randf_range(3.0, 9.0)
@@ -571,9 +633,17 @@ func _process(d: float) -> void:
 	if state != "held" and state != "fall":
 		pos.y = ground
 
-	sprite.texture = tex.get(frame, tex["stand"])
-	sprite.flip_h = dir < 0
-	get_window().position = Vector2i(pos)
+	if rig:
+		_update_mouth(d)
+		if state == "idle" and not _sleepy() and Time.get_ticks_msec() / 1000.0 - last_active > _sleep_after():
+			_feel("sleepy", -1.0)  # ไม่มีใครเล่นด้วยนาน ๆ: ง่วง
+		rig.tick(d, state, mouth_level, _look_dir(), dir)
+	else:
+		var sp := sprite as Sprite2D
+		sp.texture = tex.get(frame, tex["stand"])
+		sp.flip_h = dir < 0
+	if not test_mode:
+		get_window().position = Vector2i(pos)
 
 	if bubble_hide_at > 0.0 and Time.get_ticks_msec() / 1000.0 > bubble_hide_at and not talking:
 		bubble.visible = false
@@ -594,3 +664,101 @@ func _update_passthrough() -> void:
 	last_passthrough = r
 	DisplayServer.window_set_mouse_passthrough(PackedVector2Array([
 		r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]))
+
+
+# ---------- ร่างขยับได้: อารมณ์ ปาก สายตา ----------
+## ทายอารมณ์จากคำตอบ (ดูจากอีโมจิและคำ) คืน "" ถ้าไม่ชัด = หน้าปกติ
+func emotion_of(text: String) -> String:
+	var best := ""
+	var best_n := 0
+	for e in EMOTION_WORDS:
+		var n := 0
+		for w in EMOTION_WORDS[e]:
+			n += text.count(w)
+		if n > best_n:
+			best = e
+			best_n = n
+	return best
+
+
+func _feel(e: String, seconds: float) -> void:
+	if rig:
+		rig.set_emotion(e, seconds)
+
+
+func _sleep_after() -> float:
+	var h: int = Time.get_datetime_dict_from_system()["hour"]
+	return SLEEP_AFTER / 3.0 if (h >= 23 or h < 6) else SLEEP_AFTER  # ดึกแล้วง่วงเร็ว
+
+
+func _sleepy() -> bool:
+	return rig != null and rig.emotion == "sleepy"
+
+
+func _wake_up() -> void:
+	last_active = Time.get_ticks_msec() / 1000.0
+	if _sleepy():
+		_feel("surprised", 1.2)  # สะดุ้งตื่น
+
+
+## ทิศที่ให้มอง: ไปทางเมาส์ (ไกลแค่ไหนก็มองได้ แต่ขยับตาไม่เกิน 1 ช่อง)
+func _look_dir() -> Vector2:
+	var eye := Vector2(get_window().position) + sprite.position - Vector2(0, sprite_size.y * 0.2)
+	var v := Vector2(DisplayServer.mouse_get_position()) - eye
+	if v.length() < 4.0:
+		return Vector2.ZERO
+	return v / maxf(v.length(), 160.0 * dpi)
+
+
+## ปากตามเสียงพูด: วัดความดังตอนนี้เทียบกับเสียงที่ดังที่สุดเมื่อกี้ (เสียงเบาหรือดังก็ขยับพอดี)
+func _update_mouth(d: float) -> void:
+	if force_mouth >= 0:
+		mouth_level = force_mouth
+		return
+	var lvl := 0
+	if voice_player.playing and spectrum:
+		var m := spectrum.get_magnitude_for_frequency_range(80.0, 4000.0).length()
+		voice_peak = maxf(voice_peak * (1.0 - d * 0.5), m)
+		var r := m / maxf(voice_peak, 0.0001)
+		lvl = 2 if r > 0.55 else (1 if r > 0.2 else 0)
+	elif Time.get_ticks_msec() / 1000.0 < flap_until:
+		lvl = [0, 1, 2, 1][int(anim_t * 10.0) % 4]
+	# กันปากสั่นเร็วเกินไป: เปลี่ยนท่าปากได้ทุก 0.07 วินาที
+	mouth_hold -= d
+	if lvl != mouth_level and mouth_hold <= 0.0:
+		mouth_level = lvl
+		mouth_hold = 0.07
+
+
+## โหมดทดสอบ: ถ่ายรูปร่างทุกสีหน้าเก็บเป็นไฟล์ แล้วปิดเอง (ใช้ตรวจว่าร่างประกอบถูก)
+func _snapshot(path: String) -> void:
+	await get_tree().process_frame
+	bubble.visible = false
+	walk_enabled = false
+	state = "idle"
+	timer = 9999.0
+	var shots: Array[Image] = []
+	var faces := ["", "happy", "sad", "surprised", "thinking", "awkward", "angry", "sleepy"]
+	for e in faces:
+		if rig:
+			rig.set_emotion(e, -1.0)
+		for i in 3:
+			await get_tree().process_frame
+		var img := get_viewport().get_texture().get_image()
+		shots.append(img.get_region(Rect2i(sprite_rect())))
+	# ท่าพูด (อ้าปาก) และท่าเดิน
+	force_mouth = 2
+	if rig:
+		rig.set_emotion("", -1.0)
+	for i in 3:
+		await get_tree().process_frame
+	shots.append(get_viewport().get_texture().get_image().get_region(Rect2i(sprite_rect())))
+	var w := shots[0].get_width()
+	var sheet := Image.create(w * shots.size(), shots[0].get_height(), false, Image.FORMAT_RGBA8)
+	for i in shots.size():
+		var s2 := shots[i]
+		s2.convert(Image.FORMAT_RGBA8)
+		sheet.blit_rect(s2, Rect2i(Vector2i.ZERO, s2.get_size()), Vector2i(i * w, 0))
+	sheet.save_png(path)
+	print("[demak] snapshot saved ", path, " rig=", rig != null)
+	get_tree().quit()

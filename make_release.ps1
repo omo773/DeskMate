@@ -14,9 +14,12 @@ Copy-Item dist\Demak.exe $out
 if (-not (Test-Path "engine\llama-server.exe")) { Write-Host "หยุด: ไม่มีโฟลเดอร์ engine (ตัวรันสมอง)"; exit 1 }
 Copy-Item engine "$out\engine" -Recurse
 # 2) ร่าง Godot (ไม่เอาตำแหน่งที่วางไว้ของเครื่องนี้)
-foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot") { Copy-Item "godot\$f" "$out\godot" }
-# 3) รูปตัวเดิน
+foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd") { Copy-Item "godot\$f" "$out\godot" }
+if (Test-Path "godot\rig.gd.uid") { Copy-Item "godot\rig.gd.uid" "$out\godot" }
+# 3) รูปตัวเดิน + ชิ้นส่วนร่างขยับได้
 Copy-Item pet\*.png, pet\อ่านก่อน.txt "$out\pet"
+New-Item -ItemType Directory -Force "$out\pet\parts" | Out-Null
+Copy-Item pet\parts\*.png, pet\parts\อ่านก่อน.txt "$out\pet\parts"
 # 4) ธีม: แค่คำอธิบาย (สีเริ่มต้นแอปสร้างให้เอง ไม่เอารูป/สีที่เจ้าของแต่งไว้)
 Copy-Item theme\อ่านก่อน.txt "$out\theme"
 # 5) พจนานุกรมเกมแบบตัวอย่าง
