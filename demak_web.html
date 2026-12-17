@@ -120,11 +120,6 @@
   #plusMenu button.on::after { content: "✓"; margin-left: auto; color: var(--accent); }
   #plusMenu .none { color: var(--muted); font-size: 13px; padding: 8px 12px; }
   #form button:disabled { opacity: .45; cursor: default; }
-  /* 🎤 ฟังเสียง */
-  #form #micBtn { background: var(--panel); border: 1px solid var(--line); color: var(--text); font-weight: 400; }
-  #form #micBtn[hidden] { display: none; }
-  #form #micBtn.rec { background: #e5484d; border-color: #e5484d; color: #fff; animation: micPulse 1.2s infinite; }
-  @keyframes micPulse { 0%, 100% { box-shadow: 0 0 0 0 #e5484d88; } 50% { box-shadow: 0 0 0 8px #e5484d00; } }
   .tip { display: block; margin-top: 10px; font-size: 14px; }
   .msg a { color: var(--accent); text-decoration: underline; cursor: pointer; word-break: break-all; }
   /* ----- 👍👎 ใต้คำตอบ ----- */
@@ -321,7 +316,6 @@
       <label class="row"><span class="ic">👁️</span><span class="tx">อ่านจอ</span><span class="sw"><input type="checkbox" data-f="eye"><span></span></span></label>
       <label class="row"><span class="ic">🎮</span><span class="tx">แปลเกม<small>Ctrl+Alt+T แปลทั้งจอ · Ctrl+Alt+S 🎯 สโคป: เล็งกรอบ แปลเองอัตโนมัติ</small></span><span class="sw"><input type="checkbox" data-f="trans"><span></span></span></label>
       <label class="row"><span class="ic">👍</span><span class="tx">ให้คะแนนคำตอบ<small>ปุ่ม 👍👎 ใต้คำตอบ เดแม็กเรียนรู้จากคะแนน</small></span><span class="sw"><input type="checkbox" data-f="rate"><span></span></span></label>
-      <label class="row"><span class="ic">🎤</span><span class="tx">พูดแทนพิมพ์<small>ปุ่ม 🎤 ข้างช่องพิมพ์ ฟังเสียงในเครื่อง ไม่ต้องต่อเน็ต</small></span><span class="sw"><input type="checkbox" data-f="mic"><span></span></span></label>
       <label class="row"><span class="ic">📒</span><span class="tx">สมุดโน้ต<small>ปุ่ม 📒 บนหัวแอป</small></span><span class="sw"><input type="checkbox" data-f="notes"><span></span></span></label>
     </div>
     <h3>ลึกขึ้นอีกนิด</h3>
@@ -460,7 +454,6 @@
     <div id="chips"></div>
     <button type="button" id="plusBtn" class="full-only" title="เครื่องมือ">＋</button>
     <textarea id="input" rows="1" placeholder="พิมพ์ข้อความถึง{{NAME}}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" autofocus></textarea>
-    <button type="button" id="micBtn" title="🎤 พูดแทนพิมพ์: แตะแล้วพูด หยุดพูดแล้วส่งให้เดแม็กเอง">🎤</button>
     <button id="send" title="ส่ง">➤</button>
   </div>
 </form>
@@ -526,7 +519,7 @@ const MINI = new URLSearchParams(location.search).has("mini");  // กล่อ�
 if (MINI) document.body.classList.add("mini");
 
 // ----- ⚙️ สวิตช์เปิด/ปิดฟังก์ชัน (เก็บในเครื่อง ทุกร่างใช้ค่าเดียวกัน) -----
-let feat = { web: true, teach: true, eye: true, trans: true, rate: true, notes: true, mini: true, mic: true };
+let feat = { web: true, teach: true, eye: true, trans: true, rate: true, notes: true, mini: true };
 async function loadFeatures() {
   try { feat = await fetch("/features").then(r => r.json()); } catch {}
   document.querySelectorAll("[data-f]").forEach(el => { el.checked = !!feat[el.dataset.f]; });
@@ -628,7 +621,6 @@ function paintTools() {
   if (scopeOn) chips.push(`<span class="chip">🎯 สโคปเปิดอยู่<button type="button" data-off="scope" title="ปิดสโคป">✕</button></span>`);
   document.getElementById("scopeMini").classList.toggle("on", scopeOn);
   document.getElementById("scopeMini").hidden = !feat.trans;
-  document.getElementById("micBtn").hidden = !feat.mic;
   document.getElementById("tabs").hidden = !feat.trans;
   if (!feat.trans && tab === "scope") setTab("chat");
   document.getElementById("chips").innerHTML = MINI ? "" : chips.join("");
@@ -849,72 +841,6 @@ function autosize() {
 
 document.getElementById("form").addEventListener("submit", e => { e.preventDefault(); sendMessage(); });
 
-// ----- 🎤 พูดแทนพิมพ์: อัดเสียงในหน้านี้ (16 kHz) → /listen → ข้อความ แล้วส่งให้เดแม็กเลย -----
-const micBtn = document.getElementById("micBtn");
-let mic = null;  // กำลังอัด: { stop() }
-function wavOf(chunks) {
-  const n = chunks.reduce((a, c) => a + c.length, 0), buf = new DataView(new ArrayBuffer(44 + n * 2));
-  const str = (o, s) => [...s].forEach((ch, i) => buf.setUint8(o + i, ch.charCodeAt(0)));
-  str(0, "RIFF"); buf.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); buf.setUint32(16, 16, true);
-  buf.setUint16(20, 1, true); buf.setUint16(22, 1, true); buf.setUint32(24, 16000, true); buf.setUint32(28, 32000, true);
-  buf.setUint16(32, 2, true); buf.setUint16(34, 16, true); str(36, "data"); buf.setUint32(40, n * 2, true);
-  let o = 44;
-  for (const c of chunks) for (const v of c) { buf.setInt16(o, Math.max(-1, Math.min(1, v)) * 0x7fff, true); o += 2; }
-  return new Blob([buf], { type: "audio/wav" });
-}
-async function startMic() {
-  post("/listen/warm", {}).catch(() => {});  // เปิดตัวฟังเสียงรอไว้ระหว่างพูด
-  speakToken++; if (audio) audio.pause();  // เดแม็กหยุดพูดก่อน ไมค์จะได้ไม่อัดเสียงเดแม็กเอง
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch (e) {
-    statusEl.textContent = "🎤 เปิดไมค์ไม่ได้ (" + (e.name === "NotAllowedError" ? "ไม่ได้รับอนุญาต" : "ไม่เจอไมค์") + ")";
-    return;
-  }
-  const ctx = new AudioContext({ sampleRate: 16000 });
-  const src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1);
-  const chunks = [], t0 = performance.now();
-  let spoke = false, quietSince = 0, done = false;
-  const stop = async (send = true) => {
-    if (done) return;
-    done = true; mic = null;
-    node.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close();
-    micBtn.classList.remove("rec"); micBtn.textContent = "🎤";
-    if (!send) { statusEl.textContent = "พร้อมคุย"; return; }
-    if (!spoke) { statusEl.textContent = "🎤 ไม่ได้ยินเสียงพูด ลองแตะแล้วพูดใหม่นะครับ"; return; }
-    micBtn.disabled = true; micBtn.textContent = "⏳";
-    statusEl.textContent = "🎤 กำลังฟังว่าพูดว่าอะไร…";
-    try {
-      const r = await fetch("/listen", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wavOf(chunks) }).then(r => r.json());
-      if (r.error) statusEl.textContent = "🎤 " + r.error;
-      else if (!r.text) statusEl.textContent = "🎤 ฟังไม่ออก ลองพูดใหม่อีกครั้งนะครับ";
-      else {
-        input.value = (input.value.trim() + " " + r.text).trim();
-        autosize();
-        micBtn.disabled = false; micBtn.textContent = "🎤";
-        sendMessage();  // โอมขอ: พูดจบแล้วส่งเลย ไม่ต้องกด ➤
-        return;
-      }
-    } catch { statusEl.textContent = "🎤 ฟังไม่สำเร็จ ลองใหม่อีกครั้ง"; }
-    micBtn.disabled = false; micBtn.textContent = "🎤";
-  };
-  node.onaudioprocess = e => {
-    const d = new Float32Array(e.inputBuffer.getChannelData(0));
-    chunks.push(d);
-    const rms = Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length), now = performance.now();
-    if (rms > 0.02) { spoke = true; quietSince = 0; }
-    else if (spoke && !quietSince) quietSince = now;
-    if (spoke && quietSince && now - quietSince > 1500) stop();          // หยุดพูด 1.5 วิ = จบ
-    else if (!spoke && now - t0 > 8000) stop();                         // 8 วิ ยังไม่พูดเลย
-    else if (now - t0 > 30000) stop();                                  // ยาวสุด 30 วิ
-  };
-  src.connect(node); node.connect(ctx.destination);
-  mic = { stop };
-  micBtn.classList.add("rec"); micBtn.textContent = "⏹";
-  statusEl.textContent = "🎤 กำลังฟัง… พูดได้เลย (หยุดพูดแล้วจะจบเอง แตะ ⏹ เพื่อจบทันที)";
-}
-micBtn.addEventListener("click", () => mic ? mic.stop() : startMic());
 input.addEventListener("input", autosize);
 input.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }

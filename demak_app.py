@@ -109,36 +109,12 @@ def chat_main() -> None:
     skills.WINDOW_HOOKS["hide"] = window.minimize
     skills.WINDOW_HOOKS["show"] = window.restore
     window.events.closed += lambda: mini.destroy()  # ปิดแอปหลัก = ปิดกล่องแชทด้วย
-    allow_mic()
     webview.start()  # รอจนกว่าจะปิดหน้าต่าง (ตัวเดินยังเดินต่อได้ เก็บจากเมนูคลิกขวาของมัน)
     # ปลดป้าย "เปิดอยู่" ทันทีที่หน้าต่างปิด ระหว่างที่โปรแกรมเก็บกวาดไฟล์ชั่วคราว
     # ผู้ใช้จะได้เปิดเดแม็กใหม่ได้เลย ไม่ต้องรอ
     k32.CloseHandle(ctypes.c_void_p(mutex))
     PORT_FILE.unlink(missing_ok=True)
     server.shutdown()
-
-
-def allow_mic() -> None:
-    """🎤 ให้หน้าแชทของเดแม็กเอง (127.0.0.1) ใช้ไมค์ได้เลย ไม่ต้องเด้งถามทุกครั้ง (ที่อื่นยังถามตามปกติ)"""
-    try:
-        from webview.platforms import edgechromium
-        from Microsoft.Web.WebView2.Core import CoreWebView2PermissionKind, CoreWebView2PermissionState
-
-        def on_permission(sender, args):
-            if (args.PermissionKind == CoreWebView2PermissionKind.Microphone
-                    and str(args.Uri).startswith("http://127.0.0.1:")):
-                args.State = CoreWebView2PermissionState.Allow
-
-        ready = edgechromium.EdgeChrome.on_webview_ready
-
-        def on_ready(self, sender, args):
-            ready(self, sender, args)
-            if args.IsSuccess:
-                sender.CoreWebView2.PermissionRequested += on_permission
-
-        edgechromium.EdgeChrome.on_webview_ready = on_ready
-    except Exception as e:  # ไม่ได้ก็แค่เด้งถามอนุญาตไมค์ตามปกติ
-        print("allow_mic:", e)
 
 
 def main() -> None:
