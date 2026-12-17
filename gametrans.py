@@ -40,7 +40,7 @@ Quest = เควสต์
 TRANSLATE_PROMPT = """คุณคือนักแปลเกมของเดแม็ก ข้อความข้างล่างอ่านมาจากหน้าจอเกมด้วยโปรแกรมอ่านตัวหนังสือ (อาจมีเศษที่อ่านผิดปนมา)
 - แปลบทพูดและข้อความสำคัญเป็นภาษาไทยที่เป็นธรรมชาติ แบบคำพูดในเกม
 - ข้ามตัวเลขบนหน้าจอ (HP, เวลา) ปุ่มเมนูทั่วไป และเศษตัวอักษรที่อ่านไม่ออก
-- ชื่อคน ชื่อเมือง ให้คงไว้หรือทับศัพท์
+- ชื่อคน ชื่อเมือง ให้คงไว้หรือทับศัพท์ ถ้าขึ้นต้นด้วยชื่อคนพูด (เช่น Guard:) ให้ใส่ชื่อนั้นนำหน้าคำแปลด้วย
 - ตอบเฉพาะคำแปล ไม่ต้องอธิบาย ไม่ต้องใส่ข้อความเดิม ยาวไม่เกิน 6 บรรทัด
 - ถ้าไม่มีข้อความที่แปลได้เลย ให้ตอบว่า: (ไม่เจอข้อความภาษาอังกฤษบนจอ)"""
 
@@ -143,9 +143,130 @@ def plain(text: str) -> str:
     return re.sub(r"^#+\s*", "", text.replace("**", ""), flags=re.M)
 
 
+class WarmClaude:
+    """🎯 Claude Code ที่เปิดค้างไว้ระหว่างเปิดสโคป: ไม่ต้องเปิดโปรแกรมใหม่ทุกครั้งที่กดแปล
+    (เปิดใหม่ทุกครั้ง ~3 วิ, เปิดค้างไว้ ~1 วิ) ปิดเองเมื่อปิดสโคป ไม่ได้ใช้ 10 นาที
+    หรือคุยครบ 40 บท (บทเก่าสะสมจะเปลืองขึ้นเรื่อยๆ เลยเริ่มใหม่)"""
+
+    IDLE = 600
+    MAX_TURNS = 40
+
+    def __init__(self):
+        import threading
+
+        self.lock = threading.Lock()
+        self.proc = None
+        self.lines = None
+        self.key = None
+        self.turns = 0
+        self.used = 0.0
+
+    def _start(self, model: str, system: str) -> None:
+        import queue
+        import tempfile
+        import threading
+
+        self.stop()
+        exe = brains.claude_code_exe()
+        if not exe:
+            raise brains.BrainError("ยังไม่ได้ติดตั้ง Claude Code")
+        self.proc = subprocess.Popen(
+            [exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+             "--model", model, "--system-prompt", system, "--tools", "", "--no-session-persistence",
+             "--strict-mcp-config", "--setting-sources", ""],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            cwd=tempfile.gettempdir(), creationflags=subprocess.CREATE_NO_WINDOW)
+        self.lines = queue.Queue()
+        out, lines = self.proc.stdout, self.lines
+
+        def pump():
+            for line in out:
+                lines.put(line)
+            lines.put(None)
+
+        threading.Thread(target=pump, daemon=True).start()
+        self.key, self.turns = (model, system), 0
+
+    def stop(self) -> None:
+        proc, self.proc = self.proc, None
+        if proc and proc.poll() is None:
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+
+    def warm(self) -> None:
+        """เปิดรอไว้ก่อน (ตอนลากกรอบสโคปเสร็จ) กดแปลครั้งแรกจะได้เร็วด้วย
+        Claude Code จะเริ่มจริงตอนได้ข้อความแรก เลยส่งคำสั้นๆ ไปหนึ่งคำ (ไม่แสดงที่ไหน)"""
+        import threading
+
+        threading.Thread(target=self.ask, args=("OK",), daemon=True).start()
+
+    def _ensure(self) -> bool:
+        import time
+
+        kind, _, model = brain().partition(":")
+        if kind != "claudecode":
+            self.stop()
+            return False
+        key = (model, system_prompt())
+        alive = self.proc and self.proc.poll() is None
+        if not alive or key != self.key or self.turns >= self.MAX_TURNS or time.time() - self.used > self.IDLE:
+            self._start(*key)
+        self.used = time.time()
+        return True
+
+    def ask(self, text: str) -> str | None:
+        """คืนคำแปล หรือ None ถ้าใช้ทางนี้ไม่ได้ (ให้ไปแปลแบบเดิม)"""
+        import json
+        import queue
+        import time
+
+        with self.lock:
+            try:
+                if not self._ensure():
+                    return None
+                msg = {"type": "user", "message": {"role": "user", "content": text}}
+                self.proc.stdin.write((json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8"))
+                self.proc.stdin.flush()
+                self.turns += 1
+                end = time.time() + 60
+                while time.time() < end:
+                    line = self.lines.get(timeout=max(0.1, end - time.time()))
+                    if line is None:
+                        break
+                    try:
+                        m = json.loads(line)
+                    except ValueError:
+                        continue
+                    if m.get("type") == "result":
+                        self.used = time.time()
+                        if m.get("is_error") or not m.get("result"):
+                            break
+                        return str(m["result"]).strip()
+            except (OSError, queue.Empty, brains.BrainError):
+                pass
+            self.stop()  # มีอะไรผิดปกติ: ปิดทิ้ง รอบหน้าเปิดใหม่ รอบนี้ไปแปลแบบเดิม
+            return None
+
+
+warm = WarmClaude()
+
+
+def system_prompt() -> str:
+    """คำสั่งนักแปล + ศัพท์จากพจนานุกรมเกมทั้งหมด (ใช้กับ Claude ที่เปิดค้างไว้)"""
+    words = dictionary()
+    if not words:
+        return TRANSLATE_PROMPT
+    return TRANSLATE_PROMPT + "\nใช้คำแปลตามพจนานุกรมเกมของเจ้าของนี้เสมอ:\n" + "\n".join(
+        f"- {en} = {th}" for en, th in words.items())
+
+
 def scope_translate(text: str) -> dict:
-    """🎯 แปลบทพูดที่สโคปส่งเข้าแชท (กดปุ่ม 🇹🇭 แปล) คืน {"text": คำแปล}"""
-    reply, note = translate(text)
+    """🎯 แปลบทพูดที่สโคปเก็บมา (กดปุ่ม 🇹🇭 แปล) คืน {"text": คำแปล}
+    ใช้ Claude ที่เปิดค้างไว้ก่อน (เร็ว) ไม่ได้ค่อยแปลแบบเดิม"""
+    reply = warm.ask(text)
+    note = ""
+    if reply is None:
+        reply, note = translate(text)
     if "ไม่เจอข้อความภาษาอังกฤษ" in reply:
         return {"text": ""}
     return {"text": f"{plain(reply)}\n{note}".strip()}

@@ -195,6 +195,7 @@ def toggle_scope(on: bool | None = None) -> None:
                        creationflags=subprocess.CREATE_NO_WINDOW)
         SCOPE["proc"] = SCOPE["rect"] = None
         SCOPE["note"] = "ปิดสโคปแล้ว"
+        gametrans.warm.stop()
         return
     if scope_on() or not features()["trans"]:
         return
@@ -395,6 +396,7 @@ class Handler(BaseHTTPRequestHandler):
             # ลากกรอบเสร็จ: เปิดกล่องแชทข้างร่าง (หลบไม่ให้ทับกรอบ) หน้าแชทจะสลับไปแท็บแปลเกมเอง
             SCOPE["rect"] = data.get("rect")
             SCOPE["note"] = "เล็งไว้แล้ว บทพูดเปลี่ยนเมื่อไหร่จะเด้งมาที่นี่"
+            gametrans.warm.warm()  # เปิด Claude รอไว้ กดแปลจะได้เร็ว
             if MINI.get("window") and features()["mini"]:
                 show_mini(True)
             self._json({"ok": True})
@@ -403,6 +405,7 @@ class Handler(BaseHTTPRequestHandler):
             # สโคปปิดตัวเอง (ปิดเกมแล้ว / ไม่มีบทพูดนาน)
             SCOPE["rect"] = None
             SCOPE["note"] = f"ปิดสโคปให้เองแล้ว ({str(data.get('why', ''))[:80]})"
+            gametrans.warm.stop()
             self._json({"ok": True})
             return
         if self.path == "/scope":
