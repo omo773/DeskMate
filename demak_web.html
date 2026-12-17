@@ -818,9 +818,10 @@ async function testVoice() {
     const r = await fetch("/speak", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: `สวัสดีครับ ผม${NAME} เสียงนี้เป็นยังไงบ้างครับ`, voice: pick.value }) });
     if (r.status !== 200) { status.textContent = "❌ ทำเสียงไม่ได้ ลองใหม่อีกครั้ง"; return; }
-    const fellBack = pick.value !== "pattara" && !(r.headers.get("Content-Type") || "").includes("mpeg");
-    status.textContent = fellBack
-      ? `⚠️ เสียง${name}ใช้ไม่ได้ตอนนี้ (เน็ตหลุดหรือบริการไม่ตอบ) เลยใช้เสียงภัทรแทนไปก่อน ลองใหม่ทีหลังได้`
+    const used = r.headers.get("X-Voice-Used") || pick.value;
+    const usedName = ([...pick.options].find(o => o.value === used)?.text || used).split(" (")[0];
+    status.textContent = used !== pick.value
+      ? `⚠️ เสียง${name}ใช้ไม่ได้ตอนนี้ (บริการไม่ตอบ) เลยใช้เสียง${usedName}แทนไปก่อน เดแม็กจะลองเสียง${name}ใหม่ทุกครั้งที่พูด`
       : `✅ ตอนนี้ใช้เสียง${name}`;
     if (audio) audio.pause();
     audio = new Audio(URL.createObjectURL(await r.blob()));

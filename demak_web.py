@@ -121,9 +121,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # ไม่ต้องพิมพ์ log ทุกครั้ง
         pass
 
-    def _send(self, code: int, body: bytes, ctype: str) -> None:
+    def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None) -> None:
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -259,15 +261,16 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/speak":
             # แปลงข้อความเป็นเสียงภาษาไทย ให้ร่างไหนก็ได้เอาไปเล่น (MP3 จากเสียง Edge หรือ WAV จากเสียง Windows)
-            audio, mime = b"", "audio/wav"
+            audio, mime, used = b"", "audio/wav", ""
             # if_enabled = ร่างอื่นขอเสียงเฉพาะตอนที่ผู้ใช้เปิดเสียงไว้ (ปุ่ม 🔊)
             if not data.get("if_enabled") or load_settings().get("voice", True):
                 name = str(data.get("voice") or load_settings().get("voice_name", voice.DEFAULT_VOICE))
                 try:
-                    audio, mime = voice.speak(str(data.get("text", "")), name)
+                    audio, mime, used = voice.speak_ex(str(data.get("text", "")), name)
                 except Exception:
                     audio = b""
-            self._send(200 if audio else 204, audio, mime or "audio/wav")
+            # X-Voice-Used = เสียงที่ใช้จริง (ถ้าเสียงที่เลือกล่ม จะเป็นเสียงสำรอง) ชื่อเป็นภาษาอังกฤษล้วน ใส่ใน header ได้
+            self._send(200 if audio else 204, audio, mime or "audio/wav", {"X-Voice-Used": used} if used else None)
             return
         if self.path == "/speak_parts":
             # แบ่งคำตอบเป็นท่อน ร่างต่าง ๆ จะขอเสียงทีละท่อน (เริ่มพูดได้เร็ว)

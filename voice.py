@@ -4,6 +4,7 @@ speak_wav("ข้อความ") -> ไฟล์เสียง .wav (bytes) �
 """
 
 import asyncio
+import time
 import re
 
 from winrt.windows.media.speechsynthesis import SpeechSynthesizer
@@ -79,38 +80,67 @@ def speak_wav(text: str, rate: float = 1.1) -> bytes:
 VOICES = [
     ("th-TH-NiwatNeural", "นิวัฒน์ (ชาย เป็นธรรมชาติ ต้องต่อเน็ต)"),
     ("th-TH-PremwadeeNeural", "เปรมวดี (หญิง เป็นธรรมชาติ ต้องต่อเน็ต)"),
+    ("th-TH-PremwadeeNeural+cute", "เปรมวดีน่ารัก (หญิง เสียงสูงขึ้นนิด ต้องต่อเน็ต)"),
+    ("th-TH-PremwadeeNeural+cuter", "เปรมวดีน่ารักมาก (หญิง แนวการ์ตูน ต้องต่อเน็ต)"),
     ("pattara", "ภัทร (เสียง Windows ไม่ต้องต่อเน็ต แต่แข็ง ๆ)"),
 ]
 DEFAULT_VOICE = "th-TH-NiwatNeural"
-
+# ปรับเสียง: ชื่อเสียง+แบบ -> (ความเร็ว, ความสูงของเสียง)
+STYLES = {"": ("+5%", "+0Hz"), "cute": ("+8%", "+20Hz"), "cuter": ("+12%", "+40Hz")}
+# ลองทำเสียงกี่รอบ ก่อนเปลี่ยนไปเสียงสำรอง
+TRIES = {"th-TH-PremwadeeNeural": 2, "th-TH-NiwatNeural": 2}
+# เปรมวดีล่มบ่อย และตอนล่มบริการจะค้างนาน 12-14 วินาทีกว่าจะตัด
+# ถ้าเพิ่งล่ม: พักเสียงนั้นไว้ 2 นาที ใช้เสียงสำรองไปก่อน เหมาจะได้ไม่ต้องเงียบรอนาน
+REST = 120.0
+_down: dict[str, float] = {}
 
 async def _edge(text: str, voice: str) -> bytes:
     import edge_tts
 
+    base, _, style = voice.partition("+")
+    rate, pitch = STYLES.get(style, STYLES[""])
     buf = bytearray()
-    async for chunk in edge_tts.Communicate(text, voice, rate="+5%").stream():
+    async for chunk in edge_tts.Communicate(text, base, rate=rate, pitch=pitch).stream():
         if chunk["type"] == "audio":
             buf += chunk["data"]
     return bytes(buf)
 
 
-def speak(text: str, voice: str = DEFAULT_VOICE) -> tuple[bytes, str]:
-    """แปลงข้อความเป็นเสียงด้วยเสียงที่เลือก คืน (ไฟล์เสียง, ชนิดไฟล์)
-    เสียง Edge ได้ไฟล์ MP3 / เสียง Pattara ได้ไฟล์ WAV / ถ้าเสียง Edge ใช้ไม่ได้ จะใช้ Pattara แทน"""
+def _fallbacks(voice: str) -> list[str]:
+    """ลำดับเสียงที่จะลอง: เสียงที่เลือก -> นิวัฒน์ (ถ้ายังไม่ได้ลอง) -> ภัทร (ไม่ต้องต่อเน็ต)"""
+    order = [voice] if voice != "pattara" else []
+    if voice.partition("+")[0] != "th-TH-NiwatNeural" and voice != "pattara":
+        order.append("th-TH-NiwatNeural")
+    return order + ["pattara"]
+
+
+def speak_ex(text: str, voice: str = DEFAULT_VOICE) -> tuple[bytes, str, str]:
+    """เหมือน speak แต่บอกด้วยว่าใช้เสียงไหนจริง (เผื่อเสียงที่เลือกใช้ไม่ได้ แล้วต้องใช้เสียงสำรอง)"""
     text = clean_for_speech(text)
     if not text:
-        return b"", ""
-    if voice != "pattara":
-        # ข้อความยาวใช้เวลาทำเสียงนานขึ้น (300 ตัวอักษร ~9 วินาที) จึงให้รอตามความยาว และลองซ้ำอีก 1 รอบ
-        wait = min(90.0, 15.0 + len(text) / 20)
-        for _ in range(2):
+        return b"", "", voice
+    # ตอนบริการปกติ 50 ตัวอักษรใช้ ~1 วินาที 300 ตัวอักษร ~9 วินาที เกินนี้ถือว่าค้าง
+    wait = 4.0 + len(text) / 25
+    for name in _fallbacks(voice):
+        if name == "pattara":
+            break
+        base = name.partition("+")[0]
+        if _down.get(base, 0) > time.monotonic():
+            continue  # เพิ่งล่มไป ยังพักอยู่
+        for i in range(TRIES.get(base, 2)):
             try:
-                mp3 = asyncio.run(asyncio.wait_for(_edge(text, voice), timeout=wait))
+                mp3 = asyncio.run(asyncio.wait_for(_edge(text, name), timeout=wait))
                 if mp3:
-                    return mp3, "audio/mpeg"
-            except asyncio.TimeoutError:
-                break  # รอนานแล้วยังไม่ได้ ไม่ต้องลองซ้ำ
+                    _down.pop(base, None)
+                    return mp3, "audio/mpeg", name
             except Exception:
-                continue  # บริการปิดการเชื่อมต่อกลางทาง: ลองอีกรอบ
-        # ไม่มีเน็ต / บริการไม่ตอบ -> ใช้เสียง Windows แทน
-    return asyncio.run(_speak(text, 1.1)), "audio/wav"
+                time.sleep(0.3)  # บริการไม่ตอบหรือตัดการเชื่อมต่อ: ลองใหม่อีกที
+        _down[base] = time.monotonic() + REST
+    return asyncio.run(_speak(text, 1.1)), "audio/wav", "pattara"
+
+def speak(text: str, voice: str = DEFAULT_VOICE) -> tuple[bytes, str]:
+    """แปลงข้อความเป็นเสียงด้วยเสียงที่เลือก คืน (ไฟล์เสียง, ชนิดไฟล์)
+    เสียง Edge ได้ไฟล์ MP3 / เสียง Pattara ได้ไฟล์ WAV
+    ถ้าเสียงที่เลือกใช้ไม่ได้: ลองซ้ำ -> ใช้นิวัฒน์ -> สุดท้ายใช้ภัทร (ไม่ต้องต่อเน็ต)"""
+    audio, mime, _ = speak_ex(text, voice)
+    return audio, mime
