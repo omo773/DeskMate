@@ -11,6 +11,8 @@ const GRAVITY := 2600.0
 const FRAMES := ["stand", "blink", "walk1", "walk2", "talk"]
 const RigScript := preload("res://rig.gd")  # ร่าง 2 มิติขยับได้ (ชิ้นส่วนใน pet/parts)
 const BODY_H := 120.0  # ความสูงของร่างขยับได้บนจอ (พิกเซล ก่อนคูณความละเอียดจอ)
+const Live2DScript := preload("res://live2d_body.gd")  # ร่าง Live2D แบบ VTuber (โมเดลใน pet/live2d)
+const LIVE2D_H := 330.0  # ความสูงของร่าง Live2D ในหน้าต่าง (พิกเซล)
 const SLEEP_AFTER := 180.0  # ไม่มีใครเล่นด้วยนานเท่านี้ (วินาที) = ง่วง
 const EMOTION_WORDS := {
 	"happy": ["😊", "😄", "😁", "😆", "🥰", "😍", "🤩", "🎉", "👍", "💪", "🔥", "✨", "🎮", "555", "ดีใจ", "เยี่ยม", "สุดยอด", "เก่งมาก"],
@@ -127,7 +129,17 @@ func _load_frames() -> void:
 		var img := Image.load_from_file(app_dir.path_join("pet").path_join(n + ".png"))
 		if img:
 			tex[n] = ImageTexture.create_from_image(img)
-	# มีชิ้นส่วนร่างขยับได้ (pet/parts/body.png) = ใช้ร่างขยับได้ ไม่งั้นใช้รูปพิกเซลแบบเดิม
+	# เลือกร่าง: Live2D (pet/live2d) > ชิ้นส่วนขยับได้ (pet/parts) > รูปพิกเซลแบบเดิม
+	var l2 := Live2DScript.new()
+	if l2.setup(app_dir.path_join("pet/live2d"), LIVE2D_H):
+		rig = l2
+		sprite = l2
+		sprite_size = l2.size
+		sprite.position = Vector2(W / 2.0, H - sprite_size.y / 2.0)
+		add_child(sprite)
+		print("[demak] ร่าง Live2D: ", l2.model_path)
+		return
+	l2.free()
 	var r := RigScript.new()
 	if r.setup(app_dir.path_join("pet/parts"), BODY_H * dpi):
 		rig = r
@@ -256,7 +268,11 @@ func _build_tray() -> void:
 	menu.id_pressed.connect(_on_tray_menu)
 	add_child(menu)
 
-	var img: Image = rig.icon_image() if rig else (tex["stand"] as Texture2D).get_image()
+	var img: Image = rig.icon_image() if rig else null
+	if img == null:
+		if not tex.has("stand"):
+			return
+		img = (tex["stand"] as Texture2D).get_image()
 	var k := maxi(1, 44 / maxi(img.get_width(), img.get_height()))
 	img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
 	var tray := StatusIndicator.new()
@@ -742,7 +758,7 @@ func _snapshot(path: String) -> void:
 	for e in faces:
 		if rig:
 			rig.set_emotion(e, -1.0)
-		for i in 3:
+		for i in (40 if rig is Live2DScript else 3):
 			await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()
 		shots.append(img.get_region(Rect2i(sprite_rect())))
@@ -750,7 +766,7 @@ func _snapshot(path: String) -> void:
 	force_mouth = 2
 	if rig:
 		rig.set_emotion("", -1.0)
-	for i in 3:
+	for i in (40 if rig is Live2DScript else 3):
 		await get_tree().process_frame
 	shots.append(get_viewport().get_texture().get_image().get_region(Rect2i(sprite_rect())))
 	var w := shots[0].get_width()

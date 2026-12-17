@@ -14,8 +14,8 @@ Copy-Item dist\Demak.exe $out
 if (-not (Test-Path "engine\llama-server.exe")) { Write-Host "หยุด: ไม่มีโฟลเดอร์ engine (ตัวรันสมอง)"; exit 1 }
 Copy-Item engine "$out\engine" -Recurse
 # 2) ร่าง Godot (ไม่เอาตำแหน่งที่วางไว้ของเครื่องนี้)
-foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd") { Copy-Item "godot\$f" "$out\godot" }
-if (Test-Path "godot\rig.gd.uid") { Copy-Item "godot\rig.gd.uid" "$out\godot" }
+foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd", "live2d_body.gd") { Copy-Item "godot\$f" "$out\godot" }
+foreach ($f in "rig.gd.uid", "live2d_body.gd.uid") { if (Test-Path "godot\$f") { Copy-Item "godot\$f" "$out\godot" } }
 # 3) รูปตัวเดิน + ชิ้นส่วนร่างขยับได้
 Copy-Item pet\*.png, pet\อ่านก่อน.txt "$out\pet"
 New-Item -ItemType Directory -Force "$out\pet\parts" | Out-Null
@@ -59,7 +59,8 @@ Quest = เควสต์
 
 # ตรวจซ้ำ: ห้ามมีไฟล์ส่วนตัวหลุดไป
 $personal = "demak_chip*", "demak_memory*", "demak_notes*", "demak_settings*", "demak_feedback*",
-            "demak_secrets*", "demak_port*", "place.cfg", ".pid", "*.zip", "avatar.*", "background.*", "สี.txt", "สรุป*", "*.gguf", "*.part"
+            "demak_secrets*", "demak_port*", "place.cfg", ".pid", "*.zip", "avatar.*", "background.*", "สี.txt", "สรุป*", "*.gguf", "*.part",
+            "*Cubism*", "*.moc3", "*.model3.json"  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
 $leak = Get-ChildItem $out -Recurse -Force -Include $personal
 if ($leak) { Write-Host "หยุด: มีไฟล์ส่วนตัวหลุดเข้าไป:"; $leak.FullName; exit 1 }
 if ((Get-FileHash dist\Demak.exe).Hash -ne (Get-FileHash "$out\Demak.exe").Hash) { Write-Host "หยุด: ก๊อป Demak.exe ไม่ครบ"; exit 1 }

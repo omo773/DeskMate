@@ -36,3 +36,9 @@ build/
 release/
 __pycache__/
 *.pyc
+
+# Live2D: ปลั๊กอิน (โหลดมาจาก GitHub) ตัวเครื่องยนต์ Live2D และโมเดล ห้ามแจกต่อ
+godot/addons/gd_cubism/
+godot/live2d/
+pet/live2d/*
+!pet/live2d/อ่านก่อน.txt
