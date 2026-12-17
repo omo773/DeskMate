@@ -3,7 +3,8 @@
 เปิด/ปิด: Ctrl+Alt+S (หน้าต่างแชทของเดแม็กต้องเปิดอยู่ เพราะใช้สมองตัวเดียวกัน)
   1) จอมืดลงนิดหน่อย → ลากกรอบรอบข้อความที่อยากแปล (Esc = ยกเลิก)
   2) เหลือมุมกรอบสีพีชค้างบนจอ คลิกทะลุได้ ไม่บังเกม
-  3) ข้อความในกรอบเปลี่ยน (และนิ่งแล้ว) → เดแม็กแปลแล้วส่งเป็นข้อความเข้าแชท (กล่องแชทข้างร่างเด้งขึ้นมาให้)
+  3) ข้อความในกรอบเปลี่ยน (และนิ่งแล้ว) → ส่งบทพูดภาษาอังกฤษเข้าแชททันที (กล่องแชทข้างร่างเด้งขึ้นมาให้)
+     ยังไม่แปล (เร็ว ไม่เปลืองสมอง) อยากรู้ความหมายกด 🇹🇭 แปล ใต้ข้อความนั้น
 ปิด: ปุ่ม 🎯 ในกล่องแชท / ป้าย "🎯 สโคป ✕" ในแอป / Ctrl+Alt+S
 ปิดเอง: ปิดเกมที่อยู่ใต้กรอบ / ไม่มีบทพูดใหม่ 15 นาที / ปิดหน้าต่างแชทเดแม็ก
 รันแยกโปรแกรม: Demak.exe --scope  หรือ  python scope.py
@@ -63,7 +64,7 @@ def read_text(rect: tuple[int, int, int, int]) -> str:
     buf = io.BytesIO()
     img.save(buf, "PNG")
     lines = [l["text"] for l in ocr.read_lines(buf.getvalue()) if ocr.looks_like_text(l["text"])]
-    return "\n".join(lines)[:1500]
+    return " ".join(lines)[:1500]  # ช่องบทพูดตัดบรรทัดเอง ต่อเป็นประโยคเดียว อ่านง่ายกว่า
 
 
 def window_owner(x: int, y: int) -> int:
@@ -89,9 +90,13 @@ def alive(pid: int) -> bool:
     return code.value == 259  # STILL_ACTIVE
 
 
+def norm(s: str) -> str:
+    return re.sub(r"\W+", " ", s).strip().lower()
+
+
 def same(a: str, b: str) -> bool:
-    """ข้อความเดิมไหม (ยอมให้ตัวอ่านอ่านเพี้ยนไปนิดหน่อย)"""
-    na, nb = (re.sub(r"\W+", " ", s).strip().lower() for s in (a, b))
+    """ข้อความเดิมไหม (ยอมให้ตัวอ่านอ่านเพี้ยนไปนิดหน่อย) ใช้กันส่งบทเดิมซ้ำ"""
+    na, nb = norm(a), norm(b)
     return na == nb or (bool(na) and bool(nb) and difflib.SequenceMatcher(None, na, nb).ratio() > 0.9)
 
 
@@ -181,10 +186,10 @@ class Scope:
         self.ui(self.root.destroy)
 
     def watch(self) -> None:
-        prev, done, fails = "", "", 0
+        prev, done, fails, calm = "", "", 0, 0
         last_new = time.time()
         try:
-            _post("/scope/ready", {}, timeout=10)  # แอปบอกในแชทว่าเล็งแล้ว + เปิดกล่องแชทข้างร่าง
+            _post("/scope/ready", {"rect": list(self.rect)}, timeout=10)  # แอปบอกในแชทว่าเล็งแล้ว + เปิดกล่องแชทข้างร่าง
         except Exception:
             pass
         while True:
@@ -201,17 +206,20 @@ class Scope:
             except Exception:
                 continue
             if not text.strip():
-                prev = ""
+                prev, calm = "", 0
                 continue
-            # รอให้ข้อความนิ่งก่อน (เกมที่ตัวหนังสือค่อย ๆ พิมพ์ออกมา จะได้ไม่แปลครึ่งประโยค)
-            stable = same(text, prev)
+            # รอให้ข้อความนิ่งก่อน (เกมที่ตัวหนังสือค่อย ๆ พิมพ์ออกมา จะได้ไม่ส่งครึ่งประโยค):
+            # อ่าน 2 ครั้งติดได้เหมือนกันเป๊ะ หรือเกือบเหมือน 3 ครั้งติด (ตัวอ่านอ่านเพี้ยนสลับไปมา)
+            growing = len(norm(text)) > len(norm(prev)) + 1  # ยังพิมพ์ไม่จบ
+            calm = calm + 1 if same(text, prev) and not growing else 0
+            stable = norm(text) == norm(prev) or calm >= 3
             prev = text
             if not stable or same(text, done):
                 continue
             done = text
             last_new = time.time()
             try:
-                r = _post("/scope/translate", {"text": text})
+                r = _post("/scope/text", {"text": text}, timeout=15)
                 fails = 0
             except Exception:
                 fails += 1

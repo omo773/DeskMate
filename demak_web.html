@@ -113,6 +113,10 @@
   .tip { display: block; margin-top: 10px; font-size: 14px; }
   .msg a { color: var(--accent); text-decoration: underline; cursor: pointer; word-break: break-all; }
   /* ----- 👍👎 ใต้คำตอบ ----- */
+  .th { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); white-space: pre-wrap; }
+  .th button { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 14px;
+    padding: 3px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .th button:hover { border-color: var(--accent); }
   .rate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
   .rate button {
     background: none; border: 1px solid var(--line); border-radius: 8px; padding: 1px 8px;
@@ -569,7 +573,8 @@ async function showHistory(h) {
   h.forEach(m => {
     const div = add(m.role, m.content);
     if (m.role === "user") q = m.content;
-    else if (!m.scope) attachRate(div, q, m.content);  // 🎯 คำแปลจากสโคป ไม่ต้องให้คะแนน
+    else if (m.en) attachTh(div, m);  // 🎯 บทพูดจากสโคป: ปุ่มแปล
+    else if (!m.scope) attachRate(div, q, m.content);  // 🎯 ข้อความจากสโคป ไม่ต้องให้คะแนน
   });
 }
 async function loadHistory() {
@@ -584,6 +589,23 @@ async function loadRatings() {
 function rateAnswer(question, answer, good, why = "") {
   if (good === null) ratings.delete(answer.trim()); else ratings.set(answer.trim(), good);
   return post("/feedback", { question, answer, good, why });
+}
+// 🎯 บทพูดภาษาอังกฤษจากสโคป: กดแปลเฉพาะอันที่อยากรู้ (ไม่แปลทุกอันให้เปลืองสมอง)
+function attachTh(div, m) {
+  const box = document.createElement("div");
+  box.className = "th";
+  const show = th => { box.innerHTML = ""; box.textContent = "🇹🇭 " + th; };
+  if (m.th) show(m.th);
+  else {
+    box.innerHTML = `<button type="button">🇹🇭 แปล</button>`;
+    box.querySelector("button").addEventListener("click", async e => {
+      e.target.disabled = true;
+      e.target.textContent = "⏳ กำลังแปล…";
+      try { show((await post("/scope/th", { content: m.content })).th); }
+      catch { e.target.disabled = false; e.target.textContent = "🇹🇭 แปลอีกครั้ง"; }
+    });
+  }
+  div.appendChild(box);
 }
 function attachRate(div, question, answer) {
   if (!feat.rate || MINI) return;  // ปิด 👍👎 ไว้ใน ⚙️ หรืออยู่ในกล่องแชทเล็ก

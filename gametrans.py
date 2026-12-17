@@ -144,10 +144,7 @@ def plain(text: str) -> str:
 
 
 def scope_translate(text: str) -> dict:
-    """🎯 สโคป (scope.py) ส่งข้อความในกรอบมา คืน {"text": คำแปล} หรือ {"text": คำเตือน, "stop": True}"""
-    game = blocked_game()
-    if game:
-        return {"text": f"ตอนนี้เปิด {game} อยู่ ผมปิดสโคปให้นะครับ เพราะเสี่ยงโดนระบบกันโกงแบน", "stop": True}
+    """🎯 แปลบทพูดที่สโคปส่งเข้าแชท (กดปุ่ม 🇹🇭 แปล) คืน {"text": คำแปล}"""
     reply, note = translate(text)
     if "ไม่เจอข้อความภาษาอังกฤษ" in reply:
         return {"text": ""}

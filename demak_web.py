@@ -58,6 +58,31 @@ MINI: dict = {}  # "window" = หน้าต่างกล่องแชท, 
 mini_state = {"open": False}
 
 
+def _dodge_scope(left, top, cw, ch, body, gap, area, scale):
+    """🎯 สโคปเปิดอยู่: อย่าวางกล่องแชททับกรอบสโคป (ไม่งั้นบังบทพูดในเกม สโคปอ่านไม่ออก)
+    ลอง: ที่เดิม, อีกฝั่งของร่าง, ข้างกรอบ, เหนือ/ใต้กรอบ (หดกล่องให้เตี้ยลงได้) คืน (left, top, ch)"""
+    s = SCOPE.get("rect")
+    if not s:
+        return left, top, ch
+    sx0, sy0, sx1, sy1 = s[0] - gap, s[1] - gap, s[2] + gap, s[3] + gap
+    x, y, w, h = body
+    min_h = int(220 * scale)
+    tries = [(left, top, ch), (x - cw - gap, top, ch), (x + w + gap, top, ch),
+             (sx0 - cw, top, ch), (sx1, top, ch)]
+    for room_top, room_bottom in ((area.top, sy0), (sy1, area.bottom)):  # เหนือกรอบ / ใต้กรอบ
+        hh = min(ch, room_bottom - room_top)
+        if hh >= min_h:
+            t = room_bottom - hh if room_top == area.top else room_top
+            for l in (left, x + w + gap, x - cw - gap, area.left, area.right - cw):
+                tries.append((l, t, hh))
+    for l, t, hh in tries:
+        inside = area.left <= l and l + cw <= area.right and area.top <= t and t + hh <= area.bottom
+        overlap = l < sx1 and l + cw > sx0 and t < sy1 and t + hh > sy0
+        if inside and not overlap:
+            return l, t, hh
+    return left, top, ch
+
+
 def place_mini(rect: list, scale: float) -> None:
     """วางกล่องแชทข้างตัวอวาตาร์ rect = [x, y, w, h] บนจอจริง (พิกเซลจริง)"""
     win = MINI.get("window")
@@ -75,6 +100,7 @@ def place_mini(rect: list, scale: float) -> None:
     if left < area.left:  # ชิดขอบซ้าย: ไปเปิดฝั่งขวาแทน
         left = min(x + w + gap, area.right - cw)
     top = max(area.top, min(y + h - ch, area.bottom - ch))
+    left, top, ch = _dodge_scope(left, top, cw, ch, (x, y, w, h), gap, area, scale)
     try:
         win.resize(round(cw / scale), round(ch / scale))
         win.move(round(left / scale), round(top / scale))
@@ -118,7 +144,7 @@ def start_translation() -> None:
     threading.Thread(target=work, daemon=True).start()
 
 
-SCOPE: dict = {"proc": None}
+SCOPE: dict = {"proc": None, "rect": None}  # rect = กรอบสโคปบนจอ (พิกเซลจริง) กล่องแชทจะหลบ
 
 
 def scope_on() -> bool:
@@ -126,11 +152,12 @@ def scope_on() -> bool:
     return bool(proc and proc.poll() is None)
 
 
-def scope_message(text: str) -> None:
-    """🎯 เดแม็กส่งข้อความเข้าแชท (เห็นทั้งแอปและกล่องแชทข้างร่าง) ติดป้าย scope ไว้ สมองจะได้ไม่อ่าน"""
+def scope_message(text: str, **extra) -> None:
+    """🎯 เดแม็กส่งข้อความเข้าแชท (เห็นทั้งแอปและกล่องแชทข้างร่าง) ติดป้าย scope ไว้ สมองจะได้ไม่อ่าน
+    extra: en=True = บทพูดภาษาอังกฤษจากเกม (มีปุ่มแปลใต้ข้อความ) th = คำแปล"""
     with lock:
         history[:] = load_history()
-        history.append({"role": "assistant", "content": text, "scope": True})
+        history.append({"role": "assistant", "content": text, "scope": True, **extra})
         save_history(history)
 
 
@@ -148,7 +175,7 @@ def toggle_scope(on: bool | None = None) -> None:
         # Demak.exe เปิดตัวเองซ้อน 2 ชั้น: ปิดทั้งต้นทั้งลูก (/T) ไม่งั้นสโคปค้างบนจอ
         subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
                        creationflags=subprocess.CREATE_NO_WINDOW)
-        SCOPE["proc"] = None
+        SCOPE["proc"] = SCOPE["rect"] = None
         scope_message("🎯 ปิดสโคปแล้วครับ")
         return
     if scope_on() or not features()["trans"]:
@@ -302,25 +329,47 @@ class Handler(BaseHTTPRequestHandler):
                 push_event(data["type"], str(data.get("text", "")))
             self._json({"ok": True})
             return
-        if self.path == "/scope/translate":
-            # สโคปส่งข้อความในกรอบมา: แปลแล้วเดแม็กส่งเป็นข้อความเข้าแชท
+        if self.path == "/scope/text":
+            # สโคปส่งบทพูดภาษาอังกฤษในกรอบมา: ส่งเข้าแชทเลย ยังไม่แปล (เร็ว ไม่เปลืองสมอง) อยากรู้ค่อยกดแปล
+            game = gametrans.blocked_game()
+            if game:
+                SCOPE["rect"] = None
+                scope_message(f"🎯 ตอนนี้เปิด {game} อยู่ ผมปิดสโคปให้นะครับ เพราะเสี่ยงโดนระบบกันโกงแบน")
+                self._json({"stop": True})
+                return
+            text = str(data.get("text", "")).strip()
+            if text:
+                scope_message("🎯 " + text, en=True)
+            self._json({"ok": True})
+            return
+        if self.path == "/scope/th":
+            # ปุ่ม 🇹🇭 แปล ใต้บทพูดในแชท: แปลแล้วจำคำแปลไว้กับข้อความนั้น
+            content = str(data.get("content", ""))
             try:
-                r = gametrans.scope_translate(str(data.get("text", "")))
+                th = gametrans.scope_translate(content.removeprefix("🎯").strip()).get("text") or "(ไม่เจอข้อความที่แปลได้)"
             except Exception as e:
-                r = {"text": f"แปลไม่สำเร็จ: {type(e).__name__}"}
-            if r.get("text"):
-                scope_message("🎯 " + r["text"])
-            self._json(r)
+                th = f"แปลไม่สำเร็จ: {type(e).__name__}"
+            with lock:
+                history[:] = load_history()
+                for m in reversed(history):
+                    if m.get("en") and m["content"] == content:
+                        m["th"] = th
+                        break
+                save_history(history)
+            self._json({"th": th})
             return
         if self.path == "/scope/ready":
-            # ลากกรอบเสร็จ: เปิดกล่องแชทข้างร่าง คำแปลจะเด้งเข้ามาตรงนั้น
-            scope_message("🎯 เล็งไว้แล้วครับ บทพูดในกรอบเปลี่ยนเมื่อไหร่ ผมจะแปลส่งมาในแชทนี้ · กด 🎯 ในแชทเพื่อปิดสโคป")
+            # ลากกรอบเสร็จ: เปิดกล่องแชทข้างร่าง (หลบไม่ให้ทับกรอบ) บทพูดจะเด้งเข้ามาตรงนั้น
+            SCOPE["rect"] = data.get("rect")
+            scope_message("🎯 เล็งไว้แล้วครับ บทพูดในกรอบเปลี่ยนเมื่อไหร่ ผมจะส่งภาษาอังกฤษมาในแชทนี้ทันที "
+                          "อยากรู้ความหมายกด 🇹🇭 แปล ใต้ข้อความนั้น · กด 🎯 ในแชทเพื่อปิดสโคป")
             if MINI.get("window") and features()["mini"]:
                 show_mini(True)
             self._json({"ok": True})
             return
         if self.path == "/scope/closed":
             # สโคปปิดตัวเอง (ปิดเกมแล้ว / ไม่มีบทพูดนาน)
+            SCOPE["rect"] = None
             scope_message(f"🎯 ปิดสโคปให้เองแล้วครับ ({str(data.get('why', ''))[:80]}) · กด 🎯 เพื่อเปิดใหม่")
             self._json({"ok": True})
             return
