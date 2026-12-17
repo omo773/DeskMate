@@ -189,14 +189,18 @@ def pull(name: str) -> None:
 
 
 # ---------- คิด ----------
-def stream(system: str, history: list[dict], brain_id: str | None = None, images: list[bytes] | None = None):
+def stream(system: str, history: list[dict], brain_id: str | None = None, images: list[bytes] | None = None,
+           context: str = ""):
     """ส่งข้อความให้สมองที่เลือก แล้วส่งคำตอบออกมาทีละชิ้น
-    images = รูป (PNG) ที่แนบไปกับข้อความล่าสุด ให้สมองที่มองเห็นได้ดู (เช่น ภาพหน้าจอ)"""
+    images = รูป (PNG) ที่แนบไปกับข้อความล่าสุด ให้สมองที่มองเห็นได้ดู (เช่น ภาพหน้าจอ)
+    context = ข้อมูลที่เปลี่ยนทุกคำถาม (โน้ต ผลค้นเน็ต) สมองในตัวจะได้รับแยก ส่วนสมองอื่นต่อท้าย system"""
     brain_id = brain_id or current()
     kind, _, name = brain_id.partition(":")
+    if kind != "builtin":
+        system += context
     if kind == "builtin":
         try:
-            yield from engine.stream(system, history, images)
+            yield from engine.stream(system, history, images, context)
         except engine.EngineError as e:
             raise BrainError(str(e)) from e
     elif kind == "claude":

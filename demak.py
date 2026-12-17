@@ -74,19 +74,21 @@ BRAIN = Brain(APP_DIR)
 WEB_PREFIXES = ("ค้นเน็ต", "ค้นในเน็ต", "หาในเน็ต", "ค้นเว็บ", "ช่วยค้นหา", "ช่วยค้นเน็ต", "ช่วยค้น", "/ค้น", "/web")
 
 
-def build_system(text: str) -> tuple[str, list[dict]]:
-    """สร้างคำสั่งระบบ พร้อมแนบโน้ตที่เกี่ยวกับคำถามมาให้โมเดลอ่าน"""
+def build_system(text: str) -> tuple[str, list[dict], str]:
+    """สร้างคำสั่งระบบ (ส่วนที่ไม่ค่อยเปลี่ยน) กับโน้ตที่เกี่ยวกับคำถาม (เปลี่ยนทุกคำถาม) แยกกัน
+    แยกไว้เพราะสมองในตัวจำของที่อ่านแล้วได้ ถ้าส่วนต้นเหมือนเดิมจะตอบเร็วมาก (ดู engine.stream)"""
     hits = BRAIN.search(text)
     system = chip.persona() + f"\nวันนี้คือ {datetime.now():%Y-%m-%d}\n"
+    notes = ""
     if hits:
         found = "\n\n".join(f"[{i}] ({h['source']})\n{h['text']}" for i, h in enumerate(hits, 1))
-        system += (
+        notes = (
             "\nข้อมูลจากสมองที่ 2 ของผู้ใช้ (โน้ตและไฟล์ที่เขาเคยจด/เรียน) ที่อาจเกี่ยวกับคำถาม:\n"
             f"{found}\n\n"
             "ถ้าข้อมูลข้างบนตอบคำถามได้ ให้ใช้มันเป็นหลัก และบอกสั้น ๆ ว่ามาจากโน้ตหรือไฟล์ไหน "
             "ถ้าไม่เกี่ยวก็ไม่ต้องพูดถึง"
         )
-    return system, hits
+    return system, hits, notes
 
 
 SETTINGS_FILE = APP_DIR / "demak_settings.json"
@@ -188,8 +190,9 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
         model_history = history[:-1] + [{"role": "user", "content": res.question}]
 
     query = None if sk else (web_command(text) or (text if web else None))
-    system, _ = build_system(query or sk_question)
-    system += extra  # คำสั่งเพิ่มเติม เช่น เดแม็กตัวเดินขอให้ตอบสั้น / ข้อมูลจากความสามารถเสริม
+    system, _, context = build_system(query or sk_question)
+    # context = ของที่เปลี่ยนทุกคำถาม (โน้ต, ผลค้นเน็ต, คำสั่งเฉพาะครั้ง) แยกจาก system ที่ไม่ค่อยเปลี่ยน
+    context += extra  # คำสั่งเพิ่มเติม เช่น เดแม็กตัวเดินขอให้ตอบสั้น / ข้อมูลจากความสามารถเสริม
     if load_settings().get("teach"):
         system += TEACH_STYLE  # 🎓 โหมดครูทำเกม (ใช้กับทุกร่าง)
     if load_settings().get("features", {}).get("rate", True):
@@ -200,7 +203,7 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
         yield (prefix := f"🔎 ค้นเน็ต: “{query}”\n\n")
         results = websearch.research(query)
         if results:
-            system += web_block(results)
+            context += web_block(results)
         else:
             yield (msg := "(ค้นเน็ตไม่สำเร็จ ตอนนี้อาจไม่มีอินเทอร์เน็ต — ตอบจากที่รู้ไปก่อนนะครับ)\n\n")
             prefix += msg
@@ -208,7 +211,7 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
     try:
         try:
             # คิดด้วยสมองที่เลือกไว้ (ในเครื่อง / คลาวด์ Ollama / Claude) — ตัวตนมาจากชิปเหมือนเดิม
-            for piece in brains.stream(system, model_history, images=images or None):
+            for piece in brains.stream(system, model_history, images=images or None, context=context):
                 answer += piece
                 yield piece
         except brains.BrainError as e:

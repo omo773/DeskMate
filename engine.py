@@ -175,11 +175,35 @@ def ensure_server() -> int:
         raise EngineError("ตัวรันสมองเปิดช้าเกินไป ลองใหม่อีกครั้ง")
 
 
-def stream(system: str, history: list[dict], images: list[bytes] | None = None):
-    """คุยกับสมองในตัว ส่งคำตอบออกมาทีละชิ้น"""
+_anchor: tuple = ()  # ข้อความแรกของประวัติที่ส่งไปครั้งก่อน (ส่งจากข้อความเดิมทุกครั้ง สมองจะจำของเก่าได้)
+KEEP = 20  # ตัดประวัติใหม่: เหลือข้อความล่าสุดกี่อัน
+
+
+def _stable_history(history: list[dict]) -> list[dict]:
+    """เลือกประวัติแชทที่จะส่ง ให้ส่วนต้นเหมือนครั้งก่อนให้นานที่สุด
+    สมองในตัวรันบนซีพียู อ่านข้อความใหม่ได้แค่ ~100 คำต่อวินาที แต่ส่วนต้นที่เหมือนครั้งก่อนมันจำไว้แล้ว ไม่ต้องอ่านซ้ำ
+    (ถ้าตัดประวัติเลื่อนไปทีละนิดทุกครั้ง ต้องอ่านใหม่หมดทุกคำถาม ช้าเป็น 20 วินาที)"""
+    global _anchor
+    msgs = [m for m in history if m["role"] in ("user", "assistant")]
+    for i, m in enumerate(msgs):
+        if (m["role"], m["content"]) == _anchor:
+            return msgs[i:]
+    start = max(0, len(msgs) - KEEP)
+    while start < len(msgs) - 1 and msgs[start]["role"] != "user":
+        start += 1  # เริ่มที่คำถามของผู้ใช้เสมอ
+    _anchor = (msgs[start]["role"], msgs[start]["content"]) if msgs else ()
+    return msgs[start:]
+
+
+def stream(system: str, history: list[dict], images: list[bytes] | None = None, context: str = ""):
+    """คุยกับสมองในตัว ส่งคำตอบออกมาทีละชิ้น
+    system = ส่วนที่ไม่ค่อยเปลี่ยน (ตัวตน กฎ) ไว้หน้าสุด, context = โน้ต/ผลค้นเน็ตของคำถามนี้ ใส่ในข้อความล่าสุด"""
     port = ensure_server()
     msgs = [{"role": "system", "content": system}]
-    msgs += [{"role": m["role"], "content": m["content"]} for m in history if m["role"] in ("user", "assistant")]
+    msgs += [{"role": m["role"], "content": m["content"]} for m in _stable_history(history)]
+    if context.strip() and len(msgs) > 1:
+        msgs[-1]["content"] = f"(ข้อมูลประกอบสำหรับคำถามนี้ ผู้ใช้ไม่ได้พิมพ์เอง)\n{context.strip()}\n\n" \
+            f"คำถามของผู้ใช้:\n{msgs[-1]['content']}"
     if images and len(msgs) > 1:
         msgs[-1]["content"] = [{"type": "image_url", "image_url": {"url": "data:image/png;base64,"
                                 + base64.b64encode(img).decode()}} for img in images] \
