@@ -86,7 +86,9 @@ VOICES = [
     ("th-TH-PremwadeeNeural", "เปรมวดี (หญิง เป็นธรรมชาติ ต้องต่อเน็ต)"),
     ("th-TH-PremwadeeNeural+cute", "เปรมวดีน่ารัก (หญิง เสียงสูงขึ้นนิด ต้องต่อเน็ต)"),
     ("th-TH-PremwadeeNeural+cuter", "เปรมวดีน่ารักมาก (หญิง แนวการ์ตูน ต้องต่อเน็ต)"),
-    ("pattara", "ภัทร (หญิง เสียง Windows ไม่ต้องต่อเน็ต แต่แข็ง ๆ)"),
+    ("en-US-AvaMultilingualNeural", "Ava (หญิง พูดไทยสำเนียงฝรั่งนิด ๆ ต้องต่อเน็ต)"),
+    ("en-US-EmmaMultilingualNeural", "Emma (หญิง พูดไทยสำเนียงฝรั่งนิด ๆ ต้องต่อเน็ต)"),
+    ("pattara", "ภัทร (ชาย เสียง Windows ไม่ต้องต่อเน็ต แต่แข็ง ๆ)"),
 ]
 DEFAULT_VOICE = "th-TH-PremwadeeNeural"  # โอมเลือกเสียงผู้หญิง (17 ธ.ค.)
 # ปรับเสียง: ชื่อเสียง+แบบ -> (ความเร็ว, ความสูงของเสียง)
@@ -185,13 +187,21 @@ def eleven_status() -> str:
     return "พร้อมใช้"
 
 
+FEMALE_BACKUP = ["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural"]
+
+
 def _fallbacks(voice: str) -> list[str]:
-    """ลำดับเสียงที่จะลอง: เสียงที่เลือก -> ภัทร (ไม่ต้องต่อเน็ต)
-    เสียงผู้หญิงสำรองด้วยเสียงผู้หญิง (ภัทร) ไม่สลับไปเสียงผู้ชายกลางคัน
-    ElevenLabs: -> เปรมวดีน่ารัก -> ภัทร"""
+    """ลำดับเสียงที่จะลอง: เสียงที่เลือก -> เสียงเพศเดียวกันสำรอง -> ภัทร (ไม่ต้องต่อเน็ต)
+    เสียงผู้หญิง (โอมเลือก): เปรมวดี -> Ava -> Emma -> ภัทร (ภัทรเป็นเสียงผู้ชาย ใช้เป็นทางสุดท้ายเท่านั้น)"""
+    if voice == "pattara":
+        return ["pattara"]
     if voice == "elevenlabs":
-        return ["elevenlabs", "th-TH-PremwadeeNeural+cute", "pattara"]
-    return ([voice] if voice != "pattara" else []) + ["pattara"]
+        order = ["elevenlabs", "th-TH-PremwadeeNeural+cute"] + FEMALE_BACKUP
+    elif voice.partition("+")[0] == "th-TH-NiwatNeural":
+        order = [voice]
+    else:
+        order = [voice] + [v for v in FEMALE_BACKUP if v != voice]
+    return order + ["pattara"]
 
 
 def speak_ex(text: str, voice: str = DEFAULT_VOICE) -> tuple[bytes, str, str]:
