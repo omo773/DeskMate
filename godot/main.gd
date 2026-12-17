@@ -60,6 +60,8 @@ var parts_http: HTTPRequest
 var voice_parts := PackedStringArray()
 var voice_next := 0
 var voice_queue: Array[AudioStream] = []
+var voice_live := ""  # พูดแบบสายพาน: เลขคำตอบที่กำลังพูด (ขอเสียงทีละท่อนจาก /speak_live)
+var voice_live_done := false
 
 var screen: Rect2i
 var pos := Vector2.ZERO  # ตำแหน่งหน้าต่างบนจอ
@@ -419,14 +421,18 @@ func _on_events(result: int, code: int, _headers: PackedStringArray, body: Packe
 				state = "talk"
 				_wake_up()
 				_feel("thinking", -1.0)
-			"mini_reply":  # คำตอบมาแล้ว: ทำหน้าตามอารมณ์ แล้วพูด (ข้อความอยู่ในกล่องแชทแล้ว ไม่ต้องขึ้นฟอง)
+			"mini_live":  # คำตอบกำลังมา: เริ่มพูดทีละท่อนเลย ไม่ต้องรอคิดจบ
+				_speak_live(text)
+			"mini_reply", "mini_reply_live":  # คำตอบมาแล้ว: ทำหน้าตามอารมณ์ แล้วพูด (ข้อความอยู่ในกล่องแชทแล้ว ไม่ต้องขึ้นฟอง)
 				talking = false
 				var r := clean(text)
 				_feel(emotion_of(r), 8.0 + r.length() * 0.06)
 				flap_until = 0.0
-				state = "idle"
+				if not voice_player.playing:
+					state = "idle"
 				timer = 3.0
-				_speak(r)
+				if ev.get("type") == "mini_reply":
+					_speak(r)  # (mini_reply_live = พูดไปแล้วแบบสายพาน)
 			"translation":
 				talking = false
 				_feel("", -1.0)
@@ -531,7 +537,7 @@ func _on_submit(text: String) -> void:
 	http.request("http://127.0.0.1:%s/chat" % port, ["Content-Type: application/json"], HTTPClient.METHOD_POST, body)
 
 
-func _on_reply(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+func _on_reply(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
 	talking = false
 	var reply := body.get_string_from_utf8()
 	print("[demak] reply result=", result, " code=", code, " len=", reply.length())
@@ -544,7 +550,14 @@ func _on_reply(result: int, code: int, _headers: PackedStringArray, body: Packed
 	say(reply, 7.0 + reply.length() * 0.06)
 	state = "idle"
 	timer = 3.0
-	_speak(reply)
+	var live_id := ""
+	for h in headers:  # เดแม็กทำเสียงระหว่างคิดไว้แล้ว: ขอเสียงจากเลขนี้ได้เลย
+		if h.to_lower().begins_with("x-speech-id:"):
+			live_id = h.get_slice(":", 1).strip_edges()
+	if live_id != "":
+		_speak_live(live_id)
+	else:
+		_speak(reply)
 
 
 # ---------- เสียงพูด (ขอเสียงภาษาไทยจากแอปเดแม็ก แล้วเล่นที่นี่) ----------
@@ -557,10 +570,23 @@ func _speak(text: String) -> void:
 	parts_http.cancel_request()
 	voice_player.stop()
 	voice_queue.clear()
+	voice_live = ""
 	voice_parts = PackedStringArray()
 	voice_next = 0
 	parts_http.request("http://127.0.0.1:%s/speak_parts" % port, ["Content-Type: application/json"],
 		HTTPClient.METHOD_POST, JSON.stringify({"text": text, "if_enabled": true}))
+
+
+func _speak_live(id: String) -> void:
+	voice_http.cancel_request()
+	parts_http.cancel_request()
+	voice_player.stop()
+	voice_queue.clear()
+	voice_parts = PackedStringArray()
+	voice_live = id
+	voice_live_done = false
+	voice_next = 0
+	_fetch_next_part()
 
 
 func _on_parts(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
@@ -578,15 +604,25 @@ func _on_parts(result: int, code: int, _headers: PackedStringArray, body: Packed
 
 
 func _fetch_next_part() -> void:
-	if voice_next >= voice_parts.size() or voice_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+	if voice_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
 	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+	if voice_live != "":
+		if voice_live_done:
+			return
+		voice_http.request("http://127.0.0.1:%s/speak_live?id=%s&i=%d" % [port, voice_live, voice_next])
+		voice_next += 1
+		return
+	if voice_next >= voice_parts.size():
+		return
 	voice_http.request("http://127.0.0.1:%s/speak" % port, ["Content-Type: application/json"],
 		HTTPClient.METHOD_POST, JSON.stringify({"text": voice_parts[voice_next]}))
 	voice_next += 1
 
 
 func _on_voice(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	if voice_live != "" and (result != HTTPRequest.RESULT_SUCCESS or code == 204):
+		voice_live_done = true  # พูดครบทุกท่อนแล้ว
 	if result == HTTPRequest.RESULT_SUCCESS and code == 200 and not body.is_empty():
 		var stream: AudioStream
 		if " ".join(headers).to_lower().contains("audio/mpeg"):

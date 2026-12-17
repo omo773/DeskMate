@@ -283,6 +283,23 @@ class Handler(BaseHTTPRequestHandler):
                 out = events[:]
                 events.clear()
             self._json(out)
+        elif self.path.startswith("/speak_live"):
+            # ขอเสียงท่อนที่ i ของคำตอบที่กำลังพูด (รอจนท่อนนั้นพร้อม) หมดแล้ว = 204
+            from urllib.parse import parse_qs, urlparse
+
+            q = parse_qs(urlparse(self.path).query)
+            live = LIVE.get(q.get("id", [""])[0])
+            piece = live.part(int(q.get("i", ["0"])[0])) if live else None
+            audio, mime, used = b"", "audio/wav", ""
+            if piece:
+                try:
+                    audio, mime, used = voice.speak_cached(piece, live.voice)
+                except Exception:
+                    audio = b""
+            if piece and not audio:
+                audio, mime = b"", "audio/x-skip"  # ท่อนนี้ทำเสียงไม่ได้ ข้ามไปท่อนถัดไป
+            self._send(200 if audio else (202 if piece else 204), audio, mime or "audio/wav",
+                       {"X-Voice-Used": used} if used else None)
         elif self.path == "/voice":
             s = load_settings()
             c = voice.eleven_config()  # ไม่ส่งรหัสกลับไปที่หน้าแอป บอกแค่ว่ามีหรือไม่มี
@@ -379,7 +396,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/body_event":
             # กล่องแชทข้างอวาตาร์: บอกร่างให้ทำหน้ากำลังคิด / พูดคำตอบ (ร่างเป็นคนพูด ปากจะได้ขยับตาม)
-            if data.get("type") in ("mini_thinking", "mini_reply"):
+            if data.get("type") in ("mini_thinking", "mini_reply", "mini_reply_live", "mini_live"):
                 push_event(data["type"], str(data.get("text", "")))
             self._json({"ok": True})
             return
@@ -581,8 +598,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "ข้อความว่าง"}, 400)
             return
 
+        live = new_live()
         if data.get("whole"):
             # ร่างที่อ่านคำตอบแบบไหลไม่ได้ (เช่น Godot): รอให้ตอบจบ แล้วส่งทีเดียวพร้อมบอกความยาว
+            # (เสียงเริ่มทำระหว่างคิดแล้ว ร่างขอเสียงจาก X-Speech-Id ได้เลย)
             extra = PET_STYLE if data.get("short") else ""
             with lock:
                 history[:] = load_history()
@@ -590,18 +609,23 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill")):
                         reply += piece
+                        if live:
+                            live.feed(reply)
                         if REPLACE in reply:  # ใช้ฉบับที่แก้คำภาษาจีนแล้ว
                             reply = reply.split(REPLACE)[-1]
                 except Exception as e:
                     reply += f"\n[ผิดพลาด: {type(e).__name__}]"
-            prefetch_voice(reply)
-            self._send(200, reply.encode(), "text/plain; charset=utf-8")
+            if live:
+                live.feed(reply if not reply.lstrip().startswith("[") else "", final=True)
+            self._send(200, reply.encode(), "text/plain; charset=utf-8", {"X-Speech-Id": live.id} if live else None)
             return
 
         # ส่งคำตอบแบบไหลต่อเนื่อง (ไม่บอกความยาว แล้วปิดการเชื่อมต่อตอนจบ)
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
+        if live:
+            self.send_header("X-Speech-Id", live.id)  # หน้าแชทเริ่มขอเสียงได้เลย ไม่ต้องรอคำตอบจบ
         self.end_headers()
         with lock:
             # อ่านความจำล่าสุดจากไฟล์ก่อน เผื่อเดแม็กตัวเดินเพิ่งคุยไป จะได้ไม่ทับกัน
@@ -611,27 +635,112 @@ class Handler(BaseHTTPRequestHandler):
                 reply = ""
                 for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill")):
                     reply += piece
+                    if live:
+                        live.feed(reply)
                     self.wfile.write(piece.encode())
                     self.wfile.flush()
-                prefetch_voice(reply.split(REPLACE)[-1])
             except ollama.ResponseError as e:
                 self.wfile.write(f"\n[ผิดพลาดจาก Ollama: {e.error}]".encode())
             except ConnectionError:
                 self.wfile.write("\n[เชื่อมต่อ Ollama ไม่ได้ — เปิดโปรแกรม Ollama ก่อนนะครับ]".encode())
             except (BrokenPipeError, ConnectionResetError):
                 pass  # ผู้ใช้ปิดหน้าเว็บกลางคัน
+            finally:
+                if live:
+                    ok = reply and not reply.lstrip().startswith("[")
+                    live.feed(reply.split(REPLACE)[-1] if ok else "", final=True)
 
 
-def prefetch_voice(reply: str) -> None:
-    """🔊 คำตอบเสร็จแล้ว: เริ่มทำเสียงทุกท่อนเลย (ก่อนหน้าแชท/ร่างจะมาขอ) เดแม็กจะเริ่มพูดเร็วขึ้น"""
+class LiveSpeech:
+    """🔊 พูดแบบสายพาน: คำตอบยังมาไม่จบ ก็ตัดเป็นประโยคแล้วทำเสียงทีละท่อนไปเลย
+    หน้าแชท/ร่างเหมาขอเสียงท่อนที่ i จาก /speak_live?id=...&i=... (รอจนท่อนนั้นพร้อม)"""
+
+    FIRST, REST, HARD = 20, 80, 240  # ท่อนแรกสั้น (เริ่มพูดไว) ท่อนต่อไปยาวขึ้น
+
+    def __init__(self, voice_name: str):
+        import itertools
+
+        LiveSpeech._ids = getattr(LiveSpeech, "_ids", itertools.count(1))
+        self.id = str(next(LiveSpeech._ids))
+        self.voice = voice_name
+        self.parts: list[str] = []
+        self.used = 0  # ตัวอักษรที่ตัดเป็นท่อนไปแล้ว (นับในข้อความที่พูดได้)
+        self.done = False
+        self.cond = threading.Condition()
+
+    @staticmethod
+    def speakable(full: str) -> str | None:
+        """ส่วนของคำตอบที่อ่านออกเสียงได้ (ตัดกล่องโค้ด แหล่งที่มา บรรทัดค้นเน็ต) None = เลิกพูดแบบสายพาน"""
+        if REPLACE in full:
+            return None  # สมองในตัวแก้คำภาษาจีน: คำตอบจะถูกเขียนใหม่
+        if full.startswith("🔎"):
+            if "\n" not in full:
+                return ""
+            full = full.split("\n", 1)[1]
+        full = full.split("**แหล่งที่มา**")[0]
+        full = re.sub(r"```.*?```", " ", full, flags=re.S)
+        if "```" in full:
+            full = full[:full.index("```")]  # กล่องโค้ดยังไม่ปิด: รอก่อน
+        return full
+
+    def feed(self, full: str, final: bool = False) -> None:
+        s = self.speakable(full)
+        new = []
+        if s is not None:
+            while True:
+                rest = s[self.used:]
+                if not rest.strip():
+                    self.used = len(s) if final else self.used
+                    break
+                limit = self.FIRST if not self.parts and not new else self.REST
+                cut = -1
+                if final:
+                    cut = len(rest)
+                elif len(rest) >= limit:
+                    if not self.parts and not new:  # ท่อนแรก: ตัดที่ช่องว่างแรกหลัง 20 ตัวอักษร
+                        m = re.search(r"[\s]", rest[limit:])
+                        cut = limit + m.start() if m else -1
+                    else:
+                        cut = max(rest.rfind(" ", 0, len(rest)), rest.rfind("\n"))
+                        cut = cut if cut >= limit // 2 else -1
+                    if cut < 0 and len(rest) > self.HARD:
+                        cut = len(rest)
+                if cut <= 0:
+                    break
+                piece = rest[:cut]
+                self.used += cut
+                if voice.clean_for_speech(piece):
+                    new.append(piece)
+        with self.cond:
+            for piece in new:
+                voice._job(piece, self.voice)  # เริ่มทำเสียงเลย
+                self.parts.append(piece)
+            if final or s is None:
+                self.done = True
+            self.cond.notify_all()
+
+    def part(self, i: int, wait: float = 120.0) -> str | None:
+        import time
+
+        end = time.time() + wait
+        with self.cond:
+            while i >= len(self.parts) and not self.done and time.time() < end:
+                self.cond.wait(0.5)
+            return self.parts[i] if i < len(self.parts) else None
+
+
+LIVE: dict[str, LiveSpeech] = {}
+
+
+def new_live() -> LiveSpeech | None:
     s = load_settings()
-    if not s.get("voice", True) or not reply.strip() or reply.lstrip().startswith("["):
-        return
-    said = re.sub(r"^🔎[^\n]*\n+", "", reply.split(REPLACE)[-1])
-    try:
-        voice.prefetch(said, s.get("voice_name", voice.DEFAULT_VOICE))
-    except Exception:
-        pass
+    if not s.get("voice", True):
+        return None
+    live = LiveSpeech(s.get("voice_name", voice.DEFAULT_VOICE))
+    LIVE[live.id] = live
+    for old in list(LIVE)[:-5]:  # เก็บไว้แค่ 5 คำตอบล่าสุด
+        LIVE.pop(old, None)
+    return live
 
 
 def copy_to_clipboard(text: str) -> bool:

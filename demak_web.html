@@ -460,7 +460,7 @@
     <div id="chips"></div>
     <button type="button" id="plusBtn" class="full-only" title="เครื่องมือ">＋</button>
     <textarea id="input" rows="1" placeholder="พิมพ์ข้อความถึง{{NAME}}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" autofocus></textarea>
-    <button type="button" id="micBtn" title="🎤 พูดแทนพิมพ์: แตะแล้วพูด หยุดพูดแล้วจะจบเอง">🎤</button>
+    <button type="button" id="micBtn" title="🎤 พูดแทนพิมพ์: แตะแล้วพูด หยุดพูดแล้วส่งให้เดแม็กเอง">🎤</button>
     <button id="send" title="ส่ง">➤</button>
   </div>
 </form>
@@ -801,13 +801,19 @@ async function sendMessage() {
   statusEl.textContent = "กำลังพิมพ์…";
   if (MINI) post("/body_event", { type: "mini_thinking" }).catch(() => {});  // ร่างทำหน้ากำลังคิด
 
-  let reply = "";
+  let reply = "", sid = null;
   try {
     const res = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, web: webMode && feat.web && !MINI, short: MINI }),
     });
+    // 🔊 สายพาน: เดแม็กเริ่มทำเสียงประโยคแรกระหว่างที่ยังคิดอยู่ ขอเสียงได้เลยไม่ต้องรอคำตอบจบ
+    sid = res.headers.get("X-Speech-Id");
+    if (sid) {
+      if (MINI) post("/body_event", { type: "mini_live", text: sid }).catch(() => {});  // ร่างเหมาเป็นคนพูด
+      else speakLive(sid);
+    }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
     for (;;) {
@@ -830,8 +836,9 @@ async function sendMessage() {
   fetch("/history").then(r => r.json()).then(h => { histKey = keyOf(h); }).catch(() => {});  // จำว่าเห็นข้อความนี้แล้ว
   const said = reply.replace(/^🔎[^\n]*\n+/, "");  // พูดคำตอบ (ข้ามบรรทัด "ค้นเน็ต: ...")
   // กล่องแชทข้างร่าง: ให้ร่างเป็นคนพูด ปากกับสีหน้าจะได้ขยับตาม
-  if (MINI) post("/body_event", { type: "mini_reply", text: said }).catch(() => {});
-  else speak(said);
+  // (sid = พูดแบบสายพานไปแล้ว ไม่ต้องพูดซ้ำ ร่างแค่ทำหน้าตามอารมณ์)
+  if (MINI) post("/body_event", { type: sid ? "mini_reply_live" : "mini_reply", text: said }).catch(() => {});
+  else if (!sid) speak(said);
   input.focus();
 }
 
@@ -842,7 +849,7 @@ function autosize() {
 
 document.getElementById("form").addEventListener("submit", e => { e.preventDefault(); sendMessage(); });
 
-// ----- 🎤 พูดแทนพิมพ์: อัดเสียงในหน้านี้ (16 kHz) → /listen → ข้อความลงช่องพิมพ์ ให้โอมดูก่อนกดส่ง -----
+// ----- 🎤 พูดแทนพิมพ์: อัดเสียงในหน้านี้ (16 kHz) → /listen → ข้อความ แล้วส่งให้เดแม็กเลย -----
 const micBtn = document.getElementById("micBtn");
 let mic = null;  // กำลังอัด: { stop() }
 function wavOf(chunks) {
@@ -857,6 +864,7 @@ function wavOf(chunks) {
 }
 async function startMic() {
   post("/listen/warm", {}).catch(() => {});  // เปิดตัวฟังเสียงรอไว้ระหว่างพูด
+  speakToken++; if (audio) audio.pause();  // เดแม็กหยุดพูดก่อน ไมค์จะได้ไม่อัดเสียงเดแม็กเอง
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
@@ -883,8 +891,10 @@ async function startMic() {
       else if (!r.text) statusEl.textContent = "🎤 ฟังไม่ออก ลองพูดใหม่อีกครั้งนะครับ";
       else {
         input.value = (input.value.trim() + " " + r.text).trim();
-        autosize(); input.focus();
-        statusEl.textContent = "🎤 ได้ยินแบบนี้ ถ้าถูกแล้วกด ➤ ส่ง";
+        autosize();
+        micBtn.disabled = false; micBtn.textContent = "🎤";
+        sendMessage();  // โอมขอ: พูดจบแล้วส่งเลย ไม่ต้องกด ➤
+        return;
       }
     } catch { statusEl.textContent = "🎤 ฟังไม่สำเร็จ ลองใหม่อีกครั้ง"; }
     micBtn.disabled = false; micBtn.textContent = "🎤";
@@ -943,6 +953,21 @@ function playBlob(blob, token) {
     audio.onended = audio.onpause = audio.onerror = () => resolve();
     audio.play().catch(resolve);
   });
+}
+async function speakLive(id) {
+  // ขอเสียงทีละท่อนจากคำตอบที่กำลังมา: ระหว่างพูดท่อนนี้ ขอท่อนถัดไปรอไว้
+  if (!voiceOn) return;
+  const token = ++speakToken;
+  if (audio) audio.pause();
+  const get = i => fetch(`/speak_live?id=${id}&i=${i}`).then(async r =>
+    r.status === 200 ? { blob: await r.blob() } : r.status === 202 ? { skip: true } : null).catch(() => null);
+  let next = get(0);
+  for (let i = 0; ; i++) {
+    const r = await next;
+    if (token !== speakToken || !r) return;
+    next = get(i + 1);
+    if (r.blob) await playBlob(r.blob, token);
+  }
 }
 async function speak(text) {
   if (!voiceOn || !text.trim()) return;

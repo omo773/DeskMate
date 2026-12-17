@@ -154,24 +154,58 @@ def _claude_code(system, history, model, images=None):
     turns = history[-8:]
     convo = "\n\n".join(("เจ้าของ: " if m["role"] == "user" else "คุณ (เดแม็ก): ") + m["content"] for m in turns[:-1])
     prompt = (f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "") + (turns[-1]["content"] if turns else "")
-    args = [exe, "-p", "--output-format", "text", "--model", model, "--system-prompt", system,
+    # ส่งคำตอบมาทีละคำ (stream-json) ได้คำแรกก็ส่งต่อเลย เดแม็กจะเริ่มพูดได้ก่อนคิดจบ
+    args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+            "--model", model, "--system-prompt", system,
             "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", ""]
+    import json
+    import threading
+
     with tempfile.TemporaryDirectory() as empty:  # โฟลเดอร์ว่าง: ไม่ให้ไปอ่านไฟล์โปรเจกต์ไหน
+        proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                cwd=empty, creationflags=subprocess.CREATE_NO_WINDOW)
+        err_buf = []
+        threading.Thread(target=lambda: err_buf.append(proc.stderr.read()), daemon=True).start()
+        timer = threading.Timer(180, proc.kill)  # ค้างนานเกิน: ตัดทิ้ง
+        timer.start()
+        sent, final, failed = "", "", False
         try:
-            r = subprocess.run(args, input=prompt.encode("utf-8"), capture_output=True, cwd=empty,
-                               timeout=180, creationflags=subprocess.CREATE_NO_WINDOW)
-        except subprocess.TimeoutExpired as e:
-            raise BrainError("Claude Code ตอบช้าเกินไป ลองใหม่อีกครั้ง") from e
-    out = r.stdout.decode("utf-8", "replace").strip()
-    err = r.stderr.decode("utf-8", "replace")
-    if r.returncode != 0 or not out:
-        low = (out + err).lower()
-        if "login" in low or "auth" in low or "/login" in low:
-            raise BrainError("Claude Code ยังไม่ได้ล็อกอิน: เปิด PowerShell แล้วพิมพ์  claude auth login  (ด้วยบัญชีแพ็กเกจรายเดือน)")
-        if "limit" in low or "quota" in low:
-            raise BrainError("โควตาแพ็กเกจ Claude เต็มชั่วคราว รอสักพักแล้วลองใหม่ หรือสลับไปใช้ qwen")
-        raise BrainError(f"Claude Code ตอบไม่ได้: {(err or out).strip()[:200]}")
-    yield out
+            proc.stdin.write(prompt.encode("utf-8"))
+            proc.stdin.close()
+            for line in proc.stdout:
+                try:
+                    m = json.loads(line)
+                except ValueError:
+                    continue
+                kind = m.get("type")
+                if kind == "stream_event":
+                    e = m.get("event", {})
+                    d = e.get("delta", {})
+                    if e.get("type") == "content_block_delta" and d.get("type") == "text_delta" and d.get("text"):
+                        sent += d["text"]
+                        yield d["text"]
+                elif kind == "result":
+                    failed = bool(m.get("is_error"))
+                    final = str(m.get("result") or "")
+            proc.wait(10)
+        finally:
+            timer.cancel()
+            if proc.poll() is None:
+                proc.kill()
+    if final.startswith(sent) and len(final) > len(sent) and not failed:
+        yield final[len(sent):]  # เผื่อท่อนท้ายไม่ได้มาทีละคำ
+    if sent and not failed:
+        return
+    out = final.strip()
+    err = (err_buf[0] if err_buf else b"").decode("utf-8", "replace")
+    low = (out + err).lower()
+    if "login" in low or "auth" in low:
+        raise BrainError("Claude Code ยังไม่ได้ล็อกอิน: เปิด PowerShell แล้วพิมพ์  claude auth login  (ด้วยบัญชีแพ็กเกจรายเดือน)")
+    if "limit" in low or "quota" in low:
+        raise BrainError("โควตาแพ็กเกจ Claude เต็มชั่วคราว รอสักพักแล้วลองใหม่ หรือสลับไปใช้ qwen")
+    if not (out or err):
+        raise BrainError("Claude Code ตอบช้าเกินไปหรือไม่ตอบ ลองใหม่อีกครั้ง")
+    raise BrainError(f"Claude Code ตอบไม่ได้: {(err or out).strip()[:200]}")
 
 
 def pull(name: str) -> None:
