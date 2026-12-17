@@ -144,7 +144,34 @@ def start_translation() -> None:
     threading.Thread(target=work, daemon=True).start()
 
 
-SCOPE: dict = {"proc": None, "rect": None}  # rect = กรอบสโคปบนจอ (พิกเซลจริง) กล่องแชทจะหลบ
+SCOPE: dict = {"proc": None, "rect": None, "note": ""}  # rect = กรอบสโคปบนจอ (กล่องแชทจะหลบ) note = สถานะล่าสุด
+# 🎯 บทพูดที่สโคปเก็บมา อยู่ในกล่อง "แปลเกม" ของมันเอง แยกจากแชท (สมองไม่อ่าน ลบทิ้งได้)
+SCOPE_FILE = chip.APP_DIR / "demak_scope.json"
+SCOPE_MAX = 300
+scope_lock = threading.Lock()
+
+
+def scope_lines() -> list[dict]:
+    try:
+        return json.loads(SCOPE_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def scope_save(lines: list[dict]) -> None:
+    tmp = SCOPE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(lines[-SCOPE_MAX:], ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(SCOPE_FILE)
+
+
+def scope_add(en: str) -> None:
+    from datetime import datetime
+
+    with scope_lock:
+        lines = scope_lines()
+        lines.append({"id": (lines[-1]["id"] + 1) if lines else 1, "en": en, "th": "",
+                      "t": datetime.now().strftime("%d/%m %H:%M")})
+        scope_save(lines)
 
 
 def scope_on() -> bool:
@@ -152,18 +179,9 @@ def scope_on() -> bool:
     return bool(proc and proc.poll() is None)
 
 
-def scope_message(text: str, **extra) -> None:
-    """🎯 เดแม็กส่งข้อความเข้าแชท (เห็นทั้งแอปและกล่องแชทข้างร่าง) ติดป้าย scope ไว้ สมองจะได้ไม่อ่าน
-    extra: en=True = บทพูดภาษาอังกฤษจากเกม (มีปุ่มแปลใต้ข้อความ) th = คำแปล"""
-    with lock:
-        history[:] = load_history()
-        history.append({"role": "assistant", "content": text, "scope": True, **extra})
-        save_history(history)
-
-
 def toggle_scope(on: bool | None = None) -> None:
     """🎯 เปิดสโคปแปลเกม (ลากกรอบ) / ปิดสโคป — Ctrl+Alt+S, ปุ่ม 🎯 ในแชท หรือป้ายสโคปในแชท
-    ตัวสโคปรันแยกโปรแกรม (scope.py) คำแปลส่งมาเป็นข้อความในแชท"""
+    ตัวสโคปรันแยกโปรแกรม (scope.py) บทพูดไปอยู่ในแท็บ 🎯 แปลเกม (demak_scope.json)"""
     if on is None:
         on = not scope_on()
     proc = SCOPE["proc"]
@@ -176,13 +194,14 @@ def toggle_scope(on: bool | None = None) -> None:
         subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
                        creationflags=subprocess.CREATE_NO_WINDOW)
         SCOPE["proc"] = SCOPE["rect"] = None
-        scope_message("🎯 ปิดสโคปแล้วครับ")
+        SCOPE["note"] = "ปิดสโคปแล้ว"
         return
     if scope_on() or not features()["trans"]:
         return
     game = gametrans.blocked_game()
     if game:
         push_event("translation", f"ตอนนี้เปิด {game} อยู่ ผมไม่เปิดสโคปให้นะครับ เพราะเสี่ยงโดนระบบกันโกงแบน")
+        SCOPE["note"] = f"ไม่เปิดสโคป: ตอนนี้เปิด {game} อยู่ เสี่ยงโดนระบบกันโกงแบน"
         return
     import subprocess
 
@@ -195,6 +214,7 @@ def toggle_scope(on: bool | None = None) -> None:
             win.minimize() if win is MINI.get("main") else show_mini(False)
         except Exception:
             pass
+    SCOPE["note"] = "ลากกรอบรอบช่องบทพูดของเกม (Esc = ยกเลิก)"
     SCOPE["proc"] = subprocess.Popen(cmd, cwd=str(Path(__file__).parent), env=petctl.fresh_env(),
                                      creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -245,7 +265,11 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/features":
             self._json(features())
         elif self.path == "/scope":
-            self._json({"on": scope_on()})
+            lines = scope_lines()
+            self._json({"on": scope_on(), "note": SCOPE["note"], "count": len(lines),
+                        "last": lines[-1]["id"] if lines else 0})
+        elif self.path == "/scope/lines":
+            self._json(scope_lines())
         elif self.path == "/code":
             # โค้ดเดแม็กโหลดมาจากไฟล์ไหน (ไว้เช็กว่าแก้โค้ดแล้วมีผลโดยไม่ต้องสร้าง Demak.exe ใหม่)
             names = ("demak_app", "demak_web", "demak", "brains", "petctl")
@@ -330,39 +354,47 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
             return
         if self.path == "/scope/text":
-            # สโคปส่งบทพูดภาษาอังกฤษในกรอบมา: ส่งเข้าแชทเลย ยังไม่แปล (เร็ว ไม่เปลืองสมอง) อยากรู้ค่อยกดแปล
+            # สโคปส่งบทพูดภาษาอังกฤษในกรอบมา: เก็บไว้ในกล่องแปลเกมเลย ยังไม่แปล (เร็ว ไม่เปลืองสมอง) อยากรู้ค่อยกดแปล
             game = gametrans.blocked_game()
             if game:
                 SCOPE["rect"] = None
-                scope_message(f"🎯 ตอนนี้เปิด {game} อยู่ ผมปิดสโคปให้นะครับ เพราะเสี่ยงโดนระบบกันโกงแบน")
+                SCOPE["note"] = f"ปิดสโคปแล้ว: ตอนนี้เปิด {game} อยู่ เสี่ยงโดนระบบกันโกงแบน"
                 self._json({"stop": True})
                 return
             text = str(data.get("text", "")).strip()
             if text:
-                scope_message("🎯 " + text, en=True)
+                scope_add(text)
             self._json({"ok": True})
             return
         if self.path == "/scope/th":
-            # ปุ่ม 🇹🇭 แปล ใต้บทพูดในแชท: แปลแล้วจำคำแปลไว้กับข้อความนั้น
-            content = str(data.get("content", ""))
+            # ปุ่ม 🇹🇭 แปล ใต้บทพูด: แปลแล้วจำคำแปลไว้กับบทนั้น
+            line = next((l for l in scope_lines() if l["id"] == data.get("id")), None)
+            if not line:
+                self._json({"th": "(บทนี้ถูกลบไปแล้ว)"})
+                return
             try:
-                th = gametrans.scope_translate(content.removeprefix("🎯").strip()).get("text") or "(ไม่เจอข้อความที่แปลได้)"
+                th = gametrans.scope_translate(line["en"]).get("text") or "(ไม่เจอข้อความที่แปลได้)"
             except Exception as e:
                 th = f"แปลไม่สำเร็จ: {type(e).__name__}"
-            with lock:
-                history[:] = load_history()
-                for m in reversed(history):
-                    if m.get("en") and m["content"] == content:
-                        m["th"] = th
-                        break
-                save_history(history)
+            with scope_lock:
+                lines = scope_lines()
+                for l in lines:
+                    if l["id"] == line["id"]:
+                        l["th"] = th
+                scope_save(lines)
             self._json({"th": th})
             return
+        if self.path == "/scope/del":
+            # ✕ ลบบทเดียว {"id": ...} หรือ 🗑️ ล้างทั้งหมด {"all": true}
+            with scope_lock:
+                lines = [] if data.get("all") else [l for l in scope_lines() if l["id"] != data.get("id")]
+                scope_save(lines)
+            self._json({"count": len(lines)})
+            return
         if self.path == "/scope/ready":
-            # ลากกรอบเสร็จ: เปิดกล่องแชทข้างร่าง (หลบไม่ให้ทับกรอบ) บทพูดจะเด้งเข้ามาตรงนั้น
+            # ลากกรอบเสร็จ: เปิดกล่องแชทข้างร่าง (หลบไม่ให้ทับกรอบ) หน้าแชทจะสลับไปแท็บแปลเกมเอง
             SCOPE["rect"] = data.get("rect")
-            scope_message("🎯 เล็งไว้แล้วครับ บทพูดในกรอบเปลี่ยนเมื่อไหร่ ผมจะส่งภาษาอังกฤษมาในแชทนี้ทันที "
-                          "อยากรู้ความหมายกด 🇹🇭 แปล ใต้ข้อความนั้น · กด 🎯 ในแชทเพื่อปิดสโคป")
+            SCOPE["note"] = "เล็งไว้แล้ว บทพูดเปลี่ยนเมื่อไหร่จะเด้งมาที่นี่"
             if MINI.get("window") and features()["mini"]:
                 show_mini(True)
             self._json({"ok": True})
@@ -370,7 +402,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/scope/closed":
             # สโคปปิดตัวเอง (ปิดเกมแล้ว / ไม่มีบทพูดนาน)
             SCOPE["rect"] = None
-            scope_message(f"🎯 ปิดสโคปให้เองแล้วครับ ({str(data.get('why', ''))[:80]}) · กด 🎯 เพื่อเปิดใหม่")
+            SCOPE["note"] = f"ปิดสโคปให้เองแล้ว ({str(data.get('why', ''))[:80]})"
             self._json({"ok": True})
             return
         if self.path == "/scope":

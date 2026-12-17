@@ -113,10 +113,29 @@
   .tip { display: block; margin-top: 10px; font-size: 14px; }
   .msg a { color: var(--accent); text-decoration: underline; cursor: pointer; word-break: break-all; }
   /* ----- 👍👎 ใต้คำตอบ ----- */
-  .th { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); white-space: pre-wrap; }
-  .th button { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 14px;
-    padding: 3px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-  .th button:hover { border-color: var(--accent); }
+  /* 💬 แชท | 🎯 แปลเกม */
+  #tabs { display: flex; flex-direction: row; gap: 6px; padding: 8px 16px 0; box-sizing: border-box; width: 100%; }
+  #scopeLog .wrap { gap: 0; }
+  #tabs[hidden] { display: none; }
+  #tabs button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 16px;
+    padding: 4px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+  #tabs button.on { background: var(--accent); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+  body.tab-scope #log, body.tab-scope #form, body.tab-scope #plusMenu { display: none; }
+  #scopeLog { flex: 1; overflow-y: auto; padding: 12px 16px 16px; display: none; }
+  body.tab-scope #scopeLog { display: block; }
+  .scopebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--muted); font-size: 13px; }
+  .scopebar span { flex: 1; min-width: 140px; }
+  .sbtn { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 14px;
+    padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .sbtn:hover { border-color: var(--accent); }
+  .sbtn.on { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+  .sline { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px; position: relative; }
+  .sline .en { white-space: pre-wrap; padding-right: 22px; }
+  .sline .t { color: var(--muted); font-size: 11px; }
+  .sline .th { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); white-space: pre-wrap; }
+  .sline .x { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; }
+  .sline .x:hover { color: var(--text); }
+  .sempty { color: var(--muted); text-align: center; margin-top: 10vh; line-height: 1.7; }
   .rate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
   .rate button {
     background: none; border: 1px solid var(--line); border-radius: 8px; padding: 1px 8px;
@@ -376,7 +395,19 @@
   </div>
 </aside>
 
+<nav id="tabs" class="wrap" hidden>
+  <button type="button" data-tab="chat" class="on">💬 แชท</button>
+  <button type="button" data-tab="scope">🎯 แปลเกม <span id="scopeCount"></span></button>
+</nav>
 <main id="log"><div class="wrap" id="msgs"></div></main>
+<main id="scopeLog"><div class="wrap">
+  <div class="scopebar">
+    <span id="scopeNote">กด 🎯 เปิดสโคป แล้วลากกรอบรอบช่องบทพูดในเกม</span>
+    <button type="button" class="sbtn" id="scopeToggle">🎯 เปิดสโคป</button>
+    <button type="button" class="sbtn" id="scopeClear">🗑️ ล้างทั้งหมด</button>
+  </div>
+  <div id="scopeList"></div>
+</div></main>
 
 <form id="form">
   <div class="wrap">
@@ -468,12 +499,73 @@ let webMode = localStorage.getItem("demak-web") === "1";
 let teachOn = false;
 let scopeOn = false;  // 🎯 สโคปแปลเกม (รันแยกโปรแกรม เช็กสถานะกับแอปเป็นระยะ)
 async function setScope(on) {
-  try { scopeOn = (await post("/scope", { on })).on; } catch {}
-  paintTools();
+  try { await post("/scope", { on }); } catch {}
+  syncScope();
+}
+// ----- 🎯 แท็บแปลเกม: บทพูดที่สโคปเก็บมา (แยกจากแชท กดแปลทีละบท ลบได้) -----
+let scopeLast = -1, tab = "chat";
+function setTab(t) {
+  tab = t;
+  document.body.classList.toggle("tab-scope", t === "scope");
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  if (t === "scope") loadScopeLines(); else input.focus();
 }
 async function syncScope() {
-  try { const on = (await fetch("/scope").then(r => r.json())).on; if (on !== scopeOn) { scopeOn = on; paintTools(); } } catch {}
+  let s;
+  try { s = await fetch("/scope").then(r => r.json()); } catch { return; }
+  if (s.on && !scopeOn) setTab("scope");  // เพิ่งเปิดสโคป: สลับมาแท็บแปลเกม
+  if (s.on !== scopeOn) { scopeOn = s.on; paintTools(); }
+  document.getElementById("scopeNote").textContent = s.note || (scopeOn ? "สโคปเปิดอยู่" : "กด 🎯 เปิดสโคป แล้วลากกรอบรอบช่องบทพูดในเกม");
+  document.getElementById("scopeCount").textContent = s.count ? `(${s.count})` : "";
+  const tg = document.getElementById("scopeToggle");
+  tg.textContent = scopeOn ? "⏹ ปิดสโคป" : "🎯 เปิดสโคป";
+  tg.classList.toggle("on", scopeOn);
+  if (s.last !== scopeLast && tab === "scope") loadScopeLines();
 }
+async function loadScopeLines() {
+  let lines = [];
+  try { lines = await fetch("/scope/lines").then(r => r.json()); } catch { return; }
+  const box = document.getElementById("scopeList"), wrap = document.getElementById("scopeLog");
+  const atBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 60;
+  const newer = lines.length && lines[lines.length - 1].id !== scopeLast;
+  scopeLast = lines.length ? lines[lines.length - 1].id : 0;
+  box.innerHTML = lines.length ? lines.map(l => `
+    <div class="sline" data-id="${l.id}">
+      <button type="button" class="x" title="ลบบทนี้">✕</button>
+      <div class="en">${escHtml(l.en)}</div>
+      <div class="th">${l.th ? "🇹🇭 " + escHtml(l.th) : `<button type="button" class="sbtn tr">🇹🇭 แปล</button>`}</div>
+      <div class="t">${escHtml(l.t || "")}</div>
+    </div>`).join("")
+    : `<div class="sempty">ยังไม่มีบทพูด<br>เปิดสโคปแล้วเล็งที่ช่องบทพูดในเกม<br>บทพูดภาษาอังกฤษจะเด้งมาที่นี่ กดแปลเฉพาะบทที่อยากรู้</div>`;
+  if (newer || atBottom) wrap.scrollTop = wrap.scrollHeight;
+}
+document.getElementById("scopeList").addEventListener("click", async e => {
+  const line = e.target.closest(".sline");
+  if (!line) return;
+  const id = Number(line.dataset.id);
+  if (e.target.classList.contains("x")) {
+    line.remove();
+    await post("/scope/del", { id });
+    syncScope();
+  } else if (e.target.classList.contains("tr")) {
+    e.target.disabled = true;
+    e.target.textContent = "⏳ กำลังแปล…";
+    try {
+      const th = (await post("/scope/th", { id })).th;
+      e.target.parentElement.textContent = "🇹🇭 " + th;
+    } catch { e.target.disabled = false; e.target.textContent = "🇹🇭 แปลอีกครั้ง"; }
+  }
+});
+document.getElementById("scopeClear").addEventListener("click", async () => {
+  if (!confirm("ลบบทพูดในแท็บแปลเกมทั้งหมดไหม?")) return;
+  await post("/scope/del", { all: true });
+  loadScopeLines(); syncScope();
+});
+document.getElementById("scopeToggle").addEventListener("click", () => setScope(!scopeOn));
+document.getElementById("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]");
+  if (b) setTab(b.dataset.tab);
+});
 const plusMenu = document.getElementById("plusMenu");
 function paintTools() {
   const tools = [];
@@ -489,6 +581,8 @@ function paintTools() {
   if (scopeOn) chips.push(`<span class="chip">🎯 สโคปเปิดอยู่<button type="button" data-off="scope" title="ปิดสโคป">✕</button></span>`);
   document.getElementById("scopeMini").classList.toggle("on", scopeOn);
   document.getElementById("scopeMini").hidden = !feat.trans;
+  document.getElementById("tabs").hidden = !feat.trans;
+  if (!feat.trans && tab === "scope") setTab("chat");
   document.getElementById("chips").innerHTML = MINI ? "" : chips.join("");
   input.placeholder = webMode ? "🌐 ถามอะไรก็ได้ เดี๋ยวค้นเน็ตให้…" : `พิมพ์ข้อความถึง${NAME}…`;
 }
@@ -573,7 +667,6 @@ async function showHistory(h) {
   h.forEach(m => {
     const div = add(m.role, m.content);
     if (m.role === "user") q = m.content;
-    else if (m.en) attachTh(div, m);  // 🎯 บทพูดจากสโคป: ปุ่มแปล
     else if (!m.scope) attachRate(div, q, m.content);  // 🎯 ข้อความจากสโคป ไม่ต้องให้คะแนน
   });
 }
@@ -589,23 +682,6 @@ async function loadRatings() {
 function rateAnswer(question, answer, good, why = "") {
   if (good === null) ratings.delete(answer.trim()); else ratings.set(answer.trim(), good);
   return post("/feedback", { question, answer, good, why });
-}
-// 🎯 บทพูดภาษาอังกฤษจากสโคป: กดแปลเฉพาะอันที่อยากรู้ (ไม่แปลทุกอันให้เปลืองสมอง)
-function attachTh(div, m) {
-  const box = document.createElement("div");
-  box.className = "th";
-  const show = th => { box.innerHTML = ""; box.textContent = "🇹🇭 " + th; };
-  if (m.th) show(m.th);
-  else {
-    box.innerHTML = `<button type="button">🇹🇭 แปล</button>`;
-    box.querySelector("button").addEventListener("click", async e => {
-      e.target.disabled = true;
-      e.target.textContent = "⏳ กำลังแปล…";
-      try { show((await post("/scope/th", { content: m.content })).th); }
-      catch { e.target.disabled = false; e.target.textContent = "🇹🇭 แปลอีกครั้ง"; }
-    });
-  }
-  div.appendChild(box);
 }
 function attachRate(div, question, answer) {
   if (!feat.rate || MINI) return;  // ปิด 👍👎 ไว้ใน ⚙️ หรืออยู่ในกล่องแชทเล็ก

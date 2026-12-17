@@ -5,6 +5,7 @@ demak_memory*.json
 demak_notes.json
 demak_settings.json
 demak_feedback.json
+demak_scope.json
 demak_secrets.json
 demak_port.txt
 *.tmp
