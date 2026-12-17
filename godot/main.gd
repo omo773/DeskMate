@@ -72,7 +72,7 @@ var last_passthrough := Rect2()
 
 func _ready() -> void:
 	app_dir = ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
-	test_mode = DisplayServer.get_name() == "headless" or OS.get_environment("DEMAK_SNAPSHOT") != ""
+	test_mode = DisplayServer.get_name() == "headless" or OS.get_environment("DEMAK_SNAPSHOT") != "" or OS.get_environment("DEMAK_TEST") != ""
 	# บอกแอปเดแม็กว่าร่าง Godot ออกมาแล้ว (แอปจะได้ไม่เปิดร่างซ้ำ และเก็บร่างได้ด้วยปุ่ม 🤖)
 	if not test_mode:
 		var f := FileAccess.open(app_dir.path_join("godot/.pid"), FileAccess.WRITE)
