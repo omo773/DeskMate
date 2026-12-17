@@ -412,6 +412,8 @@ func _on_events(result: int, code: int, _headers: PackedStringArray, body: Packe
 				if mini_open:
 					_wake_up()
 					state = "idle"
+					bubble.visible = false  # ข้อความอยู่ในกล่องแชทแล้ว ไม่ต้องมีฟองซ้อน
+					input.visible = false
 			"mini_thinking":  # พิมพ์ในกล่องแชทแล้ว รอคำตอบ
 				talking = true
 				state = "talk"
