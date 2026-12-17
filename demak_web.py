@@ -22,7 +22,6 @@ import feedback
 import gametrans
 import petctl
 import theme
-import voice
 from demak import BRAIN, NAME, PET_STYLE, REPLACE, chat_stream, load_history, load_settings, save_history, save_setting
 
 HOST, PORT = "127.0.0.1", 8765  # 127.0.0.1 = เปิดได้เฉพาะเครื่องนี้
@@ -166,21 +165,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json(features())
         elif self.path == "/code":
             # โค้ดเดแม็กโหลดมาจากไฟล์ไหน (ไว้เช็กว่าแก้โค้ดแล้วมีผลโดยไม่ต้องสร้าง Demak.exe ใหม่)
-            names = ("demak_app", "demak_web", "demak", "voice", "brains", "petctl")
+            names = ("demak_app", "demak_web", "demak", "brains", "petctl")
             self._json({n: getattr(sys.modules.get(n), "__file__", None) for n in names} | {"page": str(PAGE)})
         elif self.path == "/events":
             with events_lock:
                 out = events[:]
                 events.clear()
             self._json(out)
-        elif self.path == "/voice":
-            s = load_settings()
-            c = voice.eleven_config()  # ไม่ส่งรหัสกลับไปที่หน้าแอป บอกแค่ว่ามีหรือไม่มี
-            self._json({"on": s.get("voice", True), "voice": s.get("voice_name", voice.DEFAULT_VOICE),
-                        "voices": [{"id": v, "label": l} for v, l in voice.VOICES],
-                        "eleven": {"has_key": bool(c["key"]), "voice_id": c["voice_id"], "model": c["model"],
-                                   "models": [{"id": m, "label": l} for m, l in voice.ELEVEN_MODELS],
-                                   "status": voice.eleven_status()}})
         elif self.path == "/brains":
             cur = brains.current()
             self._json({
@@ -264,29 +255,6 @@ class Handler(BaseHTTPRequestHandler):
                 gametrans.set_brain(data["id"])
             self._json({"id": gametrans.brain()})
             return
-        if self.path == "/voice":
-            # เปิด/ปิดเสียงพูดของเดแม็ก (ทุกร่างใช้ค่าเดียวกัน)
-            save_setting("voice", bool(data.get("on")))
-            self._json({"on": bool(data.get("on"))})
-            return
-        if self.path == "/speak":
-            # แปลงข้อความเป็นเสียงภาษาไทย ให้ร่างไหนก็ได้เอาไปเล่น (MP3 จากเสียง Edge หรือ WAV จากเสียง Windows)
-            audio, mime, used = b"", "audio/wav", ""
-            # if_enabled = ร่างอื่นขอเสียงเฉพาะตอนที่ผู้ใช้เปิดเสียงไว้ (ปุ่ม 🔊)
-            if not data.get("if_enabled") or load_settings().get("voice", True):
-                name = str(data.get("voice") or load_settings().get("voice_name", voice.DEFAULT_VOICE))
-                try:
-                    audio, mime, used = voice.speak_ex(str(data.get("text", "")), name)
-                except Exception:
-                    audio = b""
-            # X-Voice-Used = เสียงที่ใช้จริง (ถ้าเสียงที่เลือกล่ม จะเป็นเสียงสำรอง) ชื่อเป็นภาษาอังกฤษล้วน ใส่ใน header ได้
-            self._send(200 if audio else 204, audio, mime or "audio/wav", {"X-Voice-Used": used} if used else None)
-            return
-        if self.path == "/speak_parts":
-            # แบ่งคำตอบเป็นท่อน ร่างต่าง ๆ จะขอเสียงทีละท่อน (เริ่มพูดได้เร็ว)
-            on = not data.get("if_enabled") or load_settings().get("voice", True)
-            self._json({"parts": voice.split_for_speech(str(data.get("text", ""))) if on else []})
-            return
         if self.path == "/engine/download":
             engine.start_download()
             self._json(engine.status())
@@ -313,16 +281,6 @@ class Handler(BaseHTTPRequestHandler):
             feedback.rate(str(data.get("question", "")), str(data.get("answer", "")),
                           None if good is None else bool(good), str(data.get("why", "")))
             self._json({"ok": True})
-            return
-        if self.path == "/voice/eleven":
-            # 🎙️ ElevenLabs: key ไม่ส่งมา = ไม่แตะรหัสเดิม, key ว่าง = ลบรหัส
-            voice.set_eleven(data.get("key"), data.get("voice_id"), data.get("model"))
-            self._json({"status": voice.eleven_status()})
-            return
-        if self.path == "/voice_name":
-            if data.get("voice") in {v for v, _ in voice.VOICES}:
-                save_setting("voice_name", data["voice"])
-            self._json({"voice": load_settings().get("voice_name", voice.DEFAULT_VOICE)})
             return
         if self.path == "/body":
             if data.get("body") in ("godot", "python"):

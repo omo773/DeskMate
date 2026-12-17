@@ -31,8 +31,6 @@ var dpi := 1.0
 var sprite: Node2D  # ตัวเดแม็ก: รูปพิกเซลแบบเดิม (Sprite2D) หรือร่างขยับได้ (rig)
 var rig = null  # ร่างขยับได้ (rig.gd) ถ้ามีชิ้นส่วนใน pet/parts
 var force_mouth := -1  # โหมดทดสอบ: บังคับท่าปาก
-var spectrum: AudioEffectSpectrumAnalyzerInstance  # ฟังเสียงพูด เพื่อขยับปากตาม
-var voice_peak := 0.02
 var mouth_level := 0
 var mouth_hold := 0.0
 var flap_until := 0.0  # ไม่มีเสียง (ปิดเสียงไว้): ขยับปากถึงเวลานี้
@@ -43,7 +41,6 @@ var bubble: PanelContainer
 var bubble_label: Label
 var input: LineEdit
 var http: HTTPRequest
-var voice_http: HTTPRequest
 var events_http: HTTPRequest
 var mini_http: HTTPRequest  # 💬 กล่องแชทข้างร่าง (หน้าต่างของแอปเดแม็ก)
 var mini_open := false
@@ -55,11 +52,6 @@ var has_floor := false  # false = ยืนที่ขอบล่างจอ
 var top_mode := false  # true = ตัวอยู่บนสุดของหน้าต่าง กรอบคำพูดอยู่ใต้ตัว (ใช้ตอนวางไว้ใกล้ขอบบนจอ)
 var spacer: Control
 var walk_enabled := true
-var voice_player: AudioStreamPlayer
-var parts_http: HTTPRequest
-var voice_parts := PackedStringArray()
-var voice_next := 0
-var voice_queue: Array[AudioStream] = []
 
 var screen: Rect2i
 var pos := Vector2.ZERO  # ตำแหน่งหน้าต่างบนจอ
@@ -100,7 +92,7 @@ func _ready() -> void:
 			if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 				_wake_brain()
 			probe.queue_free())
-		probe.request("http://127.0.0.1:%s/voice" % port)
+		probe.request("http://127.0.0.1:%s/features" % port)
 
 	var win := get_window()
 	win.mode = Window.MODE_WINDOWED  # บางเครื่องเปิดมาแบบขยายเต็มจอ ต้องบังคับให้เป็นหน้าต่างขนาดปกติ
@@ -230,31 +222,6 @@ func _build_ui() -> void:
 	poll.autostart = true
 	poll.timeout.connect(_poll_events)
 	add_child(poll)
-
-	voice_http = HTTPRequest.new()
-	voice_http.use_threads = true
-	voice_http.request_completed.connect(_on_voice)
-	add_child(voice_http)
-	parts_http = HTTPRequest.new()
-	parts_http.request_completed.connect(_on_parts)
-	add_child(parts_http)
-	voice_player = AudioStreamPlayer.new()
-	voice_player.finished.connect(func():
-		if not voice_queue.is_empty():
-			_play_next()  # ยังมีท่อนต่อไป พูดต่อเลย
-			return
-		if state == "talk" and not talking:
-			state = "idle"
-			timer = 2.0)
-	add_child(voice_player)
-	# ส่งเสียงพูดผ่านช่องเสียงที่มีตัววัดความดัง ปากของร่างขยับได้จะขยับตามเสียงจริง
-	var bus := AudioServer.bus_count
-	AudioServer.add_bus(bus)
-	AudioServer.set_bus_name(bus, "DemakVoice")
-	AudioServer.set_bus_send(bus, "Master")
-	AudioServer.add_bus_effect(bus, AudioEffectSpectrumAnalyzer.new())
-	voice_player.bus = "DemakVoice"
-	spectrum = AudioServer.get_bus_effect_instance(bus, 0) as AudioEffectSpectrumAnalyzerInstance
 
 
 # ---------- ไอคอนในถาดไอคอน (มุมขวาล่างของจอ) ----------
@@ -419,21 +386,20 @@ func _on_events(result: int, code: int, _headers: PackedStringArray, body: Packe
 				state = "talk"
 				_wake_up()
 				_feel("thinking", -1.0)
-			"mini_reply":  # คำตอบมาแล้ว: ทำหน้าตามอารมณ์ แล้วพูด (ข้อความอยู่ในกล่องแชทแล้ว ไม่ต้องขึ้นฟอง)
+			"mini_reply":  # คำตอบมาแล้ว: ทำหน้าตามอารมณ์ (ข้อความอยู่ในกล่องแชทแล้ว ไม่ต้องขึ้นฟอง)
 				talking = false
 				var r := clean(text)
 				_feel(emotion_of(r), 8.0 + r.length() * 0.06)
 				flap_until = 0.0
 				state = "idle"
 				timer = 3.0
-				_speak(r)
 			"translation":
 				talking = false
 				_feel("", -1.0)
 				say(text, 10.0 + text.length() * 0.08)
 				state = "idle"
 				timer = 4.0
-				_speak(text)
+				_flap(text)
 
 
 func _wake_brain() -> void:
@@ -544,70 +510,12 @@ func _on_reply(result: int, code: int, _headers: PackedStringArray, body: Packed
 	say(reply, 7.0 + reply.length() * 0.06)
 	state = "idle"
 	timer = 3.0
-	_speak(reply)
+	_flap(reply)
 
 
-# ---------- เสียงพูด (ขอเสียงภาษาไทยจากแอปเดแม็ก แล้วเล่นที่นี่) ----------
-func _speak(text: String) -> void:
-	# พูดทีละท่อน: ขอรายการท่อนก่อน แล้วขอเสียงทีละท่อน ท่อนแรกมาถึงก็เริ่มพูดเลย
-	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
-	if port == "" or text == "":
-		return
-	voice_http.cancel_request()
-	parts_http.cancel_request()
-	voice_player.stop()
-	voice_queue.clear()
-	voice_parts = PackedStringArray()
-	voice_next = 0
-	parts_http.request("http://127.0.0.1:%s/speak_parts" % port, ["Content-Type: application/json"],
-		HTTPClient.METHOD_POST, JSON.stringify({"text": text, "if_enabled": true}))
-
-
-func _on_parts(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		return
-	var d = JSON.parse_string(body.get_string_from_utf8())
-	if typeof(d) != TYPE_DICTIONARY:
-		return
-	voice_parts = PackedStringArray(d.get("parts", []))
-	voice_next = 0
-	if voice_parts.is_empty() and bubble.visible:
-		# ปิดเสียงไว้: ขยับปากเหมือนพูดตามความยาวข้อความแทน
-		flap_until = Time.get_ticks_msec() / 1000.0 + clampf(bubble_label.text.length() * 0.05, 1.0, 5.0)
-	_fetch_next_part()
-
-
-func _fetch_next_part() -> void:
-	if voice_next >= voice_parts.size() or voice_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
-		return
-	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
-	voice_http.request("http://127.0.0.1:%s/speak" % port, ["Content-Type: application/json"],
-		HTTPClient.METHOD_POST, JSON.stringify({"text": voice_parts[voice_next]}))
-	voice_next += 1
-
-
-func _on_voice(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
-	if result == HTTPRequest.RESULT_SUCCESS and code == 200 and not body.is_empty():
-		var stream: AudioStream
-		if " ".join(headers).to_lower().contains("audio/mpeg"):
-			var mp3 := AudioStreamMP3.new()  # เสียง AI ของ Edge มาเป็น MP3
-			mp3.data = body
-			stream = mp3
-		else:
-			stream = AudioStreamWAV.load_from_buffer(body)  # เสียง Windows (Pattara) มาเป็น WAV
-		if stream:
-			voice_queue.append(stream)
-	_fetch_next_part.call_deferred()  # ทำเสียงท่อนถัดไปรอไว้ระหว่างพูด
-	if not voice_player.playing:
-		_play_next()
-
-
-func _play_next() -> void:
-	if voice_queue.is_empty():
-		return
-	voice_player.stream = voice_queue.pop_front()
-	voice_player.play()
-	state = "talk"  # ขยับปากตามเสียง
+## ขยับปากเหมือนพูด ตามความยาวข้อความ (ไม่มีเสียง)
+func _flap(text: String) -> void:
+	flap_until = Time.get_ticks_msec() / 1000.0 + clampf(text.length() * 0.05, 1.0, 5.0)
 
 
 func clean(t: String) -> String:
@@ -803,18 +711,13 @@ func _look_dir() -> Vector2:
 	return v / maxf(v.length(), 160.0 * dpi)
 
 
-## ปากตามเสียงพูด: วัดความดังตอนนี้เทียบกับเสียงที่ดังที่สุดเมื่อกี้ (เสียงเบาหรือดังก็ขยับพอดี)
+## ขยับปากตอนข้อความคำตอบขึ้นฟอง
 func _update_mouth(d: float) -> void:
 	if force_mouth >= 0:
 		mouth_level = force_mouth
 		return
 	var lvl := 0
-	if voice_player.playing and spectrum:
-		var m := spectrum.get_magnitude_for_frequency_range(80.0, 4000.0).length()
-		voice_peak = maxf(voice_peak * (1.0 - d * 0.5), m)
-		var r := m / maxf(voice_peak, 0.0001)
-		lvl = 2 if r > 0.55 else (1 if r > 0.2 else 0)
-	elif Time.get_ticks_msec() / 1000.0 < flap_until:
+	if Time.get_ticks_msec() / 1000.0 < flap_until:
 		lvl = [0, 1, 2, 1][int(anim_t * 10.0) % 4]
 	# กันปากสั่นเร็วเกินไป: เปลี่ยนท่าปากได้ทุก 0.07 วินาที
 	mouth_hold -= d

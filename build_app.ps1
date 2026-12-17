@@ -10,7 +10,6 @@ python -m PyInstaller --noconfirm --onefile --windowed --name Demak --icon demak
   --hidden-import pet `
   --collect-all winrt `
   --hidden-import pypdf `
-  --collect-all edge_tts `
   launcher.py
 if ($LASTEXITCODE -ne 0) { exit 1 }
 

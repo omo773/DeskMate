@@ -125,22 +125,6 @@ def load_frames() -> dict[str, Image.Image]:
     return frames
 
 
-def play_mp3(data: bytes) -> None:
-    """เล่นไฟล์ MP3 จนจบ (ใช้ตัวเล่นเสียงที่มากับ Windows ผ่าน MCI)"""
-    import tempfile
-
-    mci = ctypes.windll.winmm.mciSendStringW
-    with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
-        f.write(data)
-        path = f.name
-    try:
-        mci(f'open "{path}" type mpegvideo alias demakvoice', None, 0, None)
-        mci("play demakvoice wait", None, 0, None)
-        mci("close demakvoice", None, 0, None)
-    finally:
-        os.unlink(path)
-
-
 def work_area() -> tuple[int, int, int, int]:
     """พื้นที่จอที่ไม่รวมแถบ Taskbar"""
     rect = (ctypes.c_long * 4)()
@@ -192,7 +176,6 @@ class Pet:
         self.step = 0
         self.paused = False
         self.talking = False
-        self.speaking = False
         self.reply = ""
         self.bubble_until = 0
         self.q: queue.Queue = queue.Queue()
@@ -306,40 +289,6 @@ class Pet:
         else:
             subprocess.Popen([sys.executable, str(APP_DIR / "demak_app.py")], cwd=APP_DIR)
 
-    def speak(self, text: str):
-        """พูดคำตอบออกเสียง (ถ้าเปิดเสียงไว้ด้วยปุ่ม 🔊 ในแอป) ขยับปากระหว่างพูด"""
-        if not load_settings().get("voice", True) or not text:
-            return
-
-        def work():
-            try:
-                import winsound
-
-                import voice
-
-                from concurrent.futures import ThreadPoolExecutor
-
-                name = load_settings().get("voice_name", voice.DEFAULT_VOICE)
-                parts = voice.split_for_speech(text)
-                # พูดทีละท่อน: ระหว่างพูดท่อนนี้ ทำเสียงท่อนถัดไปรอไว้ (เริ่มพูดได้เร็ว)
-                with ThreadPoolExecutor(max_workers=1) as pool:
-                    nxt = pool.submit(voice.speak, parts[0], name) if parts else None
-                    for i in range(len(parts)):
-                        audio, mime = nxt.result()
-                        nxt = pool.submit(voice.speak, parts[i + 1], name) if i + 1 < len(parts) else None
-                        if not audio:
-                            continue
-                        self.speaking = True
-                        if mime == "audio/mpeg":
-                            play_mp3(audio)  # เสียง AI ของ Edge
-                        else:
-                            winsound.PlaySound(audio, winsound.SND_MEMORY)  # เสียง Windows
-            except Exception:
-                pass
-            self.speaking = False
-
-        threading.Thread(target=work, daemon=True).start()
-
     def close(self):
         # เก็บแค่ครั้งนี้ เปิดแอปครั้งหน้าจะออกมาอีก (ถ้าไม่อยากให้ออกมาเลย ใช้ปุ่ม 🤖 ในแอป)
         self.root.destroy()
@@ -397,7 +346,6 @@ class Pet:
                 self.talking = False
                 self.bubble_until = now + 7000 + len(clean(self.reply)) * 60
                 self.state, self.timer = "idle", 60
-                self.speak(clean(self.reply))
 
         if not self.talking and self.bubble_until and now > self.bubble_until:
             self.bubble.withdraw()
@@ -414,10 +362,7 @@ class Pet:
             if self.timer <= 0:
                 self.state, self.timer = "idle", random.randint(30, 90)
         elif self.state == "idle":
-            if self.speaking:  # กำลังพูดออกเสียง: ขยับปาก
-                frame = "talk" if self.step // 2 % 2 else "stand"
-            else:
-                frame = "blink" if self.step % 40 < 2 else "stand"
+            frame = "blink" if self.step % 40 < 2 else "stand"
             self.timer -= 1
             if self.timer <= 0 and not self.paused and not self.talking:
                 self.dir = random.choice((1, -1))
