@@ -118,6 +118,36 @@ def start_translation() -> None:
     threading.Thread(target=work, daemon=True).start()
 
 
+SCOPE: dict = {"proc": None}
+
+
+def toggle_scope() -> None:
+    """🎯 Ctrl+Alt+S: เปิดสโคปแปลเกม (ลากกรอบ) / ปิดสโคป ตัวสโคปรันแยกโปรแกรม (scope.py)"""
+    proc = SCOPE["proc"]
+    if proc and proc.poll() is None:
+        import subprocess
+
+        # Demak.exe เปิดตัวเองซ้อน 2 ชั้น: ปิดทั้งต้นทั้งลูก (/T) ไม่งั้นสโคปค้างบนจอ
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+        SCOPE["proc"] = None
+        return
+    if not features()["trans"]:
+        return
+    game = gametrans.blocked_game()
+    if game:
+        push_event("translation", f"ตอนนี้เปิด {game} อยู่ ผมไม่เปิดสโคปให้นะครับ เพราะเสี่ยงโดนระบบกันโกงแบน")
+        return
+    import subprocess
+
+    if getattr(sys, "frozen", False):  # Demak.exe --scope
+        cmd = [sys.executable, "--scope"]
+    else:
+        cmd = [sys.executable, str(Path(__file__).with_name("scope.py"))]
+    SCOPE["proc"] = subprocess.Popen(cmd, cwd=str(Path(__file__).parent), env=petctl.fresh_env(),
+                                     creationflags=subprocess.CREATE_NO_WINDOW)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # ไม่ต้องพิมพ์ log ทุกครั้ง
         pass
@@ -244,6 +274,16 @@ class Handler(BaseHTTPRequestHandler):
             # กล่องแชทข้างอวาตาร์: บอกร่างให้ทำหน้ากำลังคิด / พูดคำตอบ (ร่างเป็นคนพูด ปากจะได้ขยับตาม)
             if data.get("type") in ("mini_thinking", "mini_reply"):
                 push_event(data["type"], str(data.get("text", "")))
+            self._json({"ok": True})
+            return
+        if self.path == "/scope/translate":
+            try:
+                self._json(gametrans.scope_translate(str(data.get("text", ""))))
+            except Exception as e:
+                self._json({"text": f"แปลไม่สำเร็จ: {type(e).__name__}"})
+            return
+        if self.path == "/scope":
+            toggle_scope()
             self._json({"ok": True})
             return
         if self.path == "/translate_game":

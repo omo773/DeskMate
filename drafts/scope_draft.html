@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ร่าง: ระบบสโคปแปลเกม</title>
+<style>
+  :root { --bg:#1d1916; --card:#2a231e; --peach:#f4a67a; --cream:#f6e8d8; --muted:#b9a593; --line:#4a3d33; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--cream); font-family:"Leelawadee UI","Segoe UI",sans-serif; padding:24px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:20px; }
+  .step h2 { font-size:17px; margin:0 0 4px; }
+  .step p { margin:0 0 12px; color:var(--muted); font-size:14px; }
+  .num { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--peach); color:#2a1a10; font-weight:700; margin-right:8px; }
+  /* จอเกมจำลอง */
+  .game { position:relative; height:300px; border-radius:12px; overflow:hidden;
+    background: linear-gradient(180deg,#3b5a7a 0%,#6d8fa8 45%,#4f6b3f 46%,#33492b 100%); }
+  .hud { position:absolute; top:10px; left:12px; font:bold 13px monospace; color:#fff; text-shadow:0 1px 2px #000; }
+  .npc { position:absolute; left:46%; top:96px; width:38px; height:70px; border-radius:18px 18px 6px 6px; background:#c9876a; }
+  .dialog { position:absolute; left:8%; right:8%; bottom:14px; height:78px; background:rgba(10,12,20,.82); border:2px solid #c9b27a;
+    border-radius:8px; padding:10px 14px; font:15px Georgia,serif; color:#fff; }
+  .dialog b { color:#e8c26a; }
+  .dim { position:absolute; inset:0; background:rgba(0,0,0,.45); }
+  .hole { position:absolute; left:8%; right:8%; bottom:14px; height:78px; box-shadow:0 0 0 999px rgba(0,0,0,.45); border-radius:8px; }
+  /* กรอบสโคป: มุม 4 มุมสีพีช */
+  .scope { position:absolute; left:calc(8% - 6px); right:calc(8% - 6px); bottom:8px; height:90px; pointer-events:none; }
+  .scope i { position:absolute; width:18px; height:18px; border:3px solid var(--peach); }
+  .scope i:nth-child(1){ left:0; top:0; border-right:0; border-bottom:0; border-radius:6px 0 0 0; }
+  .scope i:nth-child(2){ right:0; top:0; border-left:0; border-bottom:0; border-radius:0 6px 0 0; }
+  .scope i:nth-child(3){ left:0; bottom:0; border-right:0; border-top:0; border-radius:0 0 0 6px; }
+  .scope i:nth-child(4){ right:0; bottom:0; border-left:0; border-top:0; border-radius:0 0 6px 0; }
+  .scope.dash { border:2px dashed var(--peach); border-radius:8px; }
+  .tag { position:absolute; left:calc(8% - 6px); bottom:102px; background:var(--peach); color:#2a1a10; font-size:12px; font-weight:700;
+    padding:3px 10px; border-radius:10px 10px 10px 2px; }
+  .hint { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:rgba(29,25,22,.92); border:1px solid var(--peach);
+    padding:6px 14px; border-radius:20px; font-size:13px; white-space:nowrap; }
+  .cursor { position:absolute; right:calc(8% - 14px); bottom:0; font-size:22px; }
+  /* คำแปลแบบซับไตเติล */
+  .subt { position:absolute; left:8%; right:8%; bottom:104px; background:rgba(29,25,22,.94); border:1px solid var(--peach);
+    border-radius:12px; padding:8px 12px; font-size:15px; line-height:1.45; }
+  .subt small { color:var(--muted); font-size:11px; display:block; margin-bottom:2px; }
+  .mao { position:absolute; right:10px; bottom:110px; width:54px; height:54px; border-radius:50%; background:#f6d1b8; display:grid; place-items:center; font-size:26px; }
+  .bubble { position:absolute; right:72px; bottom:126px; max-width:56%; background:var(--cream); color:#2a1a10; padding:8px 12px; border-radius:14px 14px 2px 14px; font-size:14px; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .opt h3 { font-size:14px; margin:8px 0 2px; }
+  .opt p { font-size:13px; }
+  .menu { position:absolute; right:calc(8% + 4px); bottom:100px; display:flex; gap:6px; }
+  .menu span { background:rgba(29,25,22,.92); border:1px solid var(--line); border-radius:8px; padding:3px 8px; font-size:12px; }
+  ul { margin:6px 0 0; padding-left:20px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<h1>🎮 ร่าง: ระบบสโคปแปลเกม</h1>
+<p class="sub">ตอนนี้กด Ctrl+Alt+T แล้วเดแม็กอ่านทั้งจอ (ปน HP ปุ่มเมนู ฯลฯ) · สโคป = ให้โอมเล็งแค่กล่องบทพูด แปลเฉพาะตรงนั้น</p>
+
+<div class="step">
+  <h2><span class="num">1</span>เล็งครั้งแรก: ลากกรอบรอบกล่องบทพูด</h2>
+  <p>กดปุ่มลัดใหม่ Ctrl+Alt+S (หรือเมนูคลิกขวาที่เหมา) จอจะมืดลงนิดหน่อย แล้วลากกรอบรอบช่องบทพูดของเกม ปล่อยเมาส์ = จำกรอบนี้ไว้</p>
+  <div class="game">
+    <div class="hud">HP 75/100 · 12:40 · [ESC] Menu</div>
+    <div class="npc"></div>
+    <div class="dialog"><b>Old Miner:</b> The mine collapsed last night. If you find my pickaxe, bring it back and I'll reward you.</div>
+    <div class="hole"></div>
+    <div class="scope dash"></div>
+    <div class="hint">🎯 ลากกรอบรอบข้อความที่อยากแปล · Esc = ยกเลิก</div>
+    <div class="cursor">🖱️</div>
+  </div>
+</div>
+
+<div class="step">
+  <h2><span class="num">2</span>สโคปค้างอยู่บนจอ: เดแม็กแปลเฉพาะในกรอบ</h2>
+  <p>เหลือแค่มุมกรอบบาง ๆ สีพีช (คลิกทะลุได้ ไม่บังเกม) · คำแปลโผล่ได้ 2 แบบ เลือกแบบที่ชอบ:</p>
+  <div class="opts">
+    <div class="opt">
+      <div class="game">
+        <div class="hud">HP 75/100 · 12:40 · [ESC] Menu</div>
+        <div class="npc"></div>
+        <div class="dialog"><b>Old Miner:</b> The mine collapsed last night. If you find my pickaxe, bring it back and I'll reward you.</div>
+        <div class="scope"><i></i><i></i><i></i><i></i></div>
+        <div class="subt"><small>🎯 สโคป · คนงานเหมืองแก่</small>เหมืองถล่มเมื่อคืน ถ้าเจออีโต้ของข้า เอามาคืนนะ แล้วข้าจะให้รางวัล</div>
+      </div>
+      <h3>แบบ ก: ซับไตเติลเหนือกรอบ</h3>
+      <p>อ่านง่าย ตาไม่ต้องละจากเกม · เหมือนดูหนังมีซับ</p>
+    </div>
+    <div class="opt">
+      <div class="game">
+        <div class="hud">HP 75/100 · 12:40 · [ESC] Menu</div>
+        <div class="npc"></div>
+        <div class="dialog"><b>Old Miner:</b> The mine collapsed last night. If you find my pickaxe, bring it back and I'll reward you.</div>
+        <div class="scope"><i></i><i></i><i></i><i></i></div>
+        <div class="mao" style="font-size:13px;color:#2a1a10">เหมา</div>
+        <div class="bubble">เหมืองถล่มเมื่อคืน ถ้าเจออีโต้ของข้า เอามาคืนนะ แล้วข้าจะให้รางวัล</div>
+      </div>
+      <h3>แบบ ข: เหมาพูดในฟองคำพูด (แบบตอนนี้)</h3>
+      <p>น่ารัก เหมาทำหน้าตามบทพูด · แต่ต้องเหลือบไปดูเหมา</p>
+    </div>
+  </div>
+</div>
+
+<div class="step">
+  <h2><span class="num">3</span>แปลเมื่อไหร่?</h2>
+  <div class="opts">
+    <div class="opt">
+      <h3>🔘 กดปุ่มแล้วแปล</h3>
+      <p>กด Ctrl+Alt+T ทีเดียว = แปลในกรอบเดิมทันที (ไม่ต้องลากใหม่) · ประหยัดโควตา Claude</p>
+    </div>
+    <div class="opt">
+      <h3>🔄 แปลเองอัตโนมัติ</h3>
+      <p>เดแม็กแอบดูในกรอบทุก ~1 วินาที ตัวหนังสือเปลี่ยน = แปลบทใหม่ให้เอง · สะดวกสุด แต่ใช้โควตามากกว่า</p>
+    </div>
+  </div>
+  <ul>
+    <li>อ่านแค่ในกรอบ → เร็วขึ้น และไม่ปน HP / ปุ่มเมนู</li>
+    <li>คลิกขวาที่มุมกรอบ: ย้าย/ลากใหม่ · ซ่อนสโคป · เปลี่ยนแบบ ก/ข</li>
+    <li>จำกรอบแยกตามเกม (เปิดเกมเดิม กรอบเดิมกลับมาเอง)</li>
+    <li>เกมที่มีระบบกันโกง (VALORANT ฯลฯ) ยังไม่ทำงานเหมือนเดิม เพื่อความปลอดภัยของบัญชี</li>
+  </ul>
+</div>
+</body>
+</html>

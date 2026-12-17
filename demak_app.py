@@ -4,6 +4,7 @@
 หรือใช้ Demak.exe ที่สร้างจาก build_app.ps1
   Demak.exe          = หน้าต่างแชท (+ ตัวเดิน ถ้าเปิดไว้)
   Demak.exe --pet    = เฉพาะตัวเดิน (ปุ่ม 🤖 ในแอปใช้คำสั่งนี้)
+  Demak.exe --scope  = 🎯 สโคปแปลเกม (Ctrl+Alt+S ในแอปใช้คำสั่งนี้)
 """
 
 import ctypes
@@ -78,7 +79,7 @@ def chat_main() -> None:
     threading.Thread(target=petctl.keep_godot_off_taskbar, daemon=True).start()
     import demak_web
 
-    threading.Thread(target=hotkey_loop, args=({"T": demak_web.start_translation, "D": toggle_body},), daemon=True).start()
+    threading.Thread(target=hotkey_loop, args=({"T": demak_web.start_translation, "D": toggle_body, "S": demak_web.toggle_scope},), daemon=True).start()
 
     window = webview.create_window(
         NAME,
@@ -121,6 +122,10 @@ def main() -> None:
         import pet
 
         pet.main()
+    elif "--scope" in sys.argv:
+        import scope
+
+        scope.main()
     else:
         chat_main()
 

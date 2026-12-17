@@ -135,5 +135,20 @@ def run() -> str:
     if not text.strip():
         return "ไม่เจอข้อความภาษาอังกฤษบนจอเลยครับ"
     reply, note = translate(text)
-    reply = re.sub(r"^#+\s*", "", reply.replace("**", ""), flags=re.M)  # กรอบคำพูดแสดงตัวหนา/หัวข้อไม่ได้
-    return f"{reply}\n{note}".strip()
+    return f"{plain(reply)}\n{note}".strip()
+
+
+def plain(text: str) -> str:
+    """เอาตัวหนา/หัวข้อออก (กรอบคำพูดกับซับไตเติลแสดงไม่ได้)"""
+    return re.sub(r"^#+\s*", "", text.replace("**", ""), flags=re.M)
+
+
+def scope_translate(text: str) -> dict:
+    """🎯 สโคป (scope.py) ส่งข้อความในกรอบมา คืน {"text": คำแปล} หรือ {"text": คำเตือน, "stop": True}"""
+    game = blocked_game()
+    if game:
+        return {"text": f"ตอนนี้เปิด {game} อยู่ ผมปิดสโคปให้นะครับ เพราะเสี่ยงโดนระบบกันโกงแบน", "stop": True}
+    reply, note = translate(text)
+    if "ไม่เจอข้อความภาษาอังกฤษ" in reply:
+        return {"text": ""}
+    return {"text": f"{plain(reply)}\n{note}".strip()}
