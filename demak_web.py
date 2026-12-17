@@ -1,0 +1,359 @@
+"""เดแม็กแบบหน้าเว็บ — คุยผ่านเบราว์เซอร์ รันบนเครื่องตัวเองเท่านั้น
+
+วิธีใช้:  python demak_web.py
+แล้วเปิด http://127.0.0.1:8765 (โปรแกรมจะเปิดให้เอง)
+ปิดด้วย Ctrl+C ในหน้าต่าง terminal
+"""
+
+import json
+import os
+import sys
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import ollama
+
+import brains
+import chip
+import engine
+import feedback
+import gametrans
+import petctl
+import theme
+import voice
+from demak import BRAIN, NAME, PET_STYLE, REPLACE, chat_stream, load_history, load_settings, save_history, save_setting
+
+HOST, PORT = "127.0.0.1", 8765  # 127.0.0.1 = เปิดได้เฉพาะเครื่องนี้
+# ตอนเป็น .exe ไฟล์ html ถูกแตกไว้ใน sys._MEIPASS
+PAGE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "demak_web.html"
+
+history = load_history()
+lock = threading.Lock()  # ให้ตอบทีละข้อความ ไม่ตีกัน
+
+# ---------- กล่องข้อความถึงร่างเดแม็ก (ร่าง Godot มาเช็กทุกไม่กี่วินาที) ----------
+events: list[dict] = []
+events_lock = threading.Lock()
+translating = threading.Event()
+
+
+def push_event(kind: str, text: str = "") -> None:
+    with events_lock:
+        events.append({"type": kind, "text": text})
+
+
+def start_translation() -> None:
+    """🎮 แปลเกม: ทำเบื้องหลัง แล้วส่งผลไปให้ร่างเดแม็กพูด (กด Ctrl+Alt+T หรือเมนูในถาดไอคอน)"""
+    if translating.is_set():
+        return
+    translating.set()
+    if not petctl.is_running():
+        petctl.start()
+    push_event("thinking", "กำลังแปลจอให้…")
+
+    def work():
+        try:
+            push_event("translation", gametrans.run())
+        except Exception as e:
+            push_event("translation", f"แปลไม่สำเร็จ: {type(e).__name__}")
+        finally:
+            translating.clear()
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):  # ไม่ต้องพิมพ์ log ทุกครั้ง
+        pass
+
+    def _send(self, code: int, body: bytes, ctype: str) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, data, code: int = 200) -> None:
+        self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+    def do_GET(self):
+        if self.path == "/":
+            html = PAGE.read_text(encoding="utf-8").replace("{{NAME}}", chip.name())
+            self._send(200, html.encode(), "text/html; charset=utf-8")
+        elif self.path == "/history":
+            with lock:
+                history[:] = load_history()
+                self._json(history)
+        elif self.path == "/engine":
+            # สมองในตัว: โหลดแล้วหรือยัง / กำลังโหลดถึงไหน
+            self._json({**engine.status(), "needed": brains.current().startswith("builtin:")})
+        elif self.path == "/teach":
+            self._json({"on": bool(load_settings().get("teach", False))})
+        elif self.path == "/feedback":
+            self._json(feedback.load())
+        elif self.path == "/pet":
+            self._json({"running": petctl.is_running(), "body": petctl.body(), "godot": petctl.godot_exe() is not None})
+        elif self.path.startswith("/theme.css"):
+            self._send(200, theme.css().encode(), "text/css; charset=utf-8")
+        elif self.path.startswith("/theme/"):
+            from urllib.parse import unquote
+
+            path, ctype = theme.image_file(unquote(self.path[len("/theme/") :].split("?")[0]))
+            if path:
+                self._send(200, path.read_bytes(), ctype)
+            else:
+                self._send(404, b"not found", "text/plain")
+        elif self.path == "/events":
+            with events_lock:
+                out = events[:]
+                events.clear()
+            self._json(out)
+        elif self.path == "/voice":
+            s = load_settings()
+            self._json({"on": s.get("voice", True), "voice": s.get("voice_name", voice.DEFAULT_VOICE),
+                        "voices": [{"id": v, "label": l} for v, l in voice.VOICES]})
+        elif self.path == "/brains":
+            cur = brains.current()
+            self._json({
+                "current": cur,
+                "current_label": brains.label(cur),
+                "brains": brains.list_brains(),
+                "has_key": brains.has_key(),
+                "translate_brain": gametrans.brain(),
+                "pulling": brains.pulling,
+            })
+        elif self.path == "/chip":
+            self._json({"text": chip.read_text(), "name": chip.name(), "sees": chip.persona(),
+                        "owner_known": chip.owner_known()})
+        elif self.path == "/notes":
+            self._json({**BRAIN.stats(), "items": list(reversed(BRAIN.notes))})
+        else:
+            self._send(404, b"not found", "text/plain")
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", 0))
+        data = json.loads(self.rfile.read(length) or b"{}")
+
+        if self.path == "/reset":
+            with lock:
+                history.clear()
+                save_history(history)
+            self._json({"ok": True})
+            return
+
+        if self.path == "/translate_game":
+            start_translation()
+            self._json({"ok": True})
+            return
+        if self.path == "/translate_brain":
+            if str(data.get("id", "")).startswith(("builtin:", "ollama:", "claude:", "claudecode:")):
+                gametrans.set_brain(data["id"])
+            self._json({"id": gametrans.brain()})
+            return
+        if self.path == "/voice":
+            # เปิด/ปิดเสียงพูดของเดแม็ก (ทุกร่างใช้ค่าเดียวกัน)
+            save_setting("voice", bool(data.get("on")))
+            self._json({"on": bool(data.get("on"))})
+            return
+        if self.path == "/speak":
+            # แปลงข้อความเป็นเสียงภาษาไทย ให้ร่างไหนก็ได้เอาไปเล่น (MP3 จากเสียง Edge หรือ WAV จากเสียง Windows)
+            audio, mime = b"", "audio/wav"
+            # if_enabled = ร่างอื่นขอเสียงเฉพาะตอนที่ผู้ใช้เปิดเสียงไว้ (ปุ่ม 🔊)
+            if not data.get("if_enabled") or load_settings().get("voice", True):
+                name = str(data.get("voice") or load_settings().get("voice_name", voice.DEFAULT_VOICE))
+                try:
+                    audio, mime = voice.speak(str(data.get("text", "")), name)
+                except Exception:
+                    audio = b""
+            self._send(200 if audio else 204, audio, mime or "audio/wav")
+            return
+        if self.path == "/speak_parts":
+            # แบ่งคำตอบเป็นท่อน ร่างต่าง ๆ จะขอเสียงทีละท่อน (เริ่มพูดได้เร็ว)
+            on = not data.get("if_enabled") or load_settings().get("voice", True)
+            self._json({"parts": voice.split_for_speech(str(data.get("text", ""))) if on else []})
+            return
+        if self.path == "/engine/download":
+            engine.start_download()
+            self._json(engine.status())
+            return
+        if self.path == "/owner":
+            # เปิดครั้งแรก: จดชื่อเล่นของเจ้าของคนใหม่ลงชิป
+            nick = " ".join(str(data.get("name", "")).split())[:40]
+            if nick:
+                chip.add_owner_fact(f"ชื่อเล่นของเจ้าของคือ {nick} (เรียกเขาว่า {nick})")
+            self._json({"ok": bool(nick)})
+            return
+        if self.path == "/copy":
+            # ปุ่ม "คัดลอก" บนกล่องโค้ด (หน้าต่างแอปบางทีไม่ยอมให้หน้าเว็บใช้คลิปบอร์ดเอง)
+            self._json({"ok": copy_to_clipboard(str(data.get("text", "")))})
+            return
+        if self.path == "/teach":
+            # 🎓 โหมดครูทำเกม: เปิด/ปิด (ทุกร่างใช้ค่าเดียวกัน)
+            save_setting("teach", bool(data.get("on")))
+            self._json({"on": bool(data.get("on"))})
+            return
+        if self.path == "/feedback":
+            # 👍👎 ให้คะแนนคำตอบ: good = true / false / null (ยกเลิก)
+            good = data.get("good")
+            feedback.rate(str(data.get("question", "")), str(data.get("answer", "")),
+                          None if good is None else bool(good), str(data.get("why", "")))
+            self._json({"ok": True})
+            return
+        if self.path == "/voice_name":
+            if data.get("voice") in {v for v, _ in voice.VOICES}:
+                save_setting("voice_name", data["voice"])
+            self._json({"voice": load_settings().get("voice_name", voice.DEFAULT_VOICE)})
+            return
+        if self.path == "/body":
+            if data.get("body") in ("godot", "python"):
+                petctl.switch(data["body"])
+            self._json({"body": petctl.body(), "running": petctl.is_running()})
+            return
+        if self.path == "/pet":
+            # ปุ่ม 🤖: เรียกตัวเดินออกมา / เก็บกลับ และจำไว้สำหรับครั้งหน้า
+            on = bool(data.get("on"))
+            petctl.start() if on else petctl.stop()
+            save_setting("pet", on)
+            self._json({"running": on})
+            return
+        if self.path == "/brains":
+            brain_id = str(data.get("id", ""))
+            if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:")):
+                brains.set_current(brain_id)
+                if brain_id.startswith("builtin:"):
+                    engine.start_download()  # เลือกสมองในตัวแต่ยังไม่มี: เริ่มโหลดให้เลย
+            self._json({"current": brains.current(), "current_label": brains.label(brains.current())})
+            return
+        if self.path == "/brains/key":
+            brains.set_key(str(data.get("key", "")))  # ว่าง = ลบรหัสทิ้ง
+            self._json({"has_key": brains.has_key()})
+            return
+        if self.path == "/brains/pull":
+            name = str(data.get("name", "")).strip()
+            if name:
+                brains.pull(name)
+            self._json({"ok": bool(name)})
+            return
+        if self.path == "/chip":
+            try:
+                chip.save_text(str(data.get("text", "")))
+                self._json({"ok": True, "name": chip.name(), "sees": chip.persona()})
+            except ValueError as e:
+                self._json({"ok": False, "error": str(e)}, 400)
+            return
+        if self.path == "/backup":
+            dest = chip.backup()
+            os.startfile(dest.parent)  # เปิดโฟลเดอร์ให้เห็นไฟล์สำรอง จะได้ก๊อปไปเก็บที่อื่นต่อ
+            self._json({"ok": True, "file": dest.name})
+            return
+        if self.path == "/notes/add":
+            text = str(data.get("text", "")).strip()
+            self._json(BRAIN.add(text) if text else {"error": "ข้อความว่าง"}, 200 if text else 400)
+            return
+        if self.path == "/notes/delete":
+            self._json({"ok": BRAIN.delete(int(data.get("id", 0)))})
+            return
+        if self.path == "/open":
+            # เปิดลิงก์แหล่งที่มาในเบราว์เซอร์ปกติของเครื่อง (เฉพาะ http/https)
+            url = str(data.get("url", ""))
+            ok = url.startswith(("http://", "https://"))
+            if ok:
+                webbrowser.open(url)
+            self._json({"ok": ok})
+            return
+        if self.path == "/notes/open-folder":
+            os.startfile(BRAIN.folder)  # เปิดโฟลเดอร์ notes ใน File Explorer
+            self._json({"ok": True})
+            return
+
+        if self.path != "/chat":
+            self._send(404, b"not found", "text/plain")
+            return
+
+        text = str(data.get("text", "")).strip()
+        if not text:
+            self._json({"error": "ข้อความว่าง"}, 400)
+            return
+
+        if data.get("whole"):
+            # ร่างที่อ่านคำตอบแบบไหลไม่ได้ (เช่น Godot): รอให้ตอบจบ แล้วส่งทีเดียวพร้อมบอกความยาว
+            extra = PET_STYLE if data.get("short") else ""
+            with lock:
+                history[:] = load_history()
+                reply = ""
+                try:
+                    for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill")):
+                        reply += piece
+                        if REPLACE in reply:  # ใช้ฉบับที่แก้คำภาษาจีนแล้ว
+                            reply = reply.split(REPLACE)[-1]
+                except Exception as e:
+                    reply += f"\n[ผิดพลาด: {type(e).__name__}]"
+            self._send(200, reply.encode(), "text/plain; charset=utf-8")
+            return
+
+        # ส่งคำตอบแบบไหลต่อเนื่อง (ไม่บอกความยาว แล้วปิดการเชื่อมต่อตอนจบ)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        with lock:
+            # อ่านความจำล่าสุดจากไฟล์ก่อน เผื่อเดแม็กตัวเดินเพิ่งคุยไป จะได้ไม่ทับกัน
+            history[:] = load_history()
+            try:
+                extra = PET_STYLE if data.get("short") else ""  # ร่างเล็ก (เช่น Godot) ขอคำตอบสั้น
+                for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill")):
+                    self.wfile.write(piece.encode())
+                    self.wfile.flush()
+            except ollama.ResponseError as e:
+                self.wfile.write(f"\n[ผิดพลาดจาก Ollama: {e.error}]".encode())
+            except ConnectionError:
+                self.wfile.write("\n[เชื่อมต่อ Ollama ไม่ได้ — เปิดโปรแกรม Ollama ก่อนนะครับ]".encode())
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # ผู้ใช้ปิดหน้าเว็บกลางคัน
+
+
+def copy_to_clipboard(text: str) -> bool:
+    """ใส่ข้อความลงคลิปบอร์ดของ Windows (ใช้ตอนหน้าแชทคัดลอกเองไม่ได้)"""
+    import ctypes
+    from ctypes import wintypes
+
+    k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
+    k32.GlobalAlloc.restype = wintypes.HGLOBAL
+    k32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    k32.GlobalLock.restype = ctypes.c_void_p
+    k32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    k32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    u32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+    u32.SetClipboardData.restype = wintypes.HANDLE
+    data = (text.replace("\r\n", "\n").replace("\n", "\r\n") + "\0").encode("utf-16-le")
+    for _ in range(5):  # โปรแกรมอื่นอาจเปิดคลิปบอร์ดค้างอยู่ รอแป๊บแล้วลองใหม่
+        if u32.OpenClipboard(None):
+            break
+        threading.Event().wait(0.1)
+    else:
+        return False
+    try:
+        u32.EmptyClipboard()
+        h = k32.GlobalAlloc(0x0002, len(data))  # GMEM_MOVEABLE
+        ctypes.memmove(k32.GlobalLock(h), data, len(data))
+        k32.GlobalUnlock(h)
+        return bool(u32.SetClipboardData(13, h))  # CF_UNICODETEXT
+    finally:
+        u32.CloseClipboard()
+
+
+def main() -> None:
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    url = f"http://{HOST}:{PORT}"
+    print(f"{NAME} พร้อมแล้วที่ {url}  (กด Ctrl+C เพื่อปิด)")
+    if "--no-browser" not in sys.argv:
+        threading.Timer(1, webbrowser.open, [url]).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nปิดเดแม็กแล้วครับ")
+
+
+if __name__ == "__main__":
+    main()

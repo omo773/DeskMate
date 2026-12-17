@@ -1,0 +1,28 @@
+﻿# สร้างแอปเดแม็ก (หน้าต่างแชท + ตัวเดิน ในไฟล์เดียว) แล้ววางไว้ข้างไฟล์ความจำ
+# รันใหม่ทุกครั้งที่แก้โค้ด:  powershell -ExecutionPolicy Bypass -File .\build_app.ps1
+# หมายเหตุ: ไฟล์นี้ต้องบันทึกแบบ UTF-8 with BOM ไม่งั้น PowerShell อ่านภาษาไทยไม่ออก
+Set-Location $PSScriptRoot
+python -m PyInstaller --noconfirm --onefile --windowed --name Demak --icon demak.ico `
+  --add-data "demak_web.html;." `
+  --collect-submodules ddgs `
+  --hidden-import pet `
+  --collect-all winrt `
+  --hidden-import pypdf `
+  --collect-all edge_tts `
+  demak_app.py
+if ($LASTEXITCODE -ne 0) { exit 1 }
+
+# ปิดเดแม็กที่เปิดอยู่ (ถ้ามี) รอให้ปิดสนิท แล้วเอาไฟล์ใหม่ไปแทน
+# ร่าง Godot จะเปิดเดแม็กให้ใหม่เองถ้าเห็นว่าแอปปิด จึงต้องปิดซ้ำแล้วลองก๊อปหลายรอบ
+$ok = $false
+for ($i = 0; $i -lt 10 -and -not $ok; $i++) {
+  Get-Process -Name Demak -ErrorAction SilentlyContinue | Stop-Process -Force
+  Get-Process -Name Demak -ErrorAction SilentlyContinue | Wait-Process -Timeout 40 -ErrorAction SilentlyContinue
+  Start-Sleep -Milliseconds 300
+  try { Copy-Item dist\Demak.exe . -Force -ErrorAction Stop; $ok = $true } catch { Start-Sleep 1 }
+}
+if (-not $ok -or (Get-FileHash dist\Demak.exe).Hash -ne (Get-FileHash Demak.exe).Hash) {
+  Write-Host "ไม่สำเร็จ: ก๊อป Demak.exe ตัวใหม่ไปแทนตัวเก่าไม่ได้ (ยังมีโปรแกรมเปิดไฟล์อยู่)"
+  exit 1
+}
+Write-Host "เสร็จแล้ว: Demak.exe อัปเดตแล้ว"

@@ -1,0 +1,29 @@
+; เดแม็กใน Godot (ต้นแบบ) — ร่างใหม่ของเดแม็ก ใช้สมองและชิปเดิมจากแอปเดแม็ก
+
+config_version=5
+
+[application]
+
+config/name="Demak Body"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=420
+window/size/viewport_height=460
+window/size/resizable=false
+window/size/borderless=true
+window/size/always_on_top=true
+window/size/transparent=true
+window/size/no_focus=false
+window/per_pixel_transparency/allowed=true
+window/energy_saving/keep_screen_on=false
+window/subwindows/embed_subwindows=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+viewport/transparent_background=true

@@ -1,0 +1,38 @@
+# ---------- ของส่วนตัวของเจ้าของ (ห้ามเข้า git เด็ดขาด) ----------
+# ชิป ความจำ โน้ต การตั้งค่า คะแนน และรหัส Claude
+demak_chip*.txt
+demak_memory*.json
+demak_notes.json
+demak_settings.json
+demak_feedback.json
+demak_secrets.json
+demak_port.txt
+*.tmp
+# ไฟล์สำรองชิป และโน้ต/บทเรียนที่วางไว้
+backups/
+notes/
+# พจนานุกรมเกมของเจ้าของ (ชุดแจกสร้างตัวอย่างให้เอง)
+game_dictionary.txt
+# ธีมที่แต่งเอง (แอปสร้างค่าเริ่มต้นให้เอง)
+theme/
+# ตำแหน่งร่าง Godot บนจอ และไฟล์ชั่วคราวของ Godot
+godot/place.cfg
+godot/.pid
+godot/.godot/
+
+# ---------- ไฟล์ใหญ่ที่โหลดใหม่ได้ ----------
+# สมองในตัว (3.4 GB เดแม็กโหลดเองตอนเปิดครั้งแรก)
+models/
+# ตัวรันสมอง llama.cpp (~70 MB) โหลดได้จาก github.com/ggml-org/llama.cpp/releases
+# (ไฟล์ llama-b13405-bin-win-cpu-x64.zip แตกไว้ในโฟลเดอร์ engine)
+engine/
+
+# ---------- ไฟล์ที่สร้างขึ้นใหม่ได้ทุกครั้ง ----------
+# แอปที่สร้างด้วย build_app.ps1 และชุดแจกจาก make_release.ps1
+Demak.exe
+Demak.spec
+dist/
+build/
+release/
+__pycache__/
+*.pyc

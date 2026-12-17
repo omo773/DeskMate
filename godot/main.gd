@@ -1,0 +1,596 @@
+extends Node2D
+## เดแม็กใน Godot (ต้นแบบ)
+## ร่างใหม่ของเดแม็ก: เดินบนจอ ลากไปวางตรงไหนก็ได้ (จำตำแหน่งไว้) คลิกเพื่อคุย คลิกขวาเพื่อเปิดเมนู
+## สมอง ชิป และความจำ ยังมาจากแอปเดแม็กเหมือนเดิม (ต้องเปิดแอปเดแม็กไว้)
+## รูปร่างใช้ไฟล์ในโฟลเดอร์ pet ของเดแม็ก (วาดใหม่ใน Aseprite ได้)
+
+const W := 420  # ขนาดหน้าต่าง (ส่วนที่ว่างจะโปร่งใสและคลิกทะลุได้)
+const H := 460  # สูงพอให้กรอบคำแปลเกมยาว ๆ
+const SPEED := 70.0  # ความเร็วเดิน (พิกเซล/วินาที)
+const GRAVITY := 2600.0
+const FRAMES := ["stand", "blink", "walk1", "walk2", "talk"]
+
+var app_dir := ""
+var tex := {}
+var dpi := 1.0
+var sprite: Sprite2D
+var sprite_size := Vector2.ZERO
+var bubble: PanelContainer
+var bubble_label: Label
+var input: LineEdit
+var http: HTTPRequest
+var voice_http: HTTPRequest
+var events_http: HTTPRequest
+var tray_menu: PopupMenu
+var floor_y := 0.0  # ตำแหน่งหน้าต่างตอนยืน (ใช้เมื่อ has_floor = true)
+var has_floor := false  # false = ยืนที่ขอบล่างจอ
+var top_mode := false  # true = ตัวอยู่บนสุดของหน้าต่าง กรอบคำพูดอยู่ใต้ตัว (ใช้ตอนวางไว้ใกล้ขอบบนจอ)
+var spacer: Control
+var walk_enabled := true
+var voice_player: AudioStreamPlayer
+var parts_http: HTTPRequest
+var voice_parts := PackedStringArray()
+var voice_next := 0
+var voice_queue: Array[AudioStream] = []
+
+var screen: Rect2i
+var pos := Vector2.ZERO  # ตำแหน่งหน้าต่างบนจอ
+var vel_y := 0.0
+var dir := 1
+var state := "walk"  # walk / idle / talk / held / fall
+var timer := 4.0
+var anim_t := 0.0
+var talking := false
+var bubble_hide_at := -1.0
+var pressed := false
+var moved := false
+var drag_start := Vector2.ZERO
+var drag_offset := Vector2.ZERO
+var last_passthrough := Rect2()
+
+
+func _ready() -> void:
+	app_dir = ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
+	# บอกแอปเดแม็กว่าร่าง Godot ออกมาแล้ว (แอปจะได้ไม่เปิดร่างซ้ำ และเก็บร่างได้ด้วยปุ่ม 🤖)
+	var f := FileAccess.open(app_dir.path_join("godot/.pid"), FileAccess.WRITE)
+	if f:
+		f.store_string(str(OS.get_process_id()))
+		f.close()
+	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+	if port == "":
+		_wake_brain()  # เปิดร่างก่อน: ไปเปิดแอปเดแม็ก (สมอง) ให้เอง
+	else:
+		# มีไฟล์บอก port แต่อาจค้างจากครั้งก่อน (แอปถูกปิดกะทันหัน): ลองทักดูก่อน ไม่ตอบ = ไปปลุก
+		var probe := HTTPRequest.new()
+		probe.timeout = 3.0
+		add_child(probe)
+		probe.request_completed.connect(func(result, code, _h, _b):
+			if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+				_wake_brain()
+			probe.queue_free())
+		probe.request("http://127.0.0.1:%s/voice" % port)
+
+	var win := get_window()
+	win.mode = Window.MODE_WINDOWED  # บางเครื่องเปิดมาแบบขยายเต็มจอ ต้องบังคับให้เป็นหน้าต่างขนาดปกติ
+	win.transparent = true
+	get_viewport().transparent_bg = true
+	win.borderless = true
+	win.always_on_top = true
+	win.size = Vector2i(W, H)
+	screen = DisplayServer.screen_get_usable_rect(win.current_screen)
+	dpi = max(1.0, DisplayServer.screen_get_dpi(win.current_screen) / 96.0)
+
+	_load_frames()
+	_build_ui()
+	_build_tray()
+
+	pos = Vector2(screen.position.x + randi() % max(1, screen.size.x - W), screen.end.y - H)
+	_load_place()
+	if tray_menu:
+		_paint_walk()
+	say("สวัสดีครับ ผมเดแม็กร่าง Godot\nคลิกที่ตัวผมเพื่อคุย ลากไปวางตรงไหนก็ได้ คลิกขวาเพื่อเปิดเมนู", 6.0)
+	# สำหรับทดสอบอัตโนมัติ: ตั้งตัวแปร DEMAK_AUTOTEST="ข้อความ" แล้วเดแม็กจะถามสมองเองตอนเปิด
+	var auto := OS.get_environment("DEMAK_AUTOTEST")
+	if auto != "":
+		get_tree().create_timer(3.0).timeout.connect(_on_submit.bind(auto))
+
+
+func _load_frames() -> void:
+	for n in FRAMES:
+		var img := Image.load_from_file(app_dir.path_join("pet").path_join(n + ".png"))
+		if img:
+			tex[n] = ImageTexture.create_from_image(img)
+	if not tex.has("stand"):
+		push_error("ไม่เจอรูปเดแม็กในโฟลเดอร์ pet")
+		return
+	var t: Texture2D = tex["stand"]
+	var s := float(max(1, roundi(88.0 * dpi / t.get_height())))
+	sprite = Sprite2D.new()
+	sprite.texture = t
+	sprite.scale = Vector2(s, s)
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite_size = Vector2(t.get_width(), t.get_height()) * s
+	sprite.position = Vector2(W / 2.0, H - sprite_size.y / 2.0)
+	add_child(sprite)
+
+
+func _build_ui() -> void:
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Leelawadee UI", "Tahoma", "Segoe UI"])
+	var theme := Theme.new()
+	theme.default_font = font
+	theme.default_font_size = int(15 * dpi)
+
+	var box := VBoxContainer.new()
+	box.theme = theme
+	box.size = Vector2(W, H)
+	box.alignment = BoxContainer.ALIGNMENT_END
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(box)
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#171a21")
+	style.border_color = Color("#7c9cff")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(10)
+
+	bubble = PanelContainer.new()
+	bubble.add_theme_stylebox_override("panel", style)
+	bubble.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bubble_label = Label.new()
+	bubble_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bubble_label.custom_minimum_size = Vector2(W - 60, 0)
+	bubble_label.add_theme_color_override("font_color", Color("#e8eaf0"))
+	bubble.add_child(bubble_label)
+	bubble.visible = false
+	box.add_child(bubble)
+
+	input = LineEdit.new()
+	input.placeholder_text = "คุยกับเดแม็ก (Enter ส่ง, Esc ปิด)"
+	input.custom_minimum_size = Vector2(W - 40, 0)
+	input.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	input.visible = false
+	input.text_submitted.connect(_on_submit)
+	box.add_child(input)
+
+	spacer = Control.new()
+	spacer.custom_minimum_size = Vector2(0, sprite_size.y + 6)
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(spacer)
+
+	http = HTTPRequest.new()
+	http.use_threads = true
+	http.request_completed.connect(_on_reply)
+	add_child(http)
+
+	events_http = HTTPRequest.new()
+	events_http.request_completed.connect(_on_events)
+	add_child(events_http)
+	var poll := Timer.new()
+	poll.wait_time = 0.8
+	poll.autostart = true
+	poll.timeout.connect(_poll_events)
+	add_child(poll)
+
+	voice_http = HTTPRequest.new()
+	voice_http.use_threads = true
+	voice_http.request_completed.connect(_on_voice)
+	add_child(voice_http)
+	parts_http = HTTPRequest.new()
+	parts_http.request_completed.connect(_on_parts)
+	add_child(parts_http)
+	voice_player = AudioStreamPlayer.new()
+	voice_player.finished.connect(func():
+		if not voice_queue.is_empty():
+			_play_next()  # ยังมีท่อนต่อไป พูดต่อเลย
+			return
+		if state == "talk" and not talking:
+			state = "idle"
+			timer = 2.0)
+	add_child(voice_player)
+
+
+# ---------- ไอคอนในถาดไอคอน (มุมขวาล่างของจอ) ----------
+func _build_tray() -> void:
+	if not tex.has("stand"):
+		return
+	var menu := PopupMenu.new()
+	menu.add_item("คุยกับเดแม็ก", 0)
+	menu.add_item("แปลเกม (Ctrl+Alt+T)", 4)
+	menu.add_item("อ่านจอให้หน่อย", 3)
+	menu.add_item("เปิดหน้าต่างแชท", 1)
+	menu.add_separator()
+	menu.add_item("⏸ หยุดเดิน (ยืนนิ่ง ๆ)", 5)
+	menu.add_item("กลับไปยืนที่ขอบล่างจอ", 6)
+	menu.add_separator()
+	menu.add_item("เก็บเดแม็ก (ปิดร่าง)", 2)
+	tray_menu = menu
+	_paint_walk()
+	menu.id_pressed.connect(_on_tray_menu)
+	add_child(menu)
+
+	var img: Image = (tex["stand"] as Texture2D).get_image()
+	img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	var tray := StatusIndicator.new()
+	tray.icon = ImageTexture.create_from_image(img)
+	tray.tooltip = "เดแม็ก"
+	add_child(tray)
+	tray.menu = tray.get_path_to(menu)
+
+
+func _on_tray_menu(id: int) -> void:
+	match id:
+		0:
+			open_input()
+		1:
+			_wake_brain()  # เปิดแอปเดแม็ก ถ้าเปิดอยู่แล้วจะดึงหน้าต่างแชทขึ้นมาให้
+		2:
+			get_tree().quit()
+		3:
+			_on_submit("อ่านจอ ช่วยดูหน้าจอแล้วบอกสั้นๆ ว่ามีอะไร")  # ความสามารถเสริม 👁️
+		4:
+			_post("/translate_game", {})  # 🎮 แปลเกม: ผลจะส่งกลับมาทาง _poll_events
+		5:
+			walk_enabled = not walk_enabled
+			_paint_walk()
+			if not walk_enabled and state == "walk":
+				state = "idle"
+			_save_place()
+		6:
+			has_floor = false  # กลับไปใช้ขอบล่างจอ แล้วตกลงไปแบบมีแรงโน้มถ่วง
+			_set_layout(false)
+			state = "fall"
+			vel_y = 0.0
+			_save_place()
+
+
+# ---------- ตำแหน่งที่เจ้าของเลือก (จำไว้ข้ามการเปิดปิด) ----------
+func _paint_walk() -> void:
+	if tray_menu:
+		tray_menu.set_item_text(tray_menu.get_item_index(5), "⏸ หยุดเดิน (ยืนนิ่ง ๆ)" if walk_enabled else "▶ เดินต่อ")
+
+
+func _sprite_off() -> float:
+	return 0.0 if top_mode else H - sprite_size.y
+
+
+func _set_layout(top: bool) -> void:
+	top_mode = top
+	if sprite:
+		sprite.position.y = sprite_size.y / 2.0 if top else H - sprite_size.y / 2.0
+	if spacer:
+		var box := spacer.get_parent() as BoxContainer
+		box.alignment = BoxContainer.ALIGNMENT_BEGIN if top else BoxContainer.ALIGNMENT_END
+		box.move_child(spacer, 0 if top else box.get_child_count() - 1)
+
+
+func _ground() -> float:
+	return floor_y if has_floor else float(screen.end.y - H)
+
+
+func _place_file() -> String:
+	return app_dir.path_join("godot/place.cfg")
+
+
+func _save_place() -> void:
+	var c := ConfigFile.new()
+	c.set_value("place", "x", pos.x)
+	c.set_value("place", "floor_y", floor_y)
+	c.set_value("place", "has_floor", has_floor)
+	c.set_value("place", "top", top_mode)
+	c.set_value("place", "walk", walk_enabled)
+	c.save(_place_file())
+
+
+func _load_place() -> void:
+	var c := ConfigFile.new()
+	if c.load(_place_file()) != OK:
+		return
+	floor_y = c.get_value("place", "floor_y", 0.0)
+	has_floor = c.get_value("place", "has_floor", false)
+	_set_layout(c.get_value("place", "top", false))
+	walk_enabled = c.get_value("place", "walk", true)
+	pos.x = clampf(c.get_value("place", "x", pos.x), screen.position.x, screen.end.x - W)
+	if has_floor:  # จอเปลี่ยนขนาด: กันไม่ให้หลุดจอ
+		floor_y = clampf(floor_y, screen.position.y - _sprite_off(), screen.end.y - H)
+	pos.y = _ground()
+	if not walk_enabled:
+		state = "idle"
+
+
+# ---------- กล่องข้อความจากแอปเดแม็ก (เช่น คำแปลเกมจากปุ่ม Ctrl+Alt+T) ----------
+func _post(path: String, data: Dictionary) -> void:
+	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+	if port == "":
+		return
+	var req := HTTPRequest.new()
+	add_child(req)
+	req.request_completed.connect(func(_r, _c, _h, _b): req.queue_free())
+	req.request("http://127.0.0.1:%s%s" % [port, path], ["Content-Type: application/json"],
+		HTTPClient.METHOD_POST, JSON.stringify(data))
+
+
+func _poll_events() -> void:
+	if events_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		return  # ครั้งก่อนยังไม่เสร็จ
+	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+	if port != "":
+		events_http.request("http://127.0.0.1:%s/events" % port)
+
+
+func _on_events(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		return
+	var list = JSON.parse_string(body.get_string_from_utf8())
+	if typeof(list) != TYPE_ARRAY:
+		return
+	for ev in list:
+		var text: String = ev.get("text", "")
+		match ev.get("type", ""):
+			"thinking":
+				talking = true
+				state = "talk"
+				say(text)
+			"translation":
+				talking = false
+				say(text, 10.0 + text.length() * 0.08)
+				state = "idle"
+				timer = 4.0
+				_speak(text)
+
+
+func _wake_brain() -> void:
+	if DisplayServer.get_name() == "headless":
+		return  # ตอนตรวจโค้ดแบบไม่มีหน้าจอ ไม่ต้องไปเปิดแอปจริง
+	var exe := app_dir.path_join("Demak.exe")
+	if FileAccess.file_exists(exe):
+		OS.create_process(exe, [])
+
+
+func _exit_tree() -> void:
+	_save_place()  # จำว่าเดแม็กอยู่ตรงไหนตอนปิด
+	DirAccess.remove_absolute(app_dir.path_join("godot/.pid"))
+
+
+# ---------- คุย ----------
+func say(text: String, seconds := -1.0) -> void:
+	bubble_label.text = text
+	bubble.visible = true
+	bubble_hide_at = (Time.get_ticks_msec() / 1000.0 + seconds) if seconds > 0 else -1.0
+
+
+func open_input() -> void:
+	bubble.visible = false
+	input.visible = true
+	input.text = ""
+	state = "idle"
+	timer = 9999.0
+	get_window().grab_focus()
+	input.grab_focus()
+
+
+func _on_submit(text: String) -> void:
+	input.visible = false
+	text = text.strip_edges()
+	if text == "":
+		timer = 1.0
+		return
+	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+	if port == "":
+		_wake_brain()
+		say("กำลังปลุกสมองอยู่ รอแป๊บนึงแล้วถามใหม่นะครับ", 6.0)
+		timer = 2.0
+		return
+	talking = true
+	state = "talk"
+	say("…กำลังคิด…")
+	var body := JSON.stringify({"text": text, "short": true, "whole": true})
+	http.request("http://127.0.0.1:%s/chat" % port, ["Content-Type: application/json"], HTTPClient.METHOD_POST, body)
+
+
+func _on_reply(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	talking = false
+	var reply := body.get_string_from_utf8()
+	print("[demak] reply result=", result, " code=", code, " len=", reply.length())
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		_wake_brain()
+		reply = "ติดต่อสมองไม่ได้ ผมกำลังเปิดแอปเดแม็กให้ รอแป๊บแล้วถามใหม่นะครับ"
+	reply = clean(reply)
+	say(reply, 7.0 + reply.length() * 0.06)
+	state = "idle"
+	timer = 3.0
+	_speak(reply)
+
+
+# ---------- เสียงพูด (ขอเสียงภาษาไทยจากแอปเดแม็ก แล้วเล่นที่นี่) ----------
+func _speak(text: String) -> void:
+	# พูดทีละท่อน: ขอรายการท่อนก่อน แล้วขอเสียงทีละท่อน ท่อนแรกมาถึงก็เริ่มพูดเลย
+	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+	if port == "" or text == "":
+		return
+	voice_http.cancel_request()
+	parts_http.cancel_request()
+	voice_player.stop()
+	voice_queue.clear()
+	voice_parts = PackedStringArray()
+	voice_next = 0
+	parts_http.request("http://127.0.0.1:%s/speak_parts" % port, ["Content-Type: application/json"],
+		HTTPClient.METHOD_POST, JSON.stringify({"text": text, "if_enabled": true}))
+
+
+func _on_parts(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		return
+	var d = JSON.parse_string(body.get_string_from_utf8())
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	voice_parts = PackedStringArray(d.get("parts", []))
+	voice_next = 0
+	_fetch_next_part()
+
+
+func _fetch_next_part() -> void:
+	if voice_next >= voice_parts.size() or voice_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		return
+	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+	voice_http.request("http://127.0.0.1:%s/speak" % port, ["Content-Type: application/json"],
+		HTTPClient.METHOD_POST, JSON.stringify({"text": voice_parts[voice_next]}))
+	voice_next += 1
+
+
+func _on_voice(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result == HTTPRequest.RESULT_SUCCESS and code == 200 and not body.is_empty():
+		var stream: AudioStream
+		if " ".join(headers).to_lower().contains("audio/mpeg"):
+			var mp3 := AudioStreamMP3.new()  # เสียง AI ของ Edge มาเป็น MP3
+			mp3.data = body
+			stream = mp3
+		else:
+			stream = AudioStreamWAV.load_from_buffer(body)  # เสียง Windows (Pattara) มาเป็น WAV
+		if stream:
+			voice_queue.append(stream)
+	_fetch_next_part.call_deferred()  # ทำเสียงท่อนถัดไปรอไว้ระหว่างพูด
+	if not voice_player.playing:
+		_play_next()
+
+
+func _play_next() -> void:
+	if voice_queue.is_empty():
+		return
+	voice_player.stream = voice_queue.pop_front()
+	voice_player.play()
+	state = "talk"  # ขยับปากตามเสียง
+
+
+func clean(t: String) -> String:
+	var marker := String.chr(0xE000) + "REPLACE" + String.chr(0xE000)  # เดแม็กแก้คำที่หลุดเป็นภาษาจีน: ใช้ฉบับแก้
+	if t.contains(marker):
+		t = t.get_slice(marker, t.get_slice_count(marker) - 1)
+	t = t.get_slice("**แหล่งที่มา**", 0).replace("**", "")
+	var re := RegEx.create_from_string("(?m)^#+\\s*")
+	t = re.sub(t, "", true).strip_edges()
+	return t if t.length() <= 300 else t.substr(0, 300) + "…"
+
+
+# ---------- เมาส์ ----------
+func sprite_rect() -> Rect2:
+	return Rect2(sprite.position - sprite_size / 2.0, sprite_size)
+
+
+func _drop() -> void:
+	# วางตรงไหน อยู่ตรงนั้น (ไม่ตกลงขอบล่างจอ) และจำไว้
+	pressed = false
+	var sprite_top := pos.y + _sprite_off()  # ตัวเดแม็กอยู่ตรงไหนบนจอจริง ๆ
+	# ใกล้ขอบบนจอ: สลับให้ตัวอยู่บนสุดของหน้าต่าง กรอบคำพูดลงไปอยู่ข้างล่าง (หน้าต่างจะได้ไม่ล้นจอด้านบน)
+	_set_layout(sprite_top < screen.position.y + (H - sprite_size.y))
+	floor_y = clampf(sprite_top - _sprite_off(), screen.position.y - _sprite_off(), screen.end.y - H)
+	has_floor = true
+	pos.y = floor_y
+	state = "idle"
+	timer = 3.0
+	_save_place()
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		var mb := e as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed and sprite_rect().has_point(mb.position):
+				pressed = true
+				moved = false
+				drag_start = Vector2(DisplayServer.mouse_get_position())
+				drag_offset = pos - drag_start
+			elif not mb.pressed and pressed:
+				pressed = false
+				if moved:
+					_drop()
+				else:
+					open_input()
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed and sprite_rect().has_point(mb.position):
+			# คลิกขวา = เมนู (หยุดเดิน / คุย / แปลเกม / เก็บร่าง ฯลฯ) แบบเดียวกับเมนูในถาดไอคอน
+			tray_menu.popup(Rect2i(DisplayServer.mouse_get_position(), Vector2i.ZERO))
+	elif e is InputEventKey and e.pressed and (e as InputEventKey).keycode == KEY_ESCAPE and input.visible:
+		input.visible = false
+		timer = 1.0
+
+
+# ---------- ทุกเฟรม ----------
+func _process(d: float) -> void:
+	if sprite == null:
+		return
+	anim_t += d
+	var frame := "stand"
+	# กำลังลาก: ยึดตามตำแหน่งเมาส์จริงทุกเฟรม (ไม่พึ่งเหตุการณ์เมาส์ ลากเร็วแค่ไหนก็ไม่หลุด)
+	if pressed:
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and moved:
+			_drop()
+		else:
+			var m := Vector2(DisplayServer.mouse_get_position())
+			if moved or m.distance_to(drag_start) > 6.0:
+				moved = true
+				state = "held"
+				pos = m + drag_offset
+	var ground := _ground()
+	match state:
+		"walk":
+			pos.x += dir * SPEED * dpi * d
+			if pos.x <= screen.position.x:
+				pos.x = screen.position.x
+				dir = 1
+			elif pos.x >= screen.end.x - W:
+				pos.x = screen.end.x - W
+				dir = -1
+			frame = "walk1" if int(anim_t * 6.0) % 2 == 0 else "walk2"
+			timer -= d
+			if timer <= 0.0:
+				state = "idle"
+				timer = randf_range(2.0, 6.0)
+		"idle":
+			frame = "blink" if fmod(anim_t, 4.0) < 0.15 else "stand"
+			timer -= d
+			if timer <= 0.0 and not talking and not input.visible and walk_enabled:
+				state = "walk"
+				dir = [-1, 1].pick_random()
+				timer = randf_range(3.0, 9.0)
+		"talk":
+			frame = "talk" if int(anim_t * 5.0) % 2 == 0 else "stand"
+		"held":
+			frame = "walk1" if int(anim_t * 10.0) % 2 == 0 else "walk2"  # ดิ้นขาตอนถูกหิ้ว
+		"fall":
+			vel_y += GRAVITY * dpi * d
+			pos.y += vel_y * d
+			frame = "walk1"
+			if pos.y >= ground:
+				pos.y = ground
+				if vel_y > 900.0 * dpi:
+					vel_y = -vel_y * 0.35  # เด้ง!
+				else:
+					state = "talk" if talking else "idle"
+					timer = 1.5
+	if state != "held" and state != "fall":
+		pos.y = ground
+
+	sprite.texture = tex.get(frame, tex["stand"])
+	sprite.flip_h = dir < 0
+	get_window().position = Vector2i(pos)
+
+	if bubble_hide_at > 0.0 and Time.get_ticks_msec() / 1000.0 > bubble_hide_at and not talking:
+		bubble.visible = false
+		bubble_hide_at = -1.0
+	_update_passthrough()
+
+
+func _update_passthrough() -> void:
+	# ให้รับคลิกเฉพาะตัวเดแม็กและกรอบคำพูด ส่วนอื่นคลิกทะลุไปโดนโปรแกรมข้างหลังได้
+	var r := sprite_rect()
+	if pressed:  # กำลังลาก: ให้ทั้งหน้าต่างรับเมาส์ จะได้ไม่หลุด
+		r = Rect2(Vector2.ZERO, Vector2(W, H))
+	for c in [bubble, input]:
+		if c.visible:
+			r = r.merge(c.get_global_rect())
+	if r == last_passthrough:
+		return
+	last_passthrough = r
+	DisplayServer.window_set_mouse_passthrough(PackedVector2Array([
+		r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]))

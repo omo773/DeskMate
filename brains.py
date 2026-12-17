@@ -1,0 +1,281 @@
+"""ระบบเปลี่ยนสมองของเดแม็ก
+
+สมอง = โมเดลที่ใช้คิด สลับได้ตลอด ส่วน "ตัวตน" (ชิปหลัก ความจำ โน้ต) ยังเป็นของเดิมเสมอ
+  builtin:<ชื่อ>  สมองในตัวเดแม็ก (engine.py) ไม่ต้องมี Ollama — ค่าเริ่มต้นของเดแม็กตัวใหม่
+  ollama:<ชื่อ>   โมเดลใน Ollama (ในเครื่อง ฟรี / หรือโมเดลคลาวด์ของ Ollama ที่ชื่อมีคำว่า cloud)
+  claude:<ชื่อ>   Claude ผ่าน Claude API (คิดเงินตามการใช้ จากเครดิตที่เติมไว้ใน console.anthropic.com)
+"""
+
+import json
+import threading
+
+import anthropic
+import ollama
+
+import engine
+
+from chip import APP_DIR
+
+SETTINGS_FILE = APP_DIR / "demak_settings.json"
+SECRETS_FILE = APP_DIR / "demak_secrets.json"  # เก็บรหัส Claude ไว้ในเครื่องนี้เท่านั้น (ไม่อยู่ในไฟล์สำรองชิป)
+DEFAULT_BRAIN = "builtin:qwen3.5-4b"
+BUILTIN_LABEL = "สมองในตัว (qwen3.5 4B)"
+OLLAMA_OPTIONS = {"num_ctx": 8192}
+
+CLAUDE_MODELS = [
+    ("claude-opus-5-5", "Claude Opus 5.5", "ฉลาดที่สุด แพงสุดในสามตัว"),
+    ("claude-sonnet-5-5", "Claude Sonnet 5.5", "ฉลาดและเร็ว ราคากลาง ๆ"),
+    ("claude-haiku-5-5", "Claude Haiku 5.5", "เร็วและถูกที่สุด"),
+]
+# รุ่นที่รองรับ "สมองสำรอง": ถ้า Claude ปฏิเสธจะตอบด้วยเหตุผลด้านความปลอดภัย ระบบของ Anthropic จะลองรุ่นอื่นให้เอง
+FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5"}
+
+
+class BrainError(Exception):
+    """สมองตอบไม่ได้ ข้อความเป็นภาษาไทยไว้โชว์ผู้ใช้"""
+
+
+# ---------- ตั้งค่า ----------
+def _read(path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _write(path, data: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def current() -> str:
+    return _read(SETTINGS_FILE).get("brain", DEFAULT_BRAIN)
+
+
+def set_current(brain_id: str) -> None:
+    s = _read(SETTINGS_FILE)
+    s["brain"] = brain_id
+    _write(SETTINGS_FILE, s)
+
+
+def has_key() -> bool:
+    return bool(_read(SECRETS_FILE).get("anthropic_api_key"))
+
+
+def set_key(key: str) -> None:
+    s = _read(SECRETS_FILE)
+    if key.strip():
+        s["anthropic_api_key"] = key.strip()
+    else:
+        s.pop("anthropic_api_key", None)
+    _write(SECRETS_FILE, s)
+
+
+def label(brain_id: str) -> str:
+    kind, _, name = brain_id.partition(":")
+    if kind == "builtin":
+        return BUILTIN_LABEL
+    if kind == "claude":
+        return next((l for m, l, _ in CLAUDE_MODELS if m == name), name) + " (API)"
+    if kind == "claudecode":
+        return next((l for m, l, _ in CLAUDE_CODE_MODELS if m == name), name)
+    return name
+
+
+# ---------- รายการสมอง ----------
+pulling: dict[str, str] = {}  # โมเดลที่กำลังดาวน์โหลด -> สถานะ
+
+
+def local_brain() -> str:
+    """สมองฟรีในเครื่องที่ใช้ได้ตอนนี้ (ไว้เป็นสมองสำรอง): สมองในตัวถ้าโหลดแล้ว ไม่งั้น qwen ใน Ollama"""
+    return DEFAULT_BRAIN if engine.ready() else "ollama:qwen3.5:4b"
+
+
+def list_brains() -> list[dict]:
+    out = [{
+        "id": DEFAULT_BRAIN,
+        "label": BUILTIN_LABEL,
+        "kind": "local",
+        "note": "อยู่ในตัวเดแม็ก ฟรี ไม่ต้องต่อเน็ต ไม่ต้องมี Ollama · ดูภาพได้" if engine.ready()
+        else "ต้องโหลดสมองก่อน 3.4 GB (ครั้งเดียว)",
+    }]
+    try:
+        for m in ollama.list().models:
+            name = m.model
+            cloud = "cloud" in name
+            out.append({
+                "id": f"ollama:{name}",
+                "label": name,
+                "kind": "cloud" if cloud else "local",
+                "note": "คลาวด์ของ Ollama (ต้องล็อกอิน Ollama + ต่อเน็ต)" if cloud else "ในเครื่อง ฟรี ไม่ต้องต่อเน็ต",
+            })
+    except Exception:
+        pass  # ไม่มี Ollama หรือไม่ได้เปิดไว้: ใช้สมองในตัวแทนได้
+    if claude_code_exe():
+        for alias, name, note in CLAUDE_CODE_MODELS:
+            out.append({"id": f"claudecode:{alias}", "label": name, "kind": "claude", "note": note})
+    for model, name, note in CLAUDE_MODELS:
+        out.append({"id": f"claude:{model}", "label": name + " (API)", "kind": "claude", "note": note + " · จ่ายแยกด้วยคีย์ API"})
+    return out
+
+
+# ---------- Claude ผ่าน Claude Code (ใช้แพ็กเกจรายเดือนของเจ้าของ ไม่ต้องมีคีย์) ----------
+CLAUDE_CODE_MODELS = [
+    ("opus", "Claude Opus (แพ็กเกจรายเดือน)", "ฉลาดที่สุด ใช้โควตาเยอะสุด"),
+    ("sonnet", "Claude Sonnet (แพ็กเกจรายเดือน)", "ฉลาดและเร็ว"),
+    ("haiku", "Claude Haiku (แพ็กเกจรายเดือน)", "เร็วที่สุด ประหยัดโควตาสุด"),
+]
+
+
+def claude_code_exe():
+    import os
+    import shutil
+    from pathlib import Path
+
+    p = Path(os.environ.get("USERPROFILE", "")) / ".local" / "bin" / "claude.exe"
+    if p.is_file():
+        return str(p)
+    return shutil.which("claude")
+
+
+def _claude_code(system, history, model, images=None):
+    """เรียก Claude Code แบบสั่งงานครั้งเดียว (claude -p) ใช้การล็อกอินแพ็กเกจรายเดือนของเจ้าของ
+    ใช้ส่วนตัวเท่านั้น: ถ้าจะแจก/ขายเดแม็กให้คนอื่น ต้องเปลี่ยนไปใช้คีย์ API"""
+    import subprocess
+    import tempfile
+
+    exe = claude_code_exe()
+    if not exe:
+        raise BrainError("ยังไม่ได้ติดตั้ง Claude Code")
+    if images:
+        raise BrainError("สมอง Claude แบบแพ็กเกจรายเดือนยังดูภาพไม่ได้ ใช้ qwen หรือ Claude (API) สำหรับอ่านจอ")
+    # ประวัติแชทล่าสุดเขียนเป็นบทสนทนา แล้วต่อด้วยคำถามล่าสุด
+    turns = history[-8:]
+    convo = "\n\n".join(("เจ้าของ: " if m["role"] == "user" else "คุณ (เดแม็ก): ") + m["content"] for m in turns[:-1])
+    prompt = (f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "") + (turns[-1]["content"] if turns else "")
+    args = [exe, "-p", "--output-format", "text", "--model", model, "--system-prompt", system,
+            "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", ""]
+    with tempfile.TemporaryDirectory() as empty:  # โฟลเดอร์ว่าง: ไม่ให้ไปอ่านไฟล์โปรเจกต์ไหน
+        try:
+            r = subprocess.run(args, input=prompt.encode("utf-8"), capture_output=True, cwd=empty,
+                               timeout=180, creationflags=subprocess.CREATE_NO_WINDOW)
+        except subprocess.TimeoutExpired as e:
+            raise BrainError("Claude Code ตอบช้าเกินไป ลองใหม่อีกครั้ง") from e
+    out = r.stdout.decode("utf-8", "replace").strip()
+    err = r.stderr.decode("utf-8", "replace")
+    if r.returncode != 0 or not out:
+        low = (out + err).lower()
+        if "login" in low or "auth" in low or "/login" in low:
+            raise BrainError("Claude Code ยังไม่ได้ล็อกอิน: เปิด PowerShell แล้วพิมพ์  claude auth login  (ด้วยบัญชีแพ็กเกจรายเดือน)")
+        if "limit" in low or "quota" in low:
+            raise BrainError("โควตาแพ็กเกจ Claude เต็มชั่วคราว รอสักพักแล้วลองใหม่ หรือสลับไปใช้ qwen")
+        raise BrainError(f"Claude Code ตอบไม่ได้: {(err or out).strip()[:200]}")
+    yield out
+
+
+def pull(name: str) -> None:
+    """ดาวน์โหลดโมเดลเข้า Ollama (ทำเบื้องหลัง)"""
+    def work():
+        pulling[name] = "กำลังโหลด…"
+        try:
+            for p in ollama.pull(name, stream=True):
+                if p.total:
+                    pulling[name] = f"กำลังโหลด {int((p.completed or 0) * 100 / p.total)}%"
+            pulling[name] = "เสร็จแล้ว ✅"
+        except Exception as e:
+            pulling[name] = f"โหลดไม่สำเร็จ: {getattr(e, 'error', e)}"
+    threading.Thread(target=work, daemon=True).start()
+
+
+# ---------- คิด ----------
+def stream(system: str, history: list[dict], brain_id: str | None = None, images: list[bytes] | None = None):
+    """ส่งข้อความให้สมองที่เลือก แล้วส่งคำตอบออกมาทีละชิ้น
+    images = รูป (PNG) ที่แนบไปกับข้อความล่าสุด ให้สมองที่มองเห็นได้ดู (เช่น ภาพหน้าจอ)"""
+    brain_id = brain_id or current()
+    kind, _, name = brain_id.partition(":")
+    if kind == "builtin":
+        try:
+            yield from engine.stream(system, history, images)
+        except engine.EngineError as e:
+            raise BrainError(str(e)) from e
+    elif kind == "claude":
+        yield from _claude(system, history, name, images)
+    elif kind == "claudecode":
+        yield from _claude_code(system, history, name, images)
+    else:
+        yield from _ollama(system, history, name or "qwen3.5:4b", images)
+
+
+def _ollama(system, history, model, images=None):
+    messages = [{"role": "system", "content": system}, *[dict(m) for m in history]]
+    if images and len(messages) > 1:
+        messages[-1]["images"] = images
+    try:
+        for chunk in ollama.chat(model=model, messages=messages, stream=True, think=False, options=OLLAMA_OPTIONS):
+            yield chunk.message.content or ""
+    except ollama.ResponseError as e:
+        if e.status_code == 401:
+            raise BrainError("สมองคลาวด์ของ Ollama ต้องล็อกอินก่อน: เปิดแอป Ollama แล้วกด Sign in") from e
+        if e.status_code == 404:
+            raise BrainError(f"ไม่มีโมเดล {model} ในเครื่อง ลองโหลดจากหน้าเลือกสมองก่อน") from e
+        raise BrainError(f"Ollama ตอบกลับว่า: {e.error}") from e
+    except ConnectionError as e:
+        raise BrainError("เชื่อมต่อ Ollama ไม่ได้ เปิดโปรแกรม Ollama ก่อนนะครับ") from e
+
+
+def _claude(system, history, model, images=None):
+    key = _read(SECRETS_FILE).get("anthropic_api_key")
+    # ไม่มีรหัสในแอป: ให้ SDK หาเอง (ตัวแปร ANTHROPIC_API_KEY หรือการล็อกอินด้วย `ant auth login`)
+    client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
+
+    msgs = [{"role": m["role"], "content": m["content"]} for m in history if m["role"] in ("user", "assistant")]
+    while msgs and msgs[0]["role"] != "user":  # ข้อความแรกต้องเป็นของผู้ใช้
+        msgs.pop(0)
+    if images and msgs:
+        import base64
+
+        blocks = [{"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                               "data": base64.b64encode(img).decode()}} for img in images]
+        msgs[-1]["content"] = blocks + [{"type": "text", "text": msgs[-1]["content"]}]
+
+    args = dict(
+        model=model,
+        max_tokens=8000,
+        system=system,
+        messages=msgs,
+        output_config={"effort": "low"},  # คุยเล่น/ถามตอบ: effort ต่ำพอ และตอบเร็ว
+    )
+    try:
+        if model in FALLBACK_MODELS:
+            ctx = client.beta.messages.stream(**args, betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+        else:
+            ctx = client.messages.stream(**args)
+        with ctx as s:
+            for text in s.text_stream:
+                yield text
+            final = s.get_final_message()
+        if final.stop_reason == "refusal":
+            yield "\n\n(Claude ขอไม่ตอบเรื่องนี้)"
+    except anthropic.AuthenticationError as e:
+        raise BrainError("ยังใช้ Claude ไม่ได้: ไม่มีรหัส หรือรหัสไม่ถูกต้อง ใส่รหัสใหม่ในหน้าเลือกสมอง") from e
+    except anthropic.PermissionDeniedError as e:
+        raise BrainError("รหัส Claude นี้ไม่มีสิทธิ์ใช้รุ่นนี้") from e
+    except anthropic.NotFoundError as e:
+        raise BrainError(f"ไม่พบรุ่น {model}") from e
+    except anthropic.RateLimitError as e:
+        raise BrainError("ใช้ Claude ถี่เกินไป รอสักครู่แล้วลองใหม่") from e
+    except anthropic.BadRequestError as e:
+        if "credit" in str(e).lower():
+            raise BrainError("เครดิต Claude หมด: เติมได้ที่ console.anthropic.com หัวข้อ Billing") from e
+        raise BrainError(f"Claude ไม่รับคำขอนี้: {e.message}") from e
+    except anthropic.APIStatusError as e:
+        raise BrainError(f"Claude มีปัญหาชั่วคราว ({e.status_code}) ลองใหม่อีกครั้ง") from e
+    except anthropic.APIConnectionError as e:
+        raise BrainError("ต่ออินเทอร์เน็ตไม่ได้ (สมอง Claude ต้องใช้เน็ต)") from e
+    except anthropic.AnthropicError as e:
+        raise BrainError(f"Claude มีปัญหา: {e}") from e
+    except TypeError as e:  # SDK แจ้งแบบนี้เมื่อไม่มีรหัส/ไม่ได้ล็อกอินเลย
+        if "authentication" not in str(e):
+            raise
+        raise BrainError("ยังใช้ Claude ไม่ได้: ใส่รหัส Claude ในหน้าเลือกสมองก่อน") from e

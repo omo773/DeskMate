@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}}</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b36;
+    --text: #e8eaf0; --muted: #8b93a7; --accent: #7c9cff; --me: #2a3350;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.6 "Leelawadee UI", "Segoe UI", Tahoma, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #b38cff);
+    display: grid; place-items: center; font-weight: 700; color: #0f1115;
+  }
+  header h1 { font-size: 18px; margin: 0; }
+  header .status { font-size: 13px; color: var(--muted); }
+  #voiceBtn { margin-left: auto; filter: grayscale(1); opacity: .6; }
+  #voiceBtn.on { filter: none; opacity: 1; border-color: var(--accent); }
+  #petBtn { filter: grayscale(1); opacity: .75; white-space: nowrap; }
+  #petBtn.on { filter: none; opacity: 1; border-color: var(--accent); }
+  header button {
+    background: none; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px;
+    font: inherit; font-size: 14px; cursor: pointer;
+  }
+  header button:hover { color: var(--text); border-color: var(--muted); }
+
+  #log { flex: 1; overflow-y: auto; padding: 24px 16px; }
+  .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; }
+  .me  { align-self: flex-end; background: var(--me); border-bottom-right-radius: 4px; }
+  .bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .bot.thinking { color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); margin-top: 18vh; }
+  .empty b { color: var(--text); font-size: 22px; display: block; margin-bottom: 4px; }
+  .hello { margin-top: 22px; color: var(--text); }
+  /* ----- แถบโหลดสมองครั้งแรก ----- */
+  #engineBar { background: var(--panel); border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  #engineBar .wrap { max-width: 820px; margin: 0 auto; }
+  #engineBar .track { height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; margin: 8px 0 6px; overflow: hidden; }
+  #engineFill { height: 100%; width: 0; background: var(--accent); transition: width .5s; }
+  #engineBar small { color: var(--muted); display: block; }
+  #engineBar button {
+    margin-top: 8px; background: var(--accent); color: #0f1115; border: 0; border-radius: 10px;
+    padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .hello input {
+    background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; font: inherit; width: min(240px, 60vw);
+  }
+  .hello button {
+    background: var(--accent); color: #0f1115; border: 0; border-radius: 10px;
+    padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  code { background: #0b0d11; padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; }
+  /* กล่องโค้ดตัวอย่าง (```...```) */
+  .codebox { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: #0b0d11; overflow: hidden; }
+  .codebox .lang {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line);
+  }
+  .codebox .lang button {
+    background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .codebox .lang button:hover { color: var(--accent); }
+  .codebox pre { margin: 0; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+  .codebox code { background: none; padding: 0; font-size: 14px; line-height: 1.5; }
+
+  #form { border-top: 1px solid var(--line); background: var(--panel); padding: 14px 16px; }
+  #form .wrap { flex-direction: row; gap: 10px; }
+  textarea {
+    flex: 1; resize: none; max-height: 160px; min-height: 46px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 12px; padding: 11px 14px; font: inherit; outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  #form button {
+    background: var(--accent); color: #0f1115; border: 0; border-radius: 12px;
+    padding: 0 20px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  #form button:disabled { opacity: .45; cursor: default; }
+  .tip { display: block; margin-top: 10px; font-size: 14px; }
+  .msg a { color: var(--accent); text-decoration: underline; cursor: pointer; word-break: break-all; }
+  #form #webBtn {
+    background: var(--bg); border: 1px solid var(--line); color: var(--muted);
+    padding: 0 13px; font-size: 20px; filter: grayscale(1); opacity: .7;
+  }
+  #form #eyeBtn {
+    background: var(--bg); border: 1px solid var(--line); padding: 0 13px; font-size: 20px;
+  }
+  #form #webBtn.on, #form #teachBtn.on { border-color: var(--accent); background: #1e2640; filter: none; opacity: 1; }
+  #form #teachBtn {
+    background: var(--bg); border: 1px solid var(--line); color: var(--muted);
+    padding: 0 13px; font-size: 20px; filter: grayscale(1); opacity: .7;
+  }
+  /* ----- 👍👎 ใต้คำตอบ ----- */
+  .rate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
+  .rate button {
+    background: none; border: 1px solid var(--line); border-radius: 8px; padding: 1px 8px;
+    font-size: 14px; cursor: pointer; filter: grayscale(1); opacity: .5;
+  }
+  .rate button:hover { opacity: .9; }
+  .rate button.on { filter: none; opacity: 1; border-color: var(--accent); }
+  .rate .why { display: flex; gap: 6px; flex-basis: 100%; }
+  .rate .why input {
+    flex: 1; background: var(--bg); color: inherit; border: 1px solid var(--line);
+    border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 14px;
+  }
+  .rate .why button { filter: none; opacity: 1; color: var(--accent); }
+  .rate .thanks { color: var(--muted); font-size: 13px; align-self: center; }
+
+  /* ----- แผงสมองที่ 2 ----- */
+  #shade { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100%);
+    background: var(--panel); border-left: 1px solid var(--line);
+    transform: translateX(100%); transition: transform .2s ease;
+    display: flex; flex-direction: column;
+  }
+  body.brain-open #shade, body.chip-open #shade { display: block; }
+  body.brain-open #drawer, body.chip-open #chipDrawer { transform: none; }
+  .drawer .top { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .drawer .top h2 { font-size: 17px; margin: 0; flex: 1; }
+  .drawer .top button { background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; }
+  .drawer .body { flex: 1; overflow-y: auto; padding: 16px 18px; }
+  .drawer h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 18px 0 8px; letter-spacing: .03em; }
+  .drawer h3:first-child { margin-top: 0; }
+  .addnote { display: flex; gap: 8px; }
+  .addnote input {
+    flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 15px; outline: none;
+  }
+  .addnote input:focus { border-color: var(--accent); }
+  .addnote button, .ghost {
+    background: var(--accent); color: #0f1115; border: 0; border-radius: 10px;
+    padding: 0 14px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .ghost { background: none; color: var(--accent); border: 1px solid var(--line); padding: 7px 12px; }
+  .note {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 36px 9px 12px; margin-bottom: 8px; position: relative; white-space: pre-wrap;
+    font-size: 15px;
+  }
+  .note small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .note button {
+    position: absolute; top: 6px; right: 6px; background: none; border: 0;
+    color: var(--muted); font-size: 18px; cursor: pointer; line-height: 1;
+  }
+  .note button:hover { color: #ff7b7b; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .file { font-size: 14px; padding: 4px 0; color: var(--text); }
+  #chipText {
+    width: 100%; min-height: 46vh; max-height: none; resize: vertical;
+    font: 14px/1.55 "Leelawadee UI", Consolas, monospace; padding: 12px;
+  }
+  #brainPick { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
+  .brain {
+    display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+  }
+  .brain.on { border-color: var(--accent); background: #1e2640; }
+  .brain b { display: block; font-size: 15px; }
+  .brain small { color: var(--muted); font-size: 13px; }
+  .brain .tag { font-size: 18px; line-height: 1.3; }
+  body.model-open #shade { display: block; }
+  body.model-open #modelDrawer { transform: none; }
+  .sees {
+    white-space: pre-wrap; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px;
+    padding: 10px 12px; font: 13px/1.6 "Leelawadee UI", sans-serif; color: var(--muted); margin: 0;
+  }
+  .pick {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 10px; font: inherit; font-size: 15px;
+  }
+  .chiprow { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .solid {
+    background: var(--accent); color: #0f1115; border: 0; border-radius: 10px;
+    padding: 8px 16px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+</style>
+<!-- ธีมที่ผู้ใช้แต่งเอง (โฟลเดอร์ theme) มาทีหลังสุด จึงทับสีเดิมได้ -->
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<header>
+  <div class="avatar">ด</div>
+  <div>
+    <h1>{{NAME}}</h1>
+    <div class="status"><span id="status">พร้อมคุย</span> · <a id="brainPick" title="เปลี่ยนสมอง">🧩 <span id="brainName">…</span></a></div>
+  </div>
+  <button id="voiceBtn" title="เสียงพูดของเดแม็ก">🔊</button>
+  <button id="petBtn" title="เรียก/เก็บเดแม็กตัวเดินบนหน้าจอ">🤖</button>
+  <button id="chipBtn" title="ชิปหลัก: ตัวตนของเดแม็ก (ชื่อ นิสัย กฎ) + สำรองชิป">🔌</button>
+  <button id="brainBtn" title="สมองที่ 2: โน้ตและไฟล์บทเรียนที่เดแม็กจำไว้">🧠</button>
+  <button id="reset" title="ล้างบทสนทนา (โน้ตในสมองที่ 2 ไม่หาย)">ล้างแชท</button>
+</header>
+<div id="engineBar" hidden>
+  <div class="wrap">
+    <b>🧠 กำลังโหลดสมองของ{{NAME}}</b> <span id="engineText">กำลังเริ่ม…</span>
+    <div class="track"><div id="engineFill"></div></div>
+    <small>โหลดครั้งเดียว ประมาณ 3.4 GB ปิดแอประหว่างโหลดได้ เปิดใหม่จะโหลดต่อจากเดิม
+      หลังโหลดเสร็จ ใช้ได้โดยไม่ต้องต่อเน็ต</small>
+    <button type="button" id="engineRetry" hidden>ลองโหลดใหม่</button>
+  </div>
+</div>
+
+<div id="shade"></div>
+<aside id="drawer" class="drawer" aria-label="สมองที่ 2">
+  <div class="top"><h2>🧠 สมองที่ 2</h2><button id="closeBrain" title="ปิด">×</button></div>
+  <div class="body">
+    <h3>จดโน้ตใหม่</h3>
+    <form class="addnote" id="addForm">
+      <input id="noteInput" placeholder="เช่น สอบฟิสิกส์วันศุกร์ 9 โมง">
+      <button>จด</button>
+    </form>
+    <p class="muted">หรือพิมพ์ในแชทว่า "จำไว้ว่า ..." ก็ได้</p>
+
+    <h3 id="notesTitle">โน้ต</h3>
+    <div id="notesList"></div>
+
+    <h3>ไฟล์บทเรียน (.txt / .md / .pdf)</h3>
+    <div id="filesList"></div>
+    <p class="muted">วางไฟล์สรุปไว้ในโฟลเดอร์ notes แล้วถามเดแม็กได้เลย</p>
+    <button class="ghost" id="openFolder">📂 เปิดโฟลเดอร์ notes</button>
+  </div>
+</aside>
+
+<aside id="chipDrawer" class="drawer" aria-label="ชิปหลัก">
+  <div class="top"><h2>🔌 ชิปหลัก</h2><button id="closeChip" title="ปิด">×</button></div>
+  <div class="body">
+    <p class="muted" style="margin-top:0">
+      ชิปนี้คือ "ตัวตน" ของ{{NAME}} เหมือนชิปของ Baymax ร่างหรือสมองเปลี่ยนได้
+      แต่ถ้าชิปยังอยู่ ก็ยังเป็นตัวเดิม แก้ได้ตามใจ แล้วกดบันทึก มีผลกับข้อความถัดไปทันที
+    </p>
+    <textarea id="chipText" spellcheck="false"></textarea>
+    <div class="chiprow">
+      <button class="solid" id="saveChip">💾 บันทึกชิป</button>
+      <span class="muted" id="chipStatus"></span>
+    </div>
+
+    <h3>👁️ สิ่งที่{{NAME}}อ่านจากชิปจริง ๆ</h3>
+    <p class="muted">บรรทัดที่ขึ้นต้นด้วย # จะไม่อยู่ในนี้ ถ้าเรื่องที่เขียนไม่โผล่ตรงนี้ แปลว่า{{NAME}}ไม่เห็น</p>
+    <pre id="chipSees" class="sees"></pre>
+
+    <h3>👍👎 คะแนนที่ให้คำตอบไว้</h3>
+    <p class="muted">{{NAME}}อ่านคะแนนล่าสุดก่อนตอบทุกครั้ง แล้วปรับวิธีตอบตาม (ไม่ชอบ 6 อันล่าสุด ชอบ 4 อันล่าสุด)
+      กด × เพื่อให้ลืมคะแนนนั้น</p>
+    <div id="rateList"></div>
+
+    <h3>สำรองชิป</h3>
+    <p class="muted">เก็บชิป ความจำ โน้ต ไฟล์บทเรียน และรูปตัวเดิน ไว้ในไฟล์ .zip ไฟล์เดียว
+      แล้วก๊อปไปเก็บใน OneDrive หรือแฟลชไดรฟ์ ถ้าเครื่องพัง เดแม็กก็ไม่หาย</p>
+    <button class="ghost" id="backupBtn">📦 สำรองชิปตอนนี้</button>
+    <p class="muted" id="backupStatus"></p>
+  </div>
+</aside>
+
+<aside id="modelDrawer" class="drawer" aria-label="เลือกสมอง">
+  <div class="top"><h2>🧩 เลือกสมอง</h2><button id="closeModel" title="ปิด">×</button></div>
+  <div class="body">
+    <p class="muted" style="margin-top:0">สมองคือตัวคิด เปลี่ยนได้ตลอด ส่วนชิป ความจำ และโน้ต ยังเป็นของ{{NAME}}เหมือนเดิม</p>
+    <div id="brainList"></div>
+
+    <h3>🔊 เสียงของ{{NAME}}</h3>
+    <div class="addnote">
+      <select id="voicePick" class="pick"></select>
+      <button id="voiceTest" type="button">ลองฟัง</button>
+    </div>
+    <p class="muted" id="voiceStatus">เลือกแล้วจะได้ยินเสียงตัวอย่างทันที · เสียงที่ต้องต่อเน็ต ถ้าเน็ตหลุดหรือบริการไม่ตอบ จะใช้เสียง Windows แทนให้เอง</p>
+
+    <h3>🎮 สมองสำหรับแปลเกม (Ctrl+Alt+T)</h3>
+    <select id="transBrain" class="pick"></select>
+    <p class="muted">กด Ctrl+Alt+T ตอนเล่นเกม แล้ว{{NAME}}จะอ่านภาษาอังกฤษบนจอ แปลแล้วบอกในกรอบคำพูด
+      แก้คำแปลศัพท์เกมได้ในไฟล์ game_dictionary.txt</p>
+
+    <h3>ร่างของ{{NAME}}บนหน้าจอ (ปุ่ม 🤖)</h3>
+    <div id="bodyList"></div>
+
+    <h3>รหัส Claude (สำหรับสมอง Claude)</h3>
+    <p class="muted">สมัครและเติมเครดิตที่ console.anthropic.com (คนละบัญชีกับแพ็กเกจ Claude รายเดือน)
+      แล้วสร้าง API key มาใส่ตรงนี้ รหัสเก็บไว้ในเครื่องนี้เท่านั้น ห้ามให้ใครเห็น</p>
+    <div class="addnote">
+      <input id="keyInput" type="password" placeholder="sk-ant-..." autocomplete="off">
+      <button id="saveKey">บันทึก</button>
+    </div>
+    <p class="muted" id="keyStatus"></p>
+
+    <h3>เพิ่มสมองจาก Ollama</h3>
+    <p class="muted">พิมพ์ชื่อโมเดลแล้วกดโหลด สมองคลาวด์ของ Ollama (ชื่อมีคำว่า cloud) ต้องเปิดแอป Ollama แล้ว Sign in ก่อน
+      ดูรายชื่อได้ที่ <a href="https://ollama.com/search?c=cloud">ollama.com/search?c=cloud</a></p>
+    <div class="addnote">
+      <input id="pullInput" placeholder="ชื่อโมเดล">
+      <button id="pullBtn">โหลด</button>
+    </div>
+    <p class="muted" id="pullStatus"></p>
+  </div>
+</aside>
+
+<main id="log"><div class="wrap" id="msgs"></div></main>
+
+<form id="form">
+  <div class="wrap">
+    <button type="button" id="webBtn" aria-label="โหมดค้นเน็ต">🌐</button>
+    <button type="button" id="teachBtn" aria-label="โหมดครูทำเกม">🎓</button>
+    <button type="button" id="eyeBtn" title="👁️ อ่านจอ: เดแม็กดูหน้าจอแล้วตอบ (พิมพ์คำถามก่อนกดก็ได้ เช่น &quot;แปลให้หน่อย&quot;)">👁️</button>
+    <textarea id="input" rows="1" placeholder="พิมพ์ข้อความถึง{{NAME}}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" autofocus></textarea>
+    <button id="send">ส่ง</button>
+  </div>
+</form>
+
+<script>
+const msgs = document.getElementById("msgs");
+const log = document.getElementById("log");
+const input = document.getElementById("input");
+const send = document.getElementById("send");
+const statusEl = document.getElementById("status");
+const NAME = "{{NAME}}";
+
+// แปลง markdown แบบง่าย: **ตัวหนา**, `โค้ด`, [ลิงก์](url), ```กล่องโค้ด``` (escape HTML ก่อนเสมอ)
+const escHtml = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function render(text) {
+  // แยกกล่องโค้ด ```ภาษา ... ``` ออกมาก่อน จะได้ไม่โดนแปลง # หรือ * ข้างในโค้ด
+  // (ระหว่างที่เดแม็กยังพิมพ์ไม่จบ กล่องที่ยังไม่ปิดก็แสดงเป็นกล่องไปก่อน)
+  const parts = text.split(/```/);
+  return parts.map((part, i) => {
+    if (i % 2 === 0) return renderText(part);
+    const m = part.match(/^([\w#+.-]*)[ \t]*\n?([\s\S]*)$/);
+    const lang = m[1] || "โค้ด";
+    const code = m[2].replace(/\n+$/, "");
+    return `<div class="codebox"><div class="lang">${escHtml(lang)}<button type="button" class="copy">คัดลอก</button></div>`
+      + `<pre><code>${escHtml(code)}</code></pre></div>`;
+  }).join("").replace(/(<\/div>)\n+/g, "$1").replace(/\n+(<div class="codebox">)/g, "$1");
+}
+function renderText(text) {
+  const esc = escHtml(text);
+  return esc
+    .replace(/^#{1,6}\s*(.+)$/gm, "<b>$1</b>")      // ### หัวข้อ -> ตัวหนา
+    .replace(/^\s*[*-]\s+/gm, "• ")                  // * รายการ -> •
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" title="$2">$1</a>')
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+// ปุ่ม "คัดลอก" บนกล่องโค้ด
+document.addEventListener("click", async e => {
+  const b = e.target.closest(".codebox .copy");
+  if (!b) return;
+  const code = b.closest(".codebox").querySelector("code").textContent;
+  let ok = false;
+  try { await navigator.clipboard.writeText(code); ok = true; } catch {}
+  if (!ok) {  // หน้าเว็บคัดลอกเองไม่ได้: ให้แอปใส่คลิปบอร์ดให้แทน
+    try { ok = (await post("/copy", { text: code })).ok; } catch {}
+  }
+  b.textContent = ok ? "คัดลอกแล้ว ✓" : "คัดลอกไม่ได้";
+  setTimeout(() => { b.textContent = "คัดลอก"; }, 1500);
+});
+
+// กดลิงก์ -> เปิดในเบราว์เซอร์ปกติ ไม่เปิดทับหน้าแชท
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href^='http']");
+  if (!a) return;
+  e.preventDefault();
+  fetch("/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: a.href }) });
+});
+
+// ปุ่ม 🌐 = โหมดค้นเน็ต (จำค่าไว้ แม้ปิดแอป)
+const webBtn = document.getElementById("webBtn");
+let webMode = localStorage.getItem("demak-web") === "1";
+function paintWeb() {
+  webBtn.classList.toggle("on", webMode);
+  webBtn.title = webMode ? "โหมดค้นเน็ต: เปิด (ทุกข้อความจะค้นเน็ตก่อนตอบ)" : "โหมดค้นเน็ต: ปิด (กดเพื่อเปิด)";
+  input.placeholder = webMode ? "🌐 ถามอะไรก็ได้ เดี๋ยวเดแม็กค้นเน็ตให้…" : `พิมพ์ข้อความถึง${NAME}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)`;
+}
+webBtn.addEventListener("click", () => {
+  webMode = !webMode;
+  localStorage.setItem("demak-web", webMode ? "1" : "0");
+  paintWeb();
+  input.focus();
+});
+paintWeb();
+
+// ปุ่ม 🎓 = โหมดครูทำเกม: เดแม็กจะใบ้และสอน ไม่เขียนโค้ดให้ทั้งหมด (ใช้กับร่างหุ่นด้วย)
+const teachBtn = document.getElementById("teachBtn");
+let teachOn = false;
+function paintTeach() {
+  teachBtn.classList.toggle("on", teachOn);
+  teachBtn.title = teachOn
+    ? "โหมดครูทำเกม: เปิด (เดแม็กจะใบ้และสอน ไม่เขียนโค้ดให้ทั้งหมด) กดเพื่อปิด"
+    : "โหมดครูทำเกม: ปิด (กดเพื่อให้เดแม็กเป็นครู สอนให้คุณเขียนเกมเอง)";
+}
+fetch("/teach").then(r => r.json()).then(d => { teachOn = d.on; paintTeach(); }).catch(() => {});
+teachBtn.addEventListener("click", async () => {
+  teachOn = !teachOn; paintTeach();
+  await post("/teach", { on: teachOn });
+  input.focus();
+});
+
+function showEmpty() {
+  msgs.innerHTML = `<div class="empty"><b>สวัสดีครับ ผม${NAME}</b>พิมพ์อะไรก็ได้ด้านล่างเพื่อเริ่มคุย`
+    + `<span class="tip">💡 พิมพ์ "จำไว้ว่า ..." ให้ผมจด แล้วถามผมทีหลังได้เลย</span></div>`;
+  askOwner();
+}
+
+// เปิดครั้งแรก (ชิปยังไม่รู้จักเจ้าของ): ถามชื่อเล่นก่อน จะได้เรียกถูก
+async function askOwner() {
+  let c;
+  try { c = await fetch("/chip").then(r => r.json()); } catch { return; }
+  const box = msgs.querySelector(".empty");
+  if (c.owner_known || !box || box.querySelector(".hello")) return;
+  const f = document.createElement("form");
+  f.className = "hello";
+  f.innerHTML = `<p>ยินดีที่ได้รู้จักครับ 😊 ผมควรเรียกคุณว่าอะไรดี?</p>`
+    + `<input placeholder="ชื่อเล่นของคุณ" maxlength="40"> <button type="submit">บอก${esc(NAME)}</button>`;
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = f.querySelector("input").value.trim();
+    if (!name) return;
+    await post("/owner", { name });
+    f.innerHTML = `<p>ยินดีที่ได้รู้จักครับคุณ${esc(name)} ผมจำไว้ในชิปแล้ว (เล่าเรื่องตัวเองเพิ่มได้ที่ปุ่ม 🔌)</p>`;
+    input.focus();
+  });
+  box.appendChild(f);
+  f.querySelector("input").focus();
+}
+
+function add(role, text) {
+  msgs.querySelector(".empty")?.remove();
+  const div = document.createElement("div");
+  div.className = "msg " + (role === "user" ? "me" : "bot");
+  div.innerHTML = render(text);
+  msgs.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+// ----- บทสนทนาให้ตรงกับร่างหุ่น -----
+// ร่างหุ่น (Godot / ตัวเดิน) คุยแล้วบันทึกลงความจำเดียวกัน หน้านี้จึงคอยเช็กทุก 3 วินาที ถ้ามีข้อความใหม่ก็แสดงตาม
+let histKey = "", syncing = false;
+const keyOf = h => h.length + "|" + (h.length ? h[h.length - 1].content : "");
+async function showHistory(h) {
+  histKey = keyOf(h);
+  await loadRatings();
+  msgs.innerHTML = "";
+  if (!h.length) return showEmpty();
+  let q = "";
+  h.forEach(m => {
+    const div = add(m.role, m.content);
+    if (m.role === "user") q = m.content;
+    else attachRate(div, q, m.content);
+  });
+}
+async function loadHistory() {
+  await showHistory(await fetch("/history").then(r => r.json()));
+}
+
+// ----- 👍👎 ให้คะแนนคำตอบ (เดแม็กจะเรียนรู้ว่าชอบแบบไหน) -----
+let ratings = new Map();  // คำตอบ -> true (ชอบ) / false (ไม่ชอบ)
+async function loadRatings() {
+  try { ratings = new Map((await fetch("/feedback").then(r => r.json())).map(f => [f.answer, f.good])); } catch {}
+}
+function rateAnswer(question, answer, good, why = "") {
+  if (good === null) ratings.delete(answer.trim()); else ratings.set(answer.trim(), good);
+  return post("/feedback", { question, answer, good, why });
+}
+function attachRate(div, question, answer) {
+  if (!answer.trim() || answer.startsWith("📝")) return;  // ข้อความ "จดแล้ว" ไม่ต้องให้คะแนน
+  const row = document.createElement("div");
+  row.className = "rate";
+  row.innerHTML = `<button type="button" class="up" title="ชอบคำตอบนี้">👍</button>`
+    + `<button type="button" class="down" title="ไม่ชอบคำตอบนี้">👎</button>`;
+  const up = row.querySelector(".up"), down = row.querySelector(".down");
+  const paint = () => {
+    const g = ratings.get(answer.trim());
+    up.classList.toggle("on", g === true);
+    down.classList.toggle("on", g === false);
+  };
+  const say = text => {
+    row.querySelector(".thanks")?.remove();
+    row.querySelector(".why")?.remove();
+    if (!text) return;
+    const t = document.createElement("span");
+    t.className = "thanks"; t.textContent = text;
+    row.appendChild(t);
+  };
+  up.addEventListener("click", async () => {
+    const was = ratings.get(answer.trim()) === true;
+    await rateAnswer(question, answer, was ? null : true);
+    paint(); say(was ? "" : "ขอบคุณครับ จะตอบแบบนี้อีก");
+  });
+  down.addEventListener("click", async () => {
+    if (ratings.get(answer.trim()) === false) {
+      await rateAnswer(question, answer, null); paint(); say(""); return;
+    }
+    await rateAnswer(question, answer, false);
+    paint(); say("");
+    // ถามเหตุผล (ไม่ใส่ก็ได้) จะได้รู้ว่าต้องแก้ตรงไหน
+    const why = document.createElement("form");
+    why.className = "why";
+    why.innerHTML = `<input placeholder="ไม่ชอบตรงไหนครับ? เช่น ยาวไป ไม่ตรงคำถาม (ไม่ใส่ก็ได้)" maxlength="200">`
+      + `<button type="submit">บอก</button>`;
+    why.addEventListener("submit", async e => {
+      e.preventDefault();
+      const text = why.querySelector("input").value.trim();
+      if (text) await rateAnswer(question, answer, false, text);
+      say(text ? "ขอบคุณครับ จะปรับตามนี้" : "รับทราบครับ");
+    });
+    row.appendChild(why);
+    why.querySelector("input").focus();
+  });
+  paint();
+  div.appendChild(row);
+}
+async function syncHistory() {
+  if (syncing || send.disabled) return;  // กำลังคุยในหน้านี้อยู่ ไม่ต้องเช็ก
+  syncing = true;
+  try {
+    const h = await fetch("/history").then(r => r.json());
+    if (!send.disabled && keyOf(h) !== histKey) await showHistory(h);
+  } catch {}
+  syncing = false;
+}
+
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text || send.disabled) return;
+  input.value = ""; autosize();
+  add("user", text);
+  const bot = add("assistant", "กำลังคิด…");
+  bot.classList.add("thinking");
+  send.disabled = true;
+  statusEl.textContent = "กำลังพิมพ์…";
+
+  let reply = "";
+  try {
+    const res = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, web: webMode }),
+    });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      reply += dec.decode(value, { stream: true });
+      // เดแม็กแก้คำที่หลุดเป็นภาษาจีน: ใช้ข้อความฉบับแก้แทนของเดิม
+      if (reply.includes("REPLACE")) reply = reply.split("REPLACE").pop();
+      bot.classList.remove("thinking");
+      bot.innerHTML = render(reply);
+      log.scrollTop = log.scrollHeight;
+    }
+  } catch (e) {
+    reply += "\n[เชื่อมต่อเดแม็กไม่ได้ — ยังเปิด demak_web.py อยู่ไหม?]";
+    bot.innerHTML = render(reply);
+  }
+  send.disabled = false;
+  statusEl.textContent = "พร้อมคุย";
+  if (!/^\[/.test(reply.trim()) && !reply.includes("[เชื่อมต่อเดแม็กไม่ได้")) attachRate(bot, text, reply);
+  fetch("/history").then(r => r.json()).then(h => { histKey = keyOf(h); }).catch(() => {});  // จำว่าเห็นข้อความนี้แล้ว
+  speak(reply.replace(/^🔎[^\n]*\n+/, ""));  // พูดคำตอบ (ข้ามบรรทัด "ค้นเน็ต: ...")
+  input.focus();
+}
+
+function autosize() {
+  input.style.height = "auto";
+  input.style.height = input.scrollHeight + "px";
+}
+
+document.getElementById("form").addEventListener("submit", e => { e.preventDefault(); sendMessage(); });
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
+});
+// ----- ปุ่ม 👁️ อ่านจอ (ความสามารถเสริม) -----
+document.getElementById("eyeBtn").addEventListener("click", () => {
+  if (send.disabled) return;
+  input.value = ("อ่านจอ " + input.value).trim();  // ขึ้นต้นด้วย "อ่านจอ" = ให้เดแม็กดูหน้าจอก่อนตอบ
+  sendMessage();
+});
+
+// ----- ปุ่ม 🔊 เสียงพูด (เสียงภาษาไทยของ Windows) -----
+const voiceBtn = document.getElementById("voiceBtn");
+let voiceOn = true;
+let audio = null;
+function paintVoice() {
+  voiceBtn.classList.toggle("on", voiceOn);
+  voiceBtn.title = voiceOn ? "เดแม็กพูดออกเสียงอยู่ (กดเพื่อปิดเสียง)" : "ปิดเสียงอยู่ (กดเพื่อให้เดแม็กพูด)";
+}
+fetch("/voice").then(r => r.json()).then(d => { voiceOn = d.on; paintVoice(); });
+voiceBtn.addEventListener("click", async () => {
+  voiceOn = !voiceOn; paintVoice();
+  if (!voiceOn) { speakToken++; if (audio) audio.pause(); }
+  await fetch("/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: voiceOn }) });
+});
+// พูดทีละท่อน: ทำเสียงท่อนแรก (สั้น) เสร็จก็เริ่มพูดเลย ระหว่างพูดค่อยทำเสียงท่อนถัดไปรอไว้
+let speakToken = 0;
+async function fetchPart(text) {
+  try {
+    const r = await fetch("/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    return r.status === 200 ? await r.blob() : null;
+  } catch { return null; }
+}
+function playBlob(blob, token) {
+  return new Promise(resolve => {
+    if (token !== speakToken) return resolve();
+    if (audio) audio.pause();
+    audio = new Audio(URL.createObjectURL(blob));
+    audio.onended = audio.onpause = audio.onerror = () => resolve();
+    audio.play().catch(resolve);
+  });
+}
+async function speak(text) {
+  if (!voiceOn || !text.trim()) return;
+  const token = ++speakToken;  // ถ้ามีคำตอบใหม่มา ให้หยุดอ่านอันเก่า
+  if (audio) audio.pause();
+  let parts = [];
+  try {
+    parts = (await fetch("/speak_parts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }).then(r => r.json())).parts;
+  } catch { return; }
+  let next = parts.length ? fetchPart(parts[0]) : null;
+  for (let i = 0; i < parts.length; i++) {
+    const blob = await next;
+    if (token !== speakToken) return;
+    next = i + 1 < parts.length ? fetchPart(parts[i + 1]) : null;  // ทำท่อนถัดไปรอไว้ระหว่างพูด
+    if (blob) await playBlob(blob, token);
+  }
+}
+
+// ----- ปุ่ม 🤖 เดแม็กตัวเดิน -----
+const petBtn = document.getElementById("petBtn");
+let petOn = false;
+function paintPet() {
+  petBtn.classList.toggle("on", petOn);
+  petBtn.textContent = petOn ? "🤖 ปิดร่าง" : "🤖 เปิดร่าง";
+  petBtn.title = (petOn ? "ร่างเดแม็กออกมาอยู่ กดเพื่อเก็บ" : "กดเพื่อเรียกร่างเดแม็กออกมาบนจอ") + " (ปุ่มลัด Ctrl+Alt+D)";
+}
+async function syncPet() {
+  try { petOn = (await fetch("/pet").then(r => r.json())).running; paintPet(); } catch {}
+}
+petBtn.addEventListener("click", async () => {
+  petOn = !petOn; paintPet();
+  await fetch("/pet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: petOn }) });
+  setTimeout(syncPet, 2500);
+});
+syncPet();
+setInterval(syncPet, 4000);  // เผื่อเก็บตัวเดินจากเมนูของมันเอง ปุ่มจะได้อัปเดตตาม
+
+// ----- 🧩 เลือกสมอง -----
+const ICON = { local: "💻", cloud: "☁️", claude: "✳️" };
+const post = (url, data) => fetch(url, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}),
+}).then(r => r.json());
+
+async function loadBrains() {
+  const d = await fetch("/brains").then(r => r.json());
+  document.getElementById("brainName").textContent = d.current_label;
+  document.getElementById("brainList").innerHTML = d.brains.map(b => `
+    <div class="brain ${b.id === d.current ? "on" : ""}" data-id="${esc(b.id)}">
+      <span class="tag">${ICON[b.kind] || "🧠"}</span>
+      <span><b>${esc(b.label)}</b><small>${esc(b.note)}${b.kind === "claude" && !d.has_key ? " · ต้องใส่รหัสก่อน" : ""}</small></span>
+    </div>`).join("");
+  document.getElementById("keyStatus").textContent = d.has_key ? "✅ มีรหัสแล้ว (ใส่ใหม่เพื่อเปลี่ยน, ปล่อยว่างแล้วกดบันทึกเพื่อลบ)" : "ยังไม่มีรหัส";
+  document.getElementById("transBrain").innerHTML = d.brains.map(b =>
+    `<option value="${esc(b.id)}" ${b.id === d.translate_brain ? "selected" : ""}>${ICON[b.kind] || ""} ${esc(b.label)}</option>`).join("");
+  const pet = await fetch("/pet").then(r => r.json());
+  const bodies = [
+    { id: "godot", icon: "🎮", label: "ร่าง Godot", note: pet.godot ? "ฟิสิกส์ ลากแล้วโยนได้ (แนะนำ)" : "ไม่เจอโปรแกรม Godot ในเครื่อง" },
+    { id: "python", icon: "🐍", label: "ตัวเดินแบบเดิม", note: "เบาที่สุด" },
+  ];
+  document.getElementById("bodyList").innerHTML = bodies.map(b => `
+    <div class="brain body ${b.id === pet.body ? "on" : ""}" data-body="${b.id}">
+      <span class="tag">${b.icon}</span><span><b>${b.label}</b><small>${b.note}</small></span>
+    </div>`).join("");
+  const p = Object.entries(d.pulling || {}).map(([n, s]) => `${n}: ${s}`).join(" · ");
+  document.getElementById("pullStatus").textContent = p;
+  return d;
+}
+function openModel() { document.body.classList.add("model-open"); loadBrains(); }
+function closeModel() { document.body.classList.remove("model-open"); input.focus(); }
+document.getElementById("brainPick").addEventListener("click", openModel);
+document.getElementById("closeModel").addEventListener("click", closeModel);
+document.getElementById("brainList").addEventListener("click", async e => {
+  const el = e.target.closest(".brain");
+  if (!el) return;
+  await post("/brains", { id: el.dataset.id });
+  loadBrains();
+  checkEngine(false);  // เลือกสมองในตัวที่ยังไม่ได้โหลด: โชว์แถบโหลด
+});
+// ----- เลือกเสียง -----
+async function loadVoices() {
+  const v = await fetch("/voice").then(r => r.json());
+  document.getElementById("voicePick").innerHTML = v.voices.map(x =>
+    `<option value="${esc(x.id)}" ${x.id === v.voice ? "selected" : ""}>${esc(x.label)}</option>`).join("");
+}
+document.getElementById("brainPick").addEventListener("click", loadVoices);
+async function testVoice() {
+  // เล่นเสียงตัวอย่าง และบอกตรง ๆ ถ้าเสียงที่เลือกใช้ไม่ได้ (แอปจะใช้เสียงภัทรแทน)
+  const pick = document.getElementById("voicePick");
+  const status = document.getElementById("voiceStatus");
+  const name = pick.options[pick.selectedIndex].text.split(" (")[0];
+  status.textContent = `⏳ กำลังทำเสียง${name}...`;
+  try {
+    const r = await fetch("/speak", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: `สวัสดีครับ ผม${NAME} เสียงนี้เป็นยังไงบ้างครับ`, voice: pick.value }) });
+    if (r.status !== 200) { status.textContent = "❌ ทำเสียงไม่ได้ ลองใหม่อีกครั้ง"; return; }
+    const fellBack = pick.value !== "pattara" && !(r.headers.get("Content-Type") || "").includes("mpeg");
+    status.textContent = fellBack
+      ? `⚠️ เสียง${name}ใช้ไม่ได้ตอนนี้ (เน็ตหลุดหรือบริการไม่ตอบ) เลยใช้เสียงภัทรแทนไปก่อน ลองใหม่ทีหลังได้`
+      : `✅ ตอนนี้ใช้เสียง${name}`;
+    if (audio) audio.pause();
+    audio = new Audio(URL.createObjectURL(await r.blob()));
+    audio.play();
+  } catch { status.textContent = "❌ ทำเสียงไม่ได้ ลองใหม่อีกครั้ง"; }
+}
+document.getElementById("voicePick").addEventListener("change", async e => {
+  await post("/voice_name", { voice: e.target.value });
+  testVoice();
+});
+document.getElementById("voiceTest").addEventListener("click", testVoice);
+document.getElementById("transBrain").addEventListener("change", e => post("/translate_brain", { id: e.target.value }));
+document.getElementById("bodyList").addEventListener("click", async e => {
+  const el = e.target.closest(".body");
+  if (!el) return;
+  await post("/body", { body: el.dataset.body });
+  loadBrains();
+  setTimeout(syncPet, 2500);
+});
+document.getElementById("saveKey").addEventListener("click", async () => {
+  const box = document.getElementById("keyInput");
+  await post("/brains/key", { key: box.value });
+  box.value = "";
+  loadBrains();
+});
+document.getElementById("pullBtn").addEventListener("click", async () => {
+  const box = document.getElementById("pullInput");
+  if (!box.value.trim()) return;
+  await post("/brains/pull", { name: box.value.trim() });
+  box.value = "";
+  const timer = setInterval(async () => {
+    const d = await loadBrains();
+    if (!Object.values(d.pulling || {}).some(s => s.startsWith("กำลัง"))) clearInterval(timer);
+  }, 2000);
+});
+
+loadBrains();  // โชว์ชื่อสมองที่ใช้อยู่ใต้ชื่อเดแม็ก
+
+// ----- 🧠 สมองในตัว: เปิดครั้งแรกโหลดสมองเอง แล้วโชว์ความคืบหน้า -----
+const engineBar = document.getElementById("engineBar");
+let engineTimer = null;
+const gb = n => (n / 1e9).toFixed(2) + " GB";
+async function checkEngine(start) {
+  let s;
+  try { s = await fetch("/engine").then(r => r.json()); } catch { return; }
+  if (s.ready || !s.needed) {
+    if (!engineBar.hidden) { engineBar.hidden = true; loadBrains(); }
+    clearInterval(engineTimer); engineTimer = null;
+    return;
+  }
+  if (!s.engine) {  // ตัวรันสมองหายไป (ไม่ได้มากับชุดแจก) โหลดไฟล์สมองไปก็ใช้ไม่ได้
+    engineBar.hidden = false;
+    document.getElementById("engineText").textContent = "ไม่เจอโฟลเดอร์ engine ข้าง Demak.exe ลองโหลดเดแม็กชุดใหม่";
+    return;
+  }
+  if (start && !s.downloading && !s.error) { s = await post("/engine/download"); }
+  engineBar.hidden = false;
+  const pct = s.total ? Math.floor(s.done * 100 / s.total) : 0;
+  document.getElementById("engineFill").style.width = pct + "%";
+  document.getElementById("engineText").textContent = s.error
+    ? s.error
+    : (s.total ? `${pct}% (${gb(s.done)} จาก ${gb(s.total)})` : "กำลังเริ่ม…");
+  document.getElementById("engineRetry").hidden = !s.error;
+  if (!engineTimer) engineTimer = setInterval(() => checkEngine(false), 1000);
+}
+document.getElementById("engineRetry").addEventListener("click", async () => {
+  await post("/engine/download");
+  checkEngine(false);
+});
+checkEngine(true);
+
+// ----- 🔌 ชิปหลัก -----
+const chipText = document.getElementById("chipText");
+const chipStatus = document.getElementById("chipStatus");
+async function openChip() {
+  document.body.classList.add("chip-open");
+  chipStatus.textContent = "";
+  const c = await fetch("/chip").then(r => r.json());
+  chipText.value = c.text;
+  document.getElementById("chipSees").textContent = c.sees;
+  loadRateList();
+}
+async function loadRateList() {
+  const list = await fetch("/feedback").then(r => r.json());
+  const box = document.getElementById("rateList");
+  box.innerHTML = list.length
+    ? list.slice().reverse().map((f, i) => `<div class="note">${f.good ? "👍" : "👎"} ${esc(f.answer.slice(0, 120))}${f.answer.length > 120 ? "…" : ""}`
+      + `<small>ถาม: ${esc(f.question.slice(0, 80))}${f.why ? " · เหตุผล: " + esc(f.why) : ""} · ${esc(f.time)}</small>`
+      + `<button type="button" data-i="${list.length - 1 - i}" title="ลืมคะแนนนี้">×</button></div>`).join("")
+    : `<p class="muted">ยังไม่มีคะแนน กด 👍 หรือ 👎 ใต้คำตอบในแชทได้เลย</p>`;
+  box.onclick = async e => {
+    const b = e.target.closest("button[data-i]");
+    if (!b) return;
+    const f = list[+b.dataset.i];
+    await rateAnswer(f.question, f.answer, null);
+    loadRateList();
+    loadHistory();
+  };
+}
+function closeChip() { document.body.classList.remove("chip-open"); input.focus(); }
+document.getElementById("chipBtn").addEventListener("click", openChip);
+document.getElementById("closeChip").addEventListener("click", closeChip);
+document.getElementById("saveChip").addEventListener("click", async () => {
+  const r = await fetch("/chip", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: chipText.value }),
+  }).then(r => r.json());
+  if (r.ok) document.getElementById("chipSees").textContent = r.sees;
+  chipStatus.textContent = r.ok ? `✅ บันทึกแล้ว (${r.name} จะใช้ชิปนี้ตั้งแต่ข้อความถัดไป)` : `❌ ${r.error}`;
+});
+document.getElementById("backupBtn").addEventListener("click", async () => {
+  const s = document.getElementById("backupStatus");
+  s.textContent = "กำลังสำรอง…";
+  const r = await fetch("/backup", { method: "POST" }).then(r => r.json());
+  s.textContent = `✅ สำรองแล้ว: ${r.file} (อยู่ในโฟลเดอร์ backups ที่เพิ่งเปิดขึ้นมา)`;
+});
+
+// ----- สมองที่ 2 -----
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+async function loadBrain() {
+  const d = await fetch("/notes").then(r => r.json());
+  document.getElementById("notesTitle").textContent = `โน้ต (${d.notes})`;
+  document.getElementById("notesList").innerHTML = d.items.length
+    ? d.items.map(n => `<div class="note">${esc(n.text)}<small>${n.date}</small>`
+        + `<button data-id="${n.id}" title="ลบโน้ตนี้">×</button></div>`).join("")
+    : `<p class="muted">ยังไม่มีโน้ต</p>`;
+  document.getElementById("filesList").innerHTML = d.files.length
+    ? d.files.map(f => `<div class="file">📄 ${esc(f)}</div>`).join("")
+    : `<p class="muted">ยังไม่มีไฟล์</p>`;
+}
+
+function openBrain() { document.body.classList.add("brain-open"); loadBrain(); }
+function closeBrain() { document.body.classList.remove("brain-open"); input.focus(); }
+document.getElementById("brainBtn").addEventListener("click", openBrain);
+document.getElementById("closeBrain").addEventListener("click", closeBrain);
+const closeAll = () => { closeBrain(); closeChip(); closeModel(); };
+document.getElementById("shade").addEventListener("click", closeAll);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeAll(); });
+
+document.getElementById("addForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const box = document.getElementById("noteInput");
+  const text = box.value.trim();
+  if (!text) return;
+  await fetch("/notes/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  box.value = "";
+  loadBrain();
+});
+
+document.getElementById("notesList").addEventListener("click", async e => {
+  const id = e.target.dataset?.id;
+  if (!id || !confirm("ลบโน้ตนี้ไหม?")) return;
+  await fetch("/notes/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: Number(id) }) });
+  loadBrain();
+});
+
+document.getElementById("openFolder").addEventListener("click", () => fetch("/notes/open-folder", { method: "POST" }));
+
+document.getElementById("reset").addEventListener("click", async () => {
+  if (!confirm(`ล้างบทสนทนาทั้งหมดไหม? (โน้ตในสมองที่ 2 ยังอยู่)`)) return;
+  await fetch("/reset", { method: "POST" });
+  histKey = keyOf([]);
+  showEmpty();
+});
+
+loadHistory();
+setInterval(syncHistory, 3000);
+</script>
+</body>
+</html>
