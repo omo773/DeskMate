@@ -26,8 +26,10 @@ import voice
 from demak import BRAIN, NAME, PET_STYLE, REPLACE, chat_stream, load_history, load_settings, save_history, save_setting
 
 HOST, PORT = "127.0.0.1", 8765  # 127.0.0.1 = เปิดได้เฉพาะเครื่องนี้
-# ตอนเป็น .exe ไฟล์ html ถูกแตกไว้ใน sys._MEIPASS
-PAGE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "demak_web.html"
+# หน้าแอปอยู่ข้างไฟล์นี้ (แก้แล้วแค่เปิดแอปใหม่) ถ้าไม่มี ใช้ตัวสำรองที่แพ็กไว้ใน Demak.exe
+PAGE = Path(__file__).parent / "demak_web.html"
+if not PAGE.is_file():
+    PAGE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "demak_web.html"
 
 history = load_history()
 lock = threading.Lock()  # ให้ตอบทีละข้อความ ไม่ตีกัน
@@ -162,6 +164,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, b"not found", "text/plain")
         elif self.path == "/features":
             self._json(features())
+        elif self.path == "/code":
+            # โค้ดเดแม็กโหลดมาจากไฟล์ไหน (ไว้เช็กว่าแก้โค้ดแล้วมีผลโดยไม่ต้องสร้าง Demak.exe ใหม่)
+            names = ("demak_app", "demak_web", "demak", "voice", "brains", "petctl")
+            self._json({n: getattr(sys.modules.get(n), "__file__", None) for n in names} | {"page": str(PAGE)})
         elif self.path == "/events":
             with events_lock:
                 out = events[:]

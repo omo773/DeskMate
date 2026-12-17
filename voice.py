@@ -133,7 +133,8 @@ def speak_ex(text: str, voice: str = DEFAULT_VOICE) -> tuple[bytes, str, str]:
                 if mp3:
                     _down.pop(base, None)
                     return mp3, "audio/mpeg", name
-            except Exception:
+            except Exception as e:
+                print(f"[voice] {name} ใช้ไม่ได้: {type(e).__name__}: {str(e)[:120]}", flush=True)
                 time.sleep(0.3)  # บริการไม่ตอบหรือตัดการเชื่อมต่อ: ลองใหม่อีกที
         _down[base] = time.monotonic() + REST
     return asyncio.run(_speak(text, 1.1)), "audio/wav", "pattara"

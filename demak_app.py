@@ -116,10 +116,14 @@ def chat_main() -> None:
     server.shutdown()
 
 
-if __name__ == "__main__":
+def main() -> None:
     if "--pet" in sys.argv:
         import pet
 
         pet.main()
     else:
         chat_main()
+
+
+if __name__ == "__main__":
+    main()

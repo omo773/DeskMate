@@ -13,6 +13,11 @@ New-Item -ItemType Directory -Force $out, "$out\godot", "$out\pet", "$out\notes"
 Copy-Item dist\Demak.exe $out
 if (-not (Test-Path "engine\llama-server.exe")) { Write-Host "หยุด: ไม่มีโฟลเดอร์ engine (ตัวรันสมอง)"; exit 1 }
 Copy-Item engine "$out\engine" -Recurse
+# 1.5) โค้ดเดแม็ก (Demak.exe อ่านโค้ดจากโฟลเดอร์ app ทุกครั้งที่เปิด คนที่ได้ไปแก้เองได้ ไม่ต้องสร้างแอปใหม่)
+New-Item -ItemType Directory -Force "$out\app" | Out-Null
+Get-ChildItem *.py -Exclude "make_*.py", "launcher.py" | Copy-Item -Destination "$out\app"
+Copy-Item demak_web.html "$out\app"
+if (-not (Test-Path "$out\app\demak_app.py")) { Write-Host "หยุด: ก๊อปโค้ดไม่ครบ"; exit 1 }
 # 2) ร่าง Godot (ไม่เอาตำแหน่งที่วางไว้ของเครื่องนี้)
 foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd", "live2d_body.gd") { Copy-Item "godot\$f" "$out\godot" }
 foreach ($f in "rig.gd.uid", "live2d_body.gd.uid") { if (Test-Path "godot\$f") { Copy-Item "godot\$f" "$out\godot" } }
@@ -54,13 +59,15 @@ Quest = เควสต์
 - สมอง: Qwen3.5 4B ของ Qwen (สัญญาอนุญาต Apache 2.0)
 - ตัวรันสมอง: llama.cpp (สัญญาอนุญาต MIT ดูไฟล์ใน engine)
 
+อยากแก้หรือเพิ่มความสามารถเอง: โค้ดของเดแม็กอยู่ในโฟลเดอร์ app แก้แล้วปิด-เปิดเดแม็กใหม่ได้เลย
+
 ร่างเดินบนจอ: ถ้ามีโปรแกรม Godot 4 ในเครื่อง จะได้ร่าง Godot ถ้าไม่มี จะใช้ตัวเดินแบบธรรมดาแทน
 "@ | Out-File "$out\อ่านก่อน.txt" -Encoding utf8
 
 # ตรวจซ้ำ: ห้ามมีไฟล์ส่วนตัวหลุดไป
 $personal = "demak_chip*", "demak_memory*", "demak_notes*", "demak_settings*", "demak_feedback*",
             "demak_secrets*", "demak_port*", "place.cfg", ".pid", "*.zip", "avatar.*", "background.*", "สี.txt", "สรุป*", "*.gguf", "*.part",
-            "*Cubism*", "*.moc3", "*.model3.json"  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
+            "*Cubism*", "*.moc3", "*.model3.json", "demak_log*"  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
 $leak = Get-ChildItem $out -Recurse -Force -Include $personal
 if ($leak) { Write-Host "หยุด: มีไฟล์ส่วนตัวหลุดเข้าไป:"; $leak.FullName; exit 1 }
 if ((Get-FileHash dist\Demak.exe).Hash -ne (Get-FileHash "$out\Demak.exe").Hash) { Write-Host "หยุด: ก๊อป Demak.exe ไม่ครบ"; exit 1 }

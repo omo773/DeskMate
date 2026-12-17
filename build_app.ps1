@@ -1,5 +1,7 @@
-﻿# สร้างแอปเดแม็ก (หน้าต่างแชท + ตัวเดิน ในไฟล์เดียว) แล้ววางไว้ข้างไฟล์ความจำ
-# รันใหม่ทุกครั้งที่แก้โค้ด:  powershell -ExecutionPolicy Bypass -File .\build_app.ps1
+﻿# สร้างแอปเดแม็ก (Python + ไลบรารี) แล้ววางไว้ข้างไฟล์ความจำ
+# แก้โค้ด .py หรือ demak_web.html: ไม่ต้องรันไฟล์นี้ แค่ปิด-เปิดแอปใหม่ (launcher.py อ่านโค้ดจากไฟล์ข้างนอก)
+# รันไฟล์นี้เฉพาะตอนเพิ่มไลบรารีใหม่ เปลี่ยนไอคอน หรือแก้ launcher.py:
+#   powershell -ExecutionPolicy Bypass -File .\build_app.ps1
 # หมายเหตุ: ไฟล์นี้ต้องบันทึกแบบ UTF-8 with BOM ไม่งั้น PowerShell อ่านภาษาไทยไม่ออก
 Set-Location $PSScriptRoot
 python -m PyInstaller --noconfirm --onefile --windowed --name Demak --icon demak.ico `
@@ -9,7 +11,7 @@ python -m PyInstaller --noconfirm --onefile --windowed --name Demak --icon demak
   --collect-all winrt `
   --hidden-import pypdf `
   --collect-all edge_tts `
-  demak_app.py
+  launcher.py
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
 # ปิดเดแม็กที่เปิดอยู่ (ถ้ามี) รอให้ปิดสนิท แล้วเอาไฟล์ใหม่ไปแทน
