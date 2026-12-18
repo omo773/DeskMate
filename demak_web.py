@@ -254,7 +254,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/feedback":
             self._json(feedback.load())
         elif self.path == "/pet":
-            self._json({"running": petctl.is_running(), "body": petctl.body(), "godot": petctl.godot_exe() is not None})
+            self._json({"running": petctl.is_running(), "body": petctl.body(), "godot": petctl.godot_exe() is not None,
+                        "model": load_settings().get("body_model", "mao")})
         elif self.path.startswith("/theme.css"):
             self._send(200, theme.css().encode(), "text/css; charset=utf-8")
         elif self.path.startswith("/theme/"):
@@ -512,6 +513,13 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("body") in ("godot", "python"):
                 petctl.switch(data["body"])
             self._json({"body": petctl.body(), "running": petctl.is_running()})
+            return
+        if self.path == "/body_model":
+            # 🧩 เลือกตัวละคร: เหมา (Live2D) / แต้ม (ชิ้นส่วน วาดโดย ChatGPT Astra) แล้วเปิดร่างใหม่ให้เลย
+            if data.get("model") in ("mao", "taem"):
+                save_setting("body_model", data["model"])
+                petctl.restart()
+            self._json({"model": load_settings().get("body_model", "mao"), "running": petctl.is_running()})
             return
         if self.path == "/pet":
             # ปุ่ม 🤖: เรียกตัวเดินออกมา / เก็บกลับ และจำไว้สำหรับครั้งหน้า

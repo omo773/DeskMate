@@ -13,6 +13,8 @@ var tex := {}  # ชื่อไฟล์ (ไม่มี .png) -> Texture2D
 var spr := {}  # ชื่อชั้น -> Sprite2D
 var base := {}  # ชื่อชั้น -> ตำแหน่งตั้งต้น
 var px := 1.0  # 1 พิกเซลของรูป = กี่พิกเซลบนจอ
+var unit := 1.0  # ขยับทีละกี่พิกเซลของรูป (ภาพพิกเซล = 1, รูปละเอียดอย่างแต้ม = มากกว่านั้น)
+var smooth := false  # รูปละเอียด: หายใจแบบนุ่ม ไม่กระตุกทีละช่อง
 var size := Vector2.ZERO  # ขนาดตัวบนจอ
 var emotion := ""
 var emotion_until := 0.0
@@ -31,10 +33,13 @@ func setup(dir: String, target_h: float) -> bool:
 	if not tex.has("body"):
 		return false
 	var canvas := Vector2((tex["body"] as Texture2D).get_size())
-	# ขยายเป็นจำนวนเต็มเท่า ภาพพิกเซลจะได้คมไม่เบลอ
-	px = float(max(1, roundi(target_h / canvas.y)))
-	size = canvas * px
 	var pixel_art := canvas.y <= 160.0
+	# ภาพพิกเซล: ขยายเป็นจำนวนเต็มเท่า จะได้คมไม่เบลอ · รูปละเอียด (แต้ม 18 ธ.ค.): ย่อขยายพอดีความสูงที่ขอ
+	px = float(max(1, roundi(target_h / canvas.y))) if pixel_art else target_h / canvas.y
+	if not pixel_art:
+		unit = canvas.y / 120.0
+		smooth = true
+	size = canvas * px
 	for layer in LAYERS:
 		var key: String = layer
 		if not tex.has(key) and layer != "eyes" and layer != "mouth" and layer != "extra":
@@ -89,13 +94,15 @@ func tick(d: float, state: String, mouth_level: int, look: Vector2, dir: int) ->
 	# --- หายใจ: หัวยุบลง 1 พิกเซลครึ่งจังหวะ (ง่วง = หายใจช้าและก้มหัว) ---
 	var breath_len := 4.5 if face == "sleepy" else 3.2
 	var head_dy := 1.0 if fmod(t, breath_len) > breath_len * 0.5 else 0.0
+	if smooth:
+		head_dy = 0.5 - 0.5 * cos(TAU * t / breath_len)
 	if face == "sleepy":
 		head_dy += 1.0
 	# --- มองตามเมาส์: หัวเลื่อนตาม 1 พิกเซล ตาเลื่อนเพิ่มอีก 1 พิกเซล ---
 	var head_look := Vector2(roundf(look.x * 0.8), 0.0)
 	var eye_look := Vector2(roundf(look.x * 1.2), roundf(look.y * 1.2)).clamp(Vector2(-1, -1), Vector2(1, 1))
-	if face == "thinking":
-		eye_look = Vector2.ZERO  # กำลังคิด: มองขึ้นข้างบนตามรูป ไม่มองเมาส์
+	if face == "thinking" or smooth:
+		eye_look = Vector2.ZERO  # รูปละเอียด: ชั้นตารวมผม แว่น และมือไว้ด้วย ห้ามเลื่อนแยกจากหัว  # กำลังคิด: มองขึ้นข้างบนตามรูป ไม่มองเมาส์
 	# --- เดิน: ตัวเด้งขึ้นลงตามจังหวะก้าว ---
 	var hop := 0.0
 	var swing := 0.0
@@ -110,9 +117,9 @@ func tick(d: float, state: String, mouth_level: int, look: Vector2, dir: int) ->
 			swing = sin(t * 4.0) * 8.0 if mouth_level > 0 else 0.0  # ทำท่าประกอบตอนพูด
 	for layer in spr:
 		var s: Sprite2D = spr[layer]
-		var p: Vector2 = base[layer] + Vector2(0, hop * px)  # เด้งทั้งตัว (ไม่ยุ่งกับตำแหน่งของร่างในหน้าต่าง)
+		var p: Vector2 = base[layer] + Vector2(0, hop * unit * px)  # เด้งทั้งตัว (ไม่ยุ่งกับตำแหน่งของร่างในหน้าต่าง)
 		if layer in ON_HEAD:
-			p += (Vector2(0, head_dy) + head_look) * px
+			p += (Vector2(0, head_dy) + head_look) * unit * px
 		if layer == "eyes":
 			p += eye_look * px
 		s.position = p

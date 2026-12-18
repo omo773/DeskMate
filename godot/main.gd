@@ -131,12 +131,31 @@ func _ready() -> void:
 		_snapshot(OS.get_environment("DEMAK_SNAPSHOT"))
 
 
+## ตัวละครที่โอมเลือก (เก็บใน demak_settings.json) ไม่มี = เหมา
+func _body_model() -> String:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(app_dir.path_join("demak_settings.json")))
+	return str(d.get("body_model", "mao")) if d is Dictionary else "mao"
+
+
 func _load_frames() -> void:
 	for n in FRAMES:
 		var img := Image.load_from_file(app_dir.path_join("pet").path_join(n + ".png"))
 		if img:
 			tex[n] = ImageTexture.create_from_image(img)
 	# เลือกร่าง: Live2D (pet/live2d) > ชิ้นส่วนขยับได้ (pet/parts) > รูปพิกเซลแบบเดิม
+	# ตัวละครที่เลือกไว้ใน 🧩 (body_model): "taem" = แต้ม (pet/taem วาดโดย ChatGPT Astra 18 ธ.ค.) ไม่งั้นเหมา
+	var model := _body_model()
+	if model == "taem":
+		var taem := RigScript.new()
+		if taem.setup(app_dir.path_join("pet/taem"), LIVE2D_H):
+			rig = taem
+			sprite = taem
+			sprite_size = taem.size
+			sprite.position = Vector2(W / 2.0, H - sprite_size.y / 2.0)
+			add_child(sprite)
+			print("[demak] ร่างแต้ม")
+			return
+		taem.free()
 	var l2 := Live2DScript.new()
 	if l2.setup(app_dir.path_join("pet/live2d"), LIVE2D_H, LIVE2D_CROP):
 		rig = l2

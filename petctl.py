@@ -131,6 +131,18 @@ def switch(new_body: str) -> None:
         start()
 
 
+def restart() -> None:
+    """ปิดร่างแล้วเปิดใหม่ (ใช้ตอนเปลี่ยนตัวละคร) ถ้าร่างไม่ได้ออกมาอยู่ ก็ไม่ต้องทำอะไร"""
+    if not is_running():
+        return
+    stop()
+    for _ in range(50):
+        if not is_running():
+            break
+        time.sleep(0.1)
+    start()
+
+
 def keep_godot_off_taskbar() -> None:
     """ทำงานเบื้องหลังในแอปเดแม็ก: ซ่อนร่าง Godot ออกจากแถบงานด้านล่าง
     (Godot ซ่อนเองไม่ได้ ให้ไอคอนอยู่ในถาดไอคอนมุมขวาล่างแทน)"""
