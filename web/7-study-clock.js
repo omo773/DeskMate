@@ -124,8 +124,20 @@
       }
       if (change) change(s, now);
       localStorage.setItem(key, JSON.stringify(s));
+      tellBody(s);
       sync();
     });
+  }
+
+  // ส่งสถานะให้ร่างแต้มบนจอ โชว์ป้าย "เรียน 18:41" เหนือหัว (19 ธ.ค. โอมขอ) · ส่งเฉพาะตอนสถานะเปลี่ยน
+  let told = "";
+  function tellBody(s) {
+    const mode = !s.end && !s.paused ? "idle" : s.mode === "study" ? "study" : "break";
+    const msg = { mode, end: s.end / 1000, left: (s.paused || 0) / 1000, paused: !!s.paused };
+    const k = JSON.stringify(msg);
+    if (k === told) return;
+    told = k;
+    post("/study", msg).catch(() => {});
   }
 
   function sync() {
@@ -186,5 +198,6 @@
     if (!document.hidden) sync();
   });
   sync();
+  tellBody(state);  // เปิดแอปใหม่: บอกร่างว่าจับเวลาค้างอยู่ไหม
   setInterval(tick, 1000);
 })();
