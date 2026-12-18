@@ -224,6 +224,19 @@ CODEX_MODELS = [
 ]
 
 
+# 🧩 หน้าที่ของแต่ละสมอง (แก้ได้ใน demak_settings.json คีย์ "roles")
+#   คุยหลัก = สมองที่เลือกในหน้าเลือกสมอง (Claude Opus: เริ่มพูดไวสุด ~2 วิ)
+#   แปลเกม = สมองแปลเกม (Claude Haiku เปิดค้างไว้ ~1 วิ)
+ROLES = {
+    "vision": "codex:gpt-6.3-astra",  # ดูจอ/ดูรูป: Claude แพ็กเกจดูภาพไม่ได้ ใช้ ChatGPT ตัวฉลาดสุด (อ่านจอต้องแม่น)
+    "backup": "codex:gpt-6.2-sol",  # Claude ล่ม/โควตาเต็ม: ChatGPT ตัวเร็วตอบแทน
+}
+
+
+def role(name: str) -> str:
+    return {**ROLES, **_read(SETTINGS_FILE).get("roles", {})}.get(name, ROLES.get(name, ""))
+
+
 def codex_exe():
     import os
     import shutil
@@ -312,6 +325,10 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
     context = ข้อมูลที่เปลี่ยนทุกคำถาม (โน้ต ผลค้นเน็ต) สมองในตัวจะได้รับแยก ส่วนสมองอื่นต่อท้าย system"""
     brain_id = brain_id or current()
     kind, _, name = brain_id.partition(":")
+    # 🧩 แบ่งหน้าที่ (18 ธ.ค. โอมให้เลือก): Claude แพ็กเกจดูภาพไม่ได้ → งานดูจอ/ดูรูปส่งให้ ChatGPT เอง
+    if images and kind == "claudecode" and codex_exe():
+        brain_id = role("vision")
+        kind, _, name = brain_id.partition(":")
     if kind != "builtin":
         system += context
     if kind == "builtin":
@@ -322,7 +339,18 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
     elif kind == "claude":
         yield from _claude(system, history, name, images)
     elif kind == "claudecode":
-        yield from _claude_code(system, history, name, images)
+        got = False
+        try:
+            for piece in _claude_code(system, history, name, images):
+                got = True
+                yield piece
+        except BrainError as e:
+            backup = role("backup")
+            if got or not codex_exe() or not backup.startswith("codex:"):
+                raise
+            # Claude ล่ม/โควตาเต็ม/ช้าเกิน ก่อนตอบสักคำ → ให้ ChatGPT ตอบแทน (คนคุยไม่ต้องสลับสมองเอง)
+            print(f"[brains] Claude ตอบไม่ได้ ({str(e)[:80]}) ใช้ {backup} แทน")
+            yield from _codex(system, history, backup.partition(":")[2], images)
     elif kind == "codex":
         yield from _codex(system, history, name, images)
     else:
