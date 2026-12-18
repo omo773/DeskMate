@@ -87,6 +87,8 @@ def status() -> dict:
         "model": _want,
         "downloading_model": _dl["model"],
         "installed": installed(),
+        "label": MODELS.get(_dl["model"] or _want, MODELS[DEFAULT])["label"],
+        "size": MODELS.get(_dl["model"] or _want, MODELS[DEFAULT])["size"],
     }
 
 

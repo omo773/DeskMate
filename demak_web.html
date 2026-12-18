@@ -602,7 +602,7 @@
   <div class="wrap">
     <b>🧠 กำลังโหลดสมองของ{{NAME}}</b> <span id="engineText">กำลังเริ่ม…</span>
     <div class="track"><div id="engineFill"></div></div>
-    <small>โหลดครั้งเดียว ประมาณ 3.4 GB ปิดแอประหว่างโหลดได้ เปิดใหม่จะโหลดต่อจากเดิม
+    <small>โหลดครั้งเดียว <span id="engineSize"></span>ปิดแอประหว่างโหลดได้ เปิดใหม่จะโหลดต่อจากเดิม
       หลังโหลดเสร็จ ใช้ได้โดยไม่ต้องต่อเน็ต</small>
     <button type="button" id="engineRetry" hidden>ลองโหลดใหม่</button>
   </div>
@@ -1680,6 +1680,8 @@ async function checkEngine(start) {
   engineBar.hidden = false;
   const pct = s.total ? Math.floor(s.done * 100 / s.total) : 0;
   document.getElementById("engineFill").style.width = pct + "%";
+  // ขนาดตามสมองที่กำลังโหลด (4B ~3.4 GB, 9B ~6.6 GB) ไม่เขียนตายตัว
+  document.getElementById("engineSize").textContent = s.size ? `${s.label.replace(/ \(.*\)$/, "")} ประมาณ ${s.size} · ` : "";
   document.getElementById("engineText").textContent = s.error
     ? s.error
     : (s.total ? `${pct}% (${gb(s.done)} จาก ${gb(s.total)})` : "กำลังเริ่ม…");
