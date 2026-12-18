@@ -1208,7 +1208,10 @@ petSw.addEventListener("change", async () => {
   setTimeout(syncPet, 2500);
 });
 if (!MINI) { syncPet(); setInterval(syncPet, 4000); }
-else fetch("/pet").then(r => r.json()).then(p => setAvatar(p.model)).catch(() => {});  // เผื่อเก็บร่างจากเมนูของมันเอง สวิตช์จะได้อัปเดตตาม
+else {  // กล่องแชทข้างร่าง: คอยเช็กว่าโอมเปลี่ยนตัวละครไหม รูปหน้าจะได้ตรงกับร่างบนจอ
+  const syncFace = () => fetch("/pet").then(r => r.json()).then(p => setAvatar(p.model)).catch(() => {});
+  syncFace(); setInterval(syncFace, 4000);
+}  // เผื่อเก็บร่างจากเมนูของมันเอง สวิตช์จะได้อัปเดตตาม
 
 // ----- 🧩 เลือกสมอง -----
 const ICON = { local: "💻", cloud: "☁️", claude: "✳️" };
