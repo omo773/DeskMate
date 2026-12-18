@@ -41,6 +41,11 @@ events_lock = threading.Lock()
 translating = threading.Event()
 
 
+def default_model() -> str:
+    """ตัวละครเริ่มต้น: มีเหมา (Live2D ในเครื่องนี้) ใช้เหมา ไม่มี (ชุดแจก) ใช้แต้ม"""
+    return "mao" if (chip.APP_DIR / "pet" / "live2d" / "mao").is_dir() else "taem"
+
+
 def push_event(kind: str, text: str = "") -> None:
     with events_lock:
         events.append({"type": kind, "text": text})
@@ -255,12 +260,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(feedback.load())
         elif self.path == "/pet":
             self._json({"running": petctl.is_running(), "body": petctl.body(), "godot": petctl.godot_exe() is not None,
-                        "model": load_settings().get("body_model", "mao")})
+                        "model": load_settings().get("body_model", default_model())})
         elif self.path.startswith("/theme.css"):
             self._send(200, theme.css().encode(), "text/css; charset=utf-8")
         elif self.path.startswith("/avatar.png"):
             # รูปหน้าตัวละครที่เลือก ไว้โชว์ในหัวแอปและข้างคำตอบ (เหมา = ไม่มีไฟล์ ใช้รูปแม่มดในหน้าแอป)
-            f = chip.APP_DIR / "pet" / str(load_settings().get("body_model", "mao")) / "avatar.png"
+            f = chip.APP_DIR / "pet" / str(load_settings().get("body_model", default_model())) / "avatar.png"
             if f.is_file():
                 self._send(200, f.read_bytes(), "image/png")
             else:
@@ -526,7 +531,7 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("model") in ("mao", "taem"):
                 save_setting("body_model", data["model"])
                 petctl.restart()
-            self._json({"model": load_settings().get("body_model", "mao"), "running": petctl.is_running()})
+            self._json({"model": load_settings().get("body_model", default_model()), "running": petctl.is_running()})
             return
         if self.path == "/pet":
             # ปุ่ม 🤖: เรียกตัวเดินออกมา / เก็บกลับ และจำไว้สำหรับครั้งหน้า

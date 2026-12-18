@@ -123,7 +123,7 @@ func _ready() -> void:
 	_load_place()
 	if tray_menu:
 		_paint_walk()
-	say("สวัสดีครับ ผมเดแม็กร่าง Godot\nคลิกที่ตัวผมเพื่อคุย ลากไปวางตรงไหนก็ได้ คลิกขวาเพื่อเปิดเมนู", 6.0)
+	say("สวัสดี! คลิกที่ตัวเพื่อคุย\nลากไปวางตรงไหนก็ได้ · คลิกขวาเปิดเมนู", 5.0)
 	# สำหรับทดสอบอัตโนมัติ: ตั้งตัวแปร DEMAK_AUTOTEST="ข้อความ" แล้วเดแม็กจะถามสมองเองตอนเปิด
 	var auto := OS.get_environment("DEMAK_AUTOTEST")
 	if auto != "":
@@ -134,8 +134,10 @@ func _ready() -> void:
 
 ## ตัวละครที่โอมเลือก (เก็บใน demak_settings.json) ไม่มี = เหมา
 func _body_model() -> String:
-	var d = JSON.parse_string(FileAccess.get_file_as_string(app_dir.path_join("demak_settings.json")))
-	return str(d.get("body_model", "mao")) if d is Dictionary else "mao"
+	var raw := FileAccess.get_file_as_string(app_dir.path_join("demak_settings.json"))
+	var d = JSON.parse_string(raw) if raw.strip_edges() != "" else null  # เครื่องใหม่ยังไม่มีไฟล์ตั้งค่า
+	var fallback := "mao" if DirAccess.dir_exists_absolute(app_dir.path_join("pet/live2d/mao")) else "taem"  # ชุดแจกไม่มีเหมา = แต้ม
+	return str(d.get("body_model", fallback)) if d is Dictionary else fallback
 
 
 func _load_frames() -> void:
@@ -292,7 +294,7 @@ func _build_tray() -> void:
 	menu.add_item("⏸ หยุดเดิน (ยืนนิ่ง ๆ)", 5)
 	menu.add_item("กลับไปยืนที่ขอบล่างจอ", 6)
 	menu.add_separator()
-	menu.add_item("เก็บเดแม็ก (ปิดร่าง)", 2)
+	menu.add_item("เก็บร่าง (ซ่อนจากจอ)", 2)
 	tray_menu = menu
 	_paint_walk()
 	menu.id_pressed.connect(_on_tray_menu)
@@ -550,7 +552,7 @@ func _on_submit(text: String) -> void:
 	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
 	if port == "":
 		_wake_brain()
-		say("กำลังปลุกสมองอยู่ รอแป๊บนึงแล้วถามใหม่นะครับ", 6.0)
+		say("กำลังปลุกสมองอยู่ รอแป๊บแล้วถามใหม่นะ", 6.0)
 		timer = 2.0
 		return
 	talking = true
@@ -568,7 +570,7 @@ func _on_reply(result: int, code: int, headers: PackedStringArray, body: PackedB
 	print("[demak] reply result=", result, " code=", code, " len=", reply.length())
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_wake_brain()
-		reply = "ติดต่อสมองไม่ได้ ผมกำลังเปิดแอปเดแม็กให้ รอแป๊บแล้วถามใหม่นะครับ"
+		reply = "ติดต่อสมองไม่ได้ กำลังเปิดเดแม็กให้ รอแป๊บแล้วถามใหม่นะ"
 	reply = clean(reply)
 	_feel(emotion_of(reply), 8.0 + reply.length() * 0.06)  # ทำหน้าตามอารมณ์ของคำตอบ
 	flap_until = 0.0

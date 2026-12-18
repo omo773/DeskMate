@@ -19,12 +19,16 @@ Get-ChildItem *.py -Exclude "make_*.py", "launcher.py" | Copy-Item -Destination 
 Copy-Item demak_web.html "$out\app"
 if (-not (Test-Path "$out\app\demak_app.py")) { Write-Host "หยุด: ก๊อปโค้ดไม่ครบ"; exit 1 }
 # 2) ร่าง Godot (ไม่เอาตำแหน่งที่วางไว้ของเครื่องนี้)
-foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd", "live2d_body.gd") { Copy-Item "godot\$f" "$out\godot" }
-foreach ($f in "rig.gd.uid", "live2d_body.gd.uid") { if (Test-Path "godot\$f") { Copy-Item "godot\$f" "$out\godot" } }
+foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd", "live2d_body.gd", "pose_rig.gd") { Copy-Item "godot\$f" "$out\godot" }
+foreach ($f in "rig.gd.uid", "live2d_body.gd.uid", "pose_rig.gd.uid") { if (Test-Path "godot\$f") { Copy-Item "godot\$f" "$out\godot" } }
 # 3) รูปตัวเดิน + ชิ้นส่วนร่างขยับได้
 Copy-Item pet\*.png, pet\อ่านก่อน.txt "$out\pet"
 New-Item -ItemType Directory -Force "$out\pet\parts" | Out-Null
 Copy-Item pet\parts\*.png, pet\parts\อ่านก่อน.txt "$out\pet\parts"
+# 3.5) ตัวละคร "แต้ม" (วาดเอง แจกได้) = ร่างเริ่มต้นของชุดแจก เพราะเหมา (Live2D) แจกต่อไม่ได้
+New-Item -ItemType Directory -Force "$out\pet\taem" | Out-Null
+Copy-Item pet\taem\*.png "$out\pet\taem"
+if (-not (Test-Path "$out\pet\taem\normal_under.png")) { Write-Host "หยุด: ก๊อปร่างแต้มไม่ครบ"; exit 1 }
 # 4) ธีม: แค่คำอธิบาย (สีเริ่มต้นแอปสร้างให้เอง ไม่เอารูป/สีที่เจ้าของแต่งไว้)
 Copy-Item theme\อ่านก่อน.txt "$out\theme"
 # 5) พจนานุกรมเกมแบบตัวอย่าง
@@ -68,7 +72,8 @@ Quest = เควสต์
 $personal = "demak_chip*", "demak_memory*", "demak_notes*", "demak_settings*", "demak_feedback*",
             "demak_secrets*", "demak_port*", "place.cfg", ".pid", "*.zip", "avatar.*", "background.*", "สี.txt", "สรุป*", "*.gguf", "*.part",
             "*Cubism*", "*.moc3", "*.model3.json", "demak_log*"  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
-$leak = Get-ChildItem $out -Recurse -Force -Include $personal
+$leak = Get-ChildItem $out -Recurse -Force -Include $personal |
+  Where-Object { $_.FullName -notlike "*\pet\taem\avatar.png" }  # รูปหน้าแต้ม ไม่ใช่รูปส่วนตัว
 if ($leak) { Write-Host "หยุด: มีไฟล์ส่วนตัวหลุดเข้าไป:"; $leak.FullName; exit 1 }
 if ((Get-FileHash dist\Demak.exe).Hash -ne (Get-FileHash "$out\Demak.exe").Hash) { Write-Host "หยุด: ก๊อป Demak.exe ไม่ครบ"; exit 1 }
 

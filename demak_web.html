@@ -681,7 +681,7 @@
 
     <h3>ร่างของ{{NAME}}บนหน้าจอ</h3>
     <div id="bodyList"></div>
-    <h3>ตัวละคร (ร่าง Godot)</h3>
+    <h3>ตัวละคร</h3>
     <div id="modelList"></div>
 
     <!-- รหัส API ของ Claude: ซ่อนไว้ก่อน (โอมยังไม่ใช้ 18 ธ.ค.) โค้ดยังอยู่ เอา hidden ออกก็กลับมา -->
@@ -1233,7 +1233,7 @@ async function loadBrains() {
     `<option value="${esc(b.id)}" ${b.id === d.translate_brain ? "selected" : ""}>${ICON[b.kind] || ""} ${esc(b.label)}</option>`).join("");
   const pet = await fetch("/pet").then(r => r.json());
   const bodies = [
-    { id: "godot", icon: "🎮", label: "ร่าง Godot", note: pet.godot ? "ฟิสิกส์ ลากแล้วโยนได้ (แนะนำ)" : "ไม่เจอโปรแกรม Godot ในเครื่อง" },
+    { id: "godot", icon: "🎮", label: "ร่างขยับได้", note: pet.godot ? "ลาก โยน ทำท่าตามอารมณ์ (แนะนำ)" : "ต้องมีโปรแกรม Godot 4 ในเครื่อง" },
     { id: "python", icon: "🐍", label: "ตัวเดินแบบเดิม", note: "เบาที่สุด" },
   ];
   document.getElementById("bodyList").innerHTML = bodies.map(b => `
@@ -1242,8 +1242,8 @@ async function loadBrains() {
     </div>`).join("");
   // ตัวละครของร่าง Godot (18 ธ.ค.): เหมา / แต้ม
   const models = [
-    { id: "mao", icon: "🧙", label: "เหมา", note: "แม่มดผมส้ม (Live2D) ขยับนุ่ม" },
-    { id: "taem", icon: "🎨", label: "แต้ม", note: "เด็กศิลป์ แว่นดำ เสื้อคอเต่า · ChatGPT Astra วาด เป็นของโอมเอง" },
+    { id: "mao", icon: "🧙", label: "เหมา", note: "แม่มดผมส้ม ขยับนุ่ม (ใช้ได้เฉพาะเครื่องนี้)" },
+    { id: "taem", icon: "🎨", label: "แต้ม", note: "เด็กศิลป์ แว่นดำ เสื้อคอเต่า · ทำท่าตามอารมณ์ มองตามเมาส์" },
   ];
   document.getElementById("modelList").innerHTML = models.map(m => `
     <div class="brain model ${m.id === (pet.model || "mao") ? "on" : ""}" data-model="${m.id}">
