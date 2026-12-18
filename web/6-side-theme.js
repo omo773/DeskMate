@@ -40,12 +40,20 @@
     const out = codes.map((c, i) => {
       const code = c.querySelector("code")?.textContent || "";
       const lang = [...c.querySelector(".lang")?.childNodes || []].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim() || "โค้ด";
+      // ชื่อโค้ด = คำถามของเราที่อยู่ก่อนคำตอบนั้น (19 ธ.ค. โอมขอ จะได้รู้ว่าโค้ดนี้คืออะไร) ไม่มีก็ใช้บรรทัดแรกของโค้ด
+      const msg = c.closest(".msg");
+      let q = msg.previousElementSibling;
+      while (q && !q.classList.contains("me")) q = q.previousElementSibling;
+      const ask = (q?.querySelector(".bubble")?.textContent || "").replace(/\s+/g, " ").trim();
       const line = (code.split("\n").find(l => l.trim()) || "").trim();
-      return { key: "c" + code, label: lang, hint: line.length > 22 ? line.slice(0, 21) + "…" : line, node: c, newest: i === 0 };
+      const many = msg.querySelectorAll(".codebox");
+      const part = many.length > 1 ? ` (${[...many].indexOf(c) + 1}/${many.length})` : "";
+      const name = (ask || line).length > 24 ? (ask || line).slice(0, 23) + "…" : (ask || line);
+      return { key: "c" + code, label: (name || lang) + part, hint: lang, node: c, newest: i === 0 };
     });
     if (picMsg) {
       const pics = [...picMsg.querySelectorAll(".pics img")];
-      out.unshift({ key: "p" + pics.map(p => p.src).join("|"), label: "รูปล่าสุด", hint: pics.length > 1 ? pics.length + " รูป" : "", pics });
+      out.unshift({ key: "p" + pics.map(p => p.src).join("|"), label: "รูปล่าสุด", hint: pics.length + " รูป", pics });
     }
     return out;
   }
@@ -53,7 +61,7 @@
     const cur = items.find(it => it.key === pick) || items.find(it => it.node) || items[0];
     bar.hidden = items.length < 2;
     bar.innerHTML = items.map((it, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${it === cur}" class="${it === cur ? "on" : ""}">`
-      + `<b>${esc(it.label)}${it.newest ? ' <i>ใหม่สุด</i>' : ""}</b>${it.hint ? `<small>${esc(it.hint)}</small>` : ""}</button>`).join("");
+      + `<b>${esc(it.label)}</b><small>${it.newest ? '<i>ใหม่สุด</i> · ' : ""}${esc(it.hint)}</small></button>`).join("");
     sideBody.innerHTML = "";
     if (!cur) { sideBody.innerHTML = empty; return; }
     if (cur.pics) cur.pics.forEach(p => { const im = document.createElement("img"); im.src = p.src; im.alt = "รูปล่าสุดในแชท"; sideBody.append(im); });

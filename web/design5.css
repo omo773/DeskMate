@@ -85,7 +85,10 @@
   #side h2 .icon { color: var(--accent); width: 22px; height: 22px; }
   #side .muted { color: var(--soft); font-size: 15px; margin: 0; }
   #side .codebox { margin: 0; }
-  #side .codebox pre { max-height: 46vh; }
+  /* โค้ดยาว: กล่องยืดเต็มแผง แล้วเลื่อนอ่านในกล่อง (แถบเลือกโค้ดอยู่กับที่) · บรรทัดยาวเลื่อนซ้ายขวา */
+  #sideBody { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  #side .codebox { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; }
+  #side .codebox pre { flex: 1; min-height: 0; overflow: auto; }
   #side img { width: 100%; border-radius: var(--r); border: 1px solid var(--line); cursor: zoom-in; }
   #sideBar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
   #sideBar[hidden] { display: none; }
@@ -94,8 +97,8 @@
     padding: 6px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg);
     color: var(--soft); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
   }
-  #sideBar button b { color: var(--text); font-weight: 600; }
+  #sideBar button b { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   #sideBar button i { font-style: normal; color: var(--accent); font-size: 11px; }
-  #sideBar button small { font: 12px Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  #sideBar button small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   #sideBar button.on { border-color: var(--accent); background: var(--tint); }
   #sideBar button:hover { color: var(--text); }
