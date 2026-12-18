@@ -13,6 +13,7 @@ New-Item -ItemType Directory -Force $out, "$out\godot", "$out\pet", "$out\notes"
 Copy-Item dist\Demak.exe $out
 if (-not (Test-Path "engine\llama-server.exe")) { Write-Host "หยุด: ไม่มีโฟลเดอร์ engine (ตัวรันสมอง)"; exit 1 }
 Copy-Item engine "$out\engine" -Recurse
+if (Test-Path "engine_gpu\llama-server.exe") { Copy-Item engine_gpu "$out\engine_gpu" -Recurse }  # ตัวรันแบบใช้การ์ดจอ (Vulkan) พังแล้วแอปถอยไปใช้ engine เอง
 # 1.5) โค้ด DeskMate (Demak.exe อ่านโค้ดจากโฟลเดอร์ app ทุกครั้งที่เปิด คนที่ได้ไปแก้เองได้ ไม่ต้องสร้างแอปใหม่)
 New-Item -ItemType Directory -Force "$out\app" | Out-Null
 Get-ChildItem *.py -Exclude "make_*.py", "launcher.py", "installer.py" | Copy-Item -Destination "$out\app"

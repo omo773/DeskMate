@@ -27,6 +27,7 @@ models/
 # ตัวรันสมอง llama.cpp (~70 MB) โหลดได้จาก github.com/ggml-org/llama.cpp/releases
 # (ไฟล์ llama-b13405-bin-win-cpu-x64.zip แตกไว้ในโฟลเดอร์ engine)
 engine/
+engine_gpu/
 
 # ---------- ไฟล์ที่สร้างขึ้นใหม่ได้ทุกครั้ง ----------
 # แอปที่สร้างด้วย build_app.ps1 และชุดแจกจาก make_release.ps1

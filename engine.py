@@ -24,6 +24,11 @@ from chip import APP_DIR
 ENGINE_DIR = APP_DIR / "engine"
 MODELS_DIR = APP_DIR / "models"
 SERVER_EXE = ENGINE_DIR / "llama-server.exe"
+# 18 ธ.ค.: ตัวรันแบบใช้การ์ดจอ (Vulkan ใช้ได้ทั้ง AMD/NVIDIA/Intel) อยู่ engine_gpu ถ้ามีและเปิดได้ใช้ตัวนี้ก่อน
+# เปิดไม่ขึ้น (การ์ดจอไม่รองรับ/ไดรเวอร์เก่า) ถอยไปใช้ตัวซีพียูใน engine เอง
+GPU_DIR = APP_DIR / "engine_gpu"
+GPU_EXE = GPU_DIR / "llama-server.exe"
+_gpu_ok = True  # เปิดแบบการ์ดจอพังไปแล้วรอบหนึ่ง = ไม่ลองอีกจนกว่าจะเปิดแอปใหม่
 # สมองในตัวมีให้เลือกหลายขนาด (18 ธ.ค. โอมขอ "ลงสมองเผื่อ" ให้เลือกได้)
 # ชื่อไฟล์ในเครื่อง -> ชื่อไฟล์บนเว็บ (ไฟล์ดูภาพของแต่ละรุ่นชื่อเหมือนกันบนเว็บ เลยตั้งชื่อในเครื่องแยกกัน)
 MODELS = {
@@ -193,7 +198,7 @@ def _alive() -> bool:
 
 def ensure_server() -> int:
     """เปิดตัวรันสมอง (ถ้ายังไม่เปิด) แล้วรอจนสมองโหลดเข้าแรมเสร็จ คืน port"""
-    global _proc, _port, _loaded
+    global _proc, _port, _loaded, _gpu_ok
     if not ready():
         if _dl["running"] and _dl["total"]:
             raise EngineError(f"กำลังโหลดสมองอยู่ {_dl['done'] * 100 // _dl['total']}% รอสักครู่นะครับ")
@@ -205,24 +210,37 @@ def ensure_server() -> int:
             _proc.kill()  # เปลี่ยนสมอง หรือตัวเดิมค้าง: ปิดแล้วเปิดตัวใหม่
             _proc.wait(10)
         m = MODELS[_want]
-        _port = _free_port()
-        threads = max(2, (os.cpu_count() or 4) - 2)  # เหลือแรงซีพียูไว้ให้เครื่องใช้งานอย่างอื่นด้วย
-        _proc = subprocess.Popen(
-            [str(SERVER_EXE), "-m", str(MODELS_DIR / m["model"]), "--mmproj", str(MODELS_DIR / m["mmproj"]),
-             "--host", "127.0.0.1", "--port", str(_port), "-c", str(CTX), "-t", str(threads),
-             "--jinja", "--no-webui"],
-            cwd=ENGINE_DIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
-        _kill_with_me(_proc)
-        _loaded = _want
-        for _ in range(240):  # รอโหลดสมองเข้าแรม (ปกติไม่กี่วินาที เครื่องช้าอาจนานกว่า)
-            if _proc.poll() is not None:
-                raise EngineError("เปิดตัวรันสมองไม่สำเร็จ (ลองปิด-เปิด DeskMate ใหม่)")
-            if _alive():
+        for gpu in ([True, False] if _gpu_ok and GPU_EXE.is_file() else [False]):
+            if _start(m, gpu):
                 return _port
-            time.sleep(0.5)
-        raise EngineError("ตัวรันสมองเปิดช้าเกินไป ลองใหม่อีกครั้ง")
+            if gpu:
+                _gpu_ok = False
+                print("[engine] เปิดแบบการ์ดจอไม่ขึ้น ใช้ซีพียูแทน")
+        raise EngineError("เปิดตัวรันสมองไม่สำเร็จ (ลองปิด-เปิด DeskMate ใหม่)")
+
+
+def _start(m: dict, gpu: bool) -> bool:
+    """เปิดตัวรันสมอง 1 ครั้ง สำเร็จ = True"""
+    global _proc, _port, _loaded
+    _port = _free_port()
+    threads = max(2, (os.cpu_count() or 4) - 2)  # เหลือแรงซีพียูไว้ให้เครื่องใช้งานอย่างอื่นด้วย
+    _proc = subprocess.Popen(
+        [str(GPU_EXE if gpu else SERVER_EXE), "-m", str(MODELS_DIR / m["model"]), "--mmproj", str(MODELS_DIR / m["mmproj"]),
+         "--host", "127.0.0.1", "--port", str(_port), "-c", str(CTX), "-t", str(threads),
+         "--jinja", "--no-webui"] + (["-ngl", "99"] if gpu else []),  # -ngl 99 = ย้ายสมองทั้งก้อนไปการ์ดจอ
+        cwd=GPU_DIR if gpu else ENGINE_DIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    _kill_with_me(_proc)
+    _loaded = _want
+    for _ in range(240):  # รอโหลดสมองเข้าแรม (ปกติไม่กี่วินาที เครื่องช้าอาจนานกว่า)
+        if _proc.poll() is not None:
+            return False
+        if _alive():
+            return True
+        time.sleep(0.5)
+    _proc.kill()
+    return False
 
 
 _anchor: tuple = ()  # ข้อความแรกของประวัติที่ส่งไปครั้งก่อน (ส่งจากข้อความเดิมทุกครั้ง สมองจะจำของเก่าได้)
