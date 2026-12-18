@@ -73,6 +73,17 @@
     background: color-mix(in srgb, var(--night) 88%, transparent);
     flex: 0 1 auto; max-width: clamp(180px, 28vw, 350px);
   }
+  /* 🔌 ปุ่มสลับชิปบนหัวแอป (18 ธ.ค. โอม: กดง่าย ไม่ต้องเข้าตั้งค่า) */
+  #chipPick { font-size: 19px; }
+  #chipMenu {
+    position: fixed; top: 84px; left: 16px; z-index: 60; width: min(340px, calc(100vw - 32px));
+    max-height: 70vh; overflow: auto; padding: 10px; border-radius: 14px;
+    background: var(--night, #1d1714); border: 1px solid var(--line); box-shadow: 0 12px 40px #0008;
+  }
+  #chipMenu[hidden] { display: none; }
+  #chipMenu h4 { margin: 2px 4px 8px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  #chipMenu .brain { margin-bottom: 6px; }
+  #chipMenu .more { width: 100%; margin-top: 4px; }
   #brainName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #brainPick .icon:first-child { color: var(--peach); width: 20px; }
   #brainPick .icon:last-child { width: 17px; color: var(--soft); }
@@ -589,6 +600,7 @@
     <div class="status full-only"><span id="status">พร้อมคุย</span></div>
   </div>
   <div class="hbtns">
+    <button type="button" id="chipPick" class="full-only" title="สลับชิป: เปลี่ยนตัวละคร" aria-label="สลับชิป">🔌</button>
     <button type="button" id="brainPick" class="full-only" title="เปลี่ยนสมอง"><svg class="icon" aria-hidden="true"><use href="#spark"/></svg><span id="brainName">…</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
     <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่{{NAME}}จำไว้" aria-label="สมุดโน้ต"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></button>
     <button id="setBtn" class="full-only" title="ตั้งค่า: เปิด/ปิดทุกอย่าง" aria-label="ตั้งค่า"><svg class="icon" aria-hidden="true"><use href="#gear"/></svg></button>
@@ -598,6 +610,11 @@
     <button id="hideMini" class="mini-only" title="พับเก็บ (คลิกที่ร่างเพื่อเปิดอีกครั้ง)" aria-label="พับเก็บ"><svg class="icon" aria-hidden="true"><use href="#minus"/></svg></button>
   </div>
 </header>
+<div id="chipMenu" hidden>
+  <h4>🔌 สลับชิป (เปลี่ยนตัวละคร)</h4>
+  <div id="chipMenuList"></div>
+  <button type="button" class="ghost more" id="chipMenuMore">＋ สร้าง / แก้ชิป</button>
+</div>
 <div id="engineBar" hidden>
   <div class="wrap">
     <b>🧠 กำลังโหลดสมองของ{{NAME}}</b> <span id="engineText">กำลังเริ่ม…</span>
@@ -1740,6 +1757,11 @@ async function openChip() {
 // 🔌 ชิปของฉัน: กดชิป = สลับ (เปิดหน้าใหม่ให้ชื่อเปลี่ยนทั้งแอป แล้วให้ตัวละครแนะนำตัว)
 async function loadChips() {
   const d = await fetch("/chips").then(r => r.json());
+  document.getElementById("chipMenuList").innerHTML = d.chips.map(c => `
+    <div class="brain ${c.active ? "on" : ""}" data-chip="${esc(c.id)}" data-name="${esc(c.name)}">
+      <span class="tag">🔌</span>
+      <span><b>${esc(c.name)}</b><small>${c.active ? "✅ ใส่อยู่ · " : ""}${esc(c.role || "ยังไม่ได้บอกว่าเป็นอะไร")}</small></span>
+    </div>`).join("");
   document.getElementById("chipList").innerHTML = d.chips.map(c => `
     <div class="brain ${c.active ? "on" : ""}" data-chip="${esc(c.id)}" data-name="${esc(c.name)}">
       <span class="tag">🔌</span>
@@ -1747,7 +1769,24 @@ async function loadChips() {
       ${c.active ? "" : `<button type="button" class="ghost" data-del="${esc(c.id)}" title="ลบชิปนี้" style="padding:4px 9px">ลบ</button>`}
     </div>`).join("");
 }
-document.getElementById("chipList").addEventListener("click", async e => {
+// ปุ่ม 🔌 บนหัวแอป: กดแล้วเห็นรายการชิป กดชิปเพื่อสลับได้เลย
+const chipMenu = document.getElementById("chipMenu");
+document.getElementById("chipPick").addEventListener("click", async e => {
+  e.stopPropagation();
+  if (!chipMenu.hidden) { chipMenu.hidden = true; return; }
+  const r = e.currentTarget.getBoundingClientRect();  // อ่านก่อนรอ (หลังรอแล้ว currentTarget ว่าง)
+  await loadChips();
+  chipMenu.hidden = false;
+  // วางเมนูใต้ปุ่ม 🔌 (ไม่ให้ล้นขอบจอ)
+  const w = chipMenu.offsetWidth;
+  chipMenu.style.top = r.bottom + 8 + "px";
+  chipMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+});
+document.addEventListener("click", e => { if (!chipMenu.hidden && !chipMenu.contains(e.target)) chipMenu.hidden = true; });
+document.getElementById("chipMenuMore").addEventListener("click", () => { chipMenu.hidden = true; openChip(); });
+document.getElementById("chipMenuList").addEventListener("click", e => chipClick(e));
+document.getElementById("chipList").addEventListener("click", e => chipClick(e));
+async function chipClick(e) {
   const del = e.target.closest("button[data-del]");
   const row = e.target.closest("[data-chip]");
   if (!row) return;
@@ -1763,7 +1802,7 @@ document.getElementById("chipList").addEventListener("click", async e => {
   const r = await post("/chips/switch", { id: row.dataset.chip });
   if (!r.ok) { alert(r.error); return; }
   location.hash = "intro"; location.reload();  // เปิดหน้าใหม่: ชื่อทั้งแอปเปลี่ยน แล้วแนะนำตัว (#intro ไม่กวนที่อยู่หน้า)
-});
+}
 document.getElementById("newChipBtn").addEventListener("click", async () => {
   const st = document.getElementById("newChipStatus");
   const r = await post("/chips/create", { name: document.getElementById("newChipName").value, role: document.getElementById("newChipRole").value });

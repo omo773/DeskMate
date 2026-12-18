@@ -81,6 +81,9 @@ DeskMate — ผู้ช่วย AI ส่วนตัว "แต้ม" (แ�
 - สมอง (ตัวคิด) กับร่างบนจอ เปลี่ยนได้ แต่ชิปไม่เปลี่ยน
   จะสลับไปใช้สมองไหน แต้มก็ยังเป็นแต้มคนเดิม จำคุณได้เหมือนเดิม
 - แก้ชิปเองได้ที่ ⚙️ → 🔌 ชิปตัวตน (เช่น เล่าเรื่องของคุณให้แต้มรู้ เปลี่ยนนิสัย เพิ่มกฎ)
+- มีได้หลายชิป: กดปุ่ม 🔌 บนหัวแอป เลือกชิปเพื่อสลับ แล้วตัวละครจะแนะนำตัว
+  สร้างชิปใหม่ (เช่น ครูสอนทำเกม): ปุ่ม 🔌 → ＋ สร้าง / แก้ชิป
+  แต่ละชิปจำแชทของตัวเอง สลับกลับมาแชทเดิมก็ยังอยู่
 - ชิป ความจำ และโน้ต เก็บในเครื่องนี้เท่านั้น ไม่ส่งไปไหน
 - สำรองชิปไว้ได้: ⚙️ → 🔌 → 📦 สำรองชิป (ได้ไฟล์ .zip เอาไปเก็บใน OneDrive หรือแฟลชไดรฟ์)
 
@@ -105,7 +108,7 @@ DeskMate — ผู้ช่วย AI ส่วนตัว "แต้ม" (แ�
 "@ | Out-File "$out\อ่านก่อน.txt" -Encoding utf8
 
 # ตรวจซ้ำ: ห้ามมีไฟล์ส่วนตัวหลุดไป
-$personal = "demak_chip*", "demak_memory*", "demak_notes*", "demak_settings*", "demak_feedback*",
+$personal = "demak_chip*", "chips", "demak_memory*", "demak_notes*", "demak_settings*", "demak_feedback*",
             "demak_secrets*", "chat_images", "taem_train*", "demak_port*", "place.cfg", ".pid", "*.zip", "avatar.*", "background.*", "สี.txt", "สรุป*", "*.gguf", "*.part",
             "*Cubism*", "*.moc3", "*.model3.json", "demak_log*"  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
 $leak = Get-ChildItem $out -Recurse -Force -Include $personal |
