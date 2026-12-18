@@ -686,6 +686,23 @@
 <aside id="chipDrawer" class="drawer" aria-label="ชิปหลัก">
   <div class="top"><h2>🔌 ชิปหลัก</h2><button id="closeChip" title="ปิด">×</button></div>
   <div class="body">
+    <!-- 18 ธ.ค. โอม: หลายชิป สลับได้ สลับแล้วตัวละครแนะนำตัว แต่ละชิปจำแชทของตัวเอง -->
+    <h3 style="margin-top:0">ชิปของฉัน</h3>
+    <p class="muted">ชิปคือสิ่งที่ทำให้ตัวละครรู้ว่าตัวเองคือใคร มีได้หลายชิป กดชิปเพื่อสลับ แล้วตัวละครจะแนะนำตัว
+      · แต่ละชิปจำแชทของตัวเอง สลับกลับมาแชทเดิมก็ยังอยู่</p>
+    <div id="chipList"></div>
+    <details id="newChip" style="margin:4px 0 14px">
+      <summary style="cursor:pointer">＋ สร้างชิปใหม่</summary>
+      <div class="addnote" style="margin-top:8px"><input id="newChipName" placeholder="ชื่อตัวละคร เช่น มิว" maxlength="40"></div>
+      <div class="addnote" style="margin-top:8px"><input id="newChipRole" placeholder="เป็นอะไร เช่น ครูสอนทำเกมใจดี" maxlength="120"></div>
+      <div class="chiprow">
+        <button class="solid" id="newChipBtn" type="button">สร้างชิป</button>
+        <span class="muted" id="newChipStatus"></span>
+      </div>
+      <p class="muted">ชิปใหม่เริ่มจากนิสัยแบบตั้งต้น และรู้จักคุณเหมือนชิปที่ใส่อยู่ สลับไปแล้วแก้นิสัยต่อในกล่องด้านล่างได้</p>
+    </details>
+
+    <h3>แก้ชิปที่ใส่อยู่</h3>
     <p class="muted" style="margin-top:0">
       ชิปนี้คือ "ตัวตน" ของ{{NAME}} เหมือนชิปของ Baymax ร่างหรือสมองเปลี่ยนได้
       แต่ถ้าชิปยังอยู่ ก็ยังเป็นตัวเดิม แก้ได้ตามใจ แล้วกดบันทึก มีผลกับข้อความถัดไปทันที
@@ -1296,14 +1313,16 @@ async function startDrive(goal) {
   if (r.error) { send.disabled = false; statusEl.textContent = "พร้อมคุย"; }
 }
 
-async function sendMessage() {
-  const text = input.value.trim();
+async function sendMessage(intro = false) {  // intro = เพิ่งสลับชิป: ให้ตัวละครแนะนำตัวก่อน
+  const text = intro ? "" : input.value.trim();
   if (driveMode && text && !pending.length && !pendingDocs.length) { if (!send.disabled) startDrive(text); return; }
   const images = pending, files = pendingDocs;
-  if ((!text && !images.length && !files.length) || send.disabled) return;
+  if ((!intro && !text && !images.length && !files.length) || send.disabled) return;
+  if (!intro) {
   input.value = ""; autosize();
   pending = []; pendingDocs = []; drawPending();
   add("user", text || (images.length ? "ช่วยดูรูปนี้ให้หน่อย" : "ช่วยสรุปไฟล์นี้ให้หน่อย"), images, files.map(f => f.name));
+  }
   const bot = add("assistant", "กำลังคิด…");
   bot.classList.add("thinking");
   send.disabled = true;
@@ -1315,7 +1334,7 @@ async function sendMessage() {
     const res = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, images, files, web: webMode && feat.web && !MINI, short: MINI }),
+      body: JSON.stringify(intro ? { intro: true, short: MINI } : { text, images, files, web: webMode && feat.web && !MINI, short: MINI }),
     });
     // 🔊 สายพาน: เดแม็กเริ่มทำเสียงประโยคแรกระหว่างที่ยังคิดอยู่ ขอเสียงได้เลยไม่ต้องรอคำตอบจบ
     sid = res.headers.get("X-Speech-Id");
@@ -1341,7 +1360,7 @@ async function sendMessage() {
   }
   send.disabled = false;
   statusEl.textContent = "พร้อมคุย";
-  if (!/^\[/.test(reply.trim()) && !reply.includes("[เชื่อมต่อ DeskMate ไม่ได้")) attachRate(bot, text, reply);
+  if (!intro && !/^\[/.test(reply.trim()) && !reply.includes("[เชื่อมต่อ DeskMate ไม่ได้")) attachRate(bot, text, reply);
   fetch("/history").then(r => r.json()).then(h => { histKey = keyOf(h); }).catch(() => {});  // จำว่าเห็นข้อความนี้แล้ว
   const said = reply.replace(/^🔎[^\n]*\n+/, "");  // พูดคำตอบ (ข้ามบรรทัด "ค้นเน็ต: ...")
   // กล่องแชทข้างร่าง: ให้ร่างเป็นคนพูด ปากกับสีหน้าจะได้ขยับตาม
@@ -1357,6 +1376,11 @@ function autosize() {
 }
 
 document.getElementById("form").addEventListener("submit", e => { e.preventDefault(); sendMessage(); });
+// 🔌 เพิ่งสลับชิป (#intro): รอแชทของชิปนี้ขึ้นก่อน แล้วให้ตัวละครแนะนำตัว
+if (location.hash === "#intro") {
+  history.replaceState(null, "", location.pathname + location.search);
+  setTimeout(() => sendMessage(true), 1200);
+}
 
 input.addEventListener("input", autosize);
 input.addEventListener("keydown", e => {
@@ -1711,7 +1735,43 @@ async function openChip() {
   chipText.value = c.text;
   document.getElementById("chipSees").textContent = c.sees;
   loadRateList();
+  loadChips();
 }
+// 🔌 ชิปของฉัน: กดชิป = สลับ (เปิดหน้าใหม่ให้ชื่อเปลี่ยนทั้งแอป แล้วให้ตัวละครแนะนำตัว)
+async function loadChips() {
+  const d = await fetch("/chips").then(r => r.json());
+  document.getElementById("chipList").innerHTML = d.chips.map(c => `
+    <div class="brain ${c.active ? "on" : ""}" data-chip="${esc(c.id)}" data-name="${esc(c.name)}">
+      <span class="tag">🔌</span>
+      <span style="flex:1"><b>${esc(c.name)}</b><small>${c.active ? "✅ ใส่อยู่ · " : ""}${esc(c.role || "ยังไม่ได้บอกว่าเป็นอะไร")}</small></span>
+      ${c.active ? "" : `<button type="button" class="ghost" data-del="${esc(c.id)}" title="ลบชิปนี้" style="padding:4px 9px">ลบ</button>`}
+    </div>`).join("");
+}
+document.getElementById("chipList").addEventListener("click", async e => {
+  const del = e.target.closest("button[data-del]");
+  const row = e.target.closest("[data-chip]");
+  if (!row) return;
+  if (del) {
+    if (!confirm(`ลบชิป "${row.dataset.name}" ไหม? (แชทของชิปนี้หายด้วย แต่ยังเก็บสำรองไว้ในโฟลเดอร์ backups)`)) return;
+    const r = await post("/chips/delete", { id: del.dataset.del });
+    if (!r.ok) alert(r.error);
+    loadChips();
+    return;
+  }
+  if (row.classList.contains("on")) return;
+  if (!confirm(`สลับไปใช้ชิป "${row.dataset.name}" ไหม?\nแชทตอนนี้เก็บไว้กับชิปเดิม สลับกลับมาก็ยังอยู่`)) return;
+  const r = await post("/chips/switch", { id: row.dataset.chip });
+  if (!r.ok) { alert(r.error); return; }
+  location.hash = "intro"; location.reload();  // เปิดหน้าใหม่: ชื่อทั้งแอปเปลี่ยน แล้วแนะนำตัว (#intro ไม่กวนที่อยู่หน้า)
+});
+document.getElementById("newChipBtn").addEventListener("click", async () => {
+  const st = document.getElementById("newChipStatus");
+  const r = await post("/chips/create", { name: document.getElementById("newChipName").value, role: document.getElementById("newChipRole").value });
+  if (!r.ok) { st.textContent = "❌ " + r.error; return; }
+  st.textContent = "✅ สร้างแล้ว กดชิปในรายการเพื่อสลับ";
+  document.getElementById("newChipName").value = document.getElementById("newChipRole").value = "";
+  loadChips();
+});
 async function loadRateList() {
   const list = await fetch("/feedback").then(r => r.json());
   const box = document.getElementById("rateList");

@@ -443,6 +443,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/chip":
             self._json({"text": chip.read_text(), "name": chip.name(), "sees": chip.persona(),
                         "owner_known": chip.owner_known()})
+        elif self.path == "/chips":
+            self._json({"chips": chip.chips()})  # 🔌 ชิปทั้งหมด (สลับได้ แต่ละชิปมีแชทของตัวเอง)
         elif self.path == "/train":
             import train  # 🎓 สมุดฝึกแต้ม
             self._json({"items": train.load(), "ideas": train.IDEAS})
@@ -732,6 +734,19 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 self._json({"ok": False, "error": str(e)}, 400)
             return
+        if self.path in ("/chips/switch", "/chips/create", "/chips/delete"):
+            # 🔌 หลายชิป (18 ธ.ค. โอม): สลับรอแชทที่ค้างอยู่ให้จบก่อน (lock) แชทจะได้ไม่ไปลงผิดชิป
+            with lock:
+                if self.path == "/chips/switch":
+                    r = chip.switch(str(data.get("id", "")))
+                    if r.get("changed"):
+                        history[:] = load_history()
+                elif self.path == "/chips/create":
+                    r = chip.create(str(data.get("name", "")), str(data.get("role", "")))
+                else:
+                    r = chip.delete(str(data.get("id", "")))
+            self._json(r, 200 if r.get("ok") else 400)
+            return
         if self.path == "/backup":
             dest = chip.backup()
             os.startfile(dest.parent)  # เปิดโฟลเดอร์ให้เห็นไฟล์สำรอง จะได้ก๊อปไปเก็บที่อื่นต่อ
@@ -777,6 +792,10 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         text = str(data.get("text", "")).strip()
+        intro = bool(data.get("intro"))  # 🔌 เพิ่งสลับชิป: ให้ตัวละครแนะนำตัวก่อน (ไม่เก็บข้อความสั่งในแชท)
+        if intro:
+            text = chip.INTRO_TEXT
+            data = {"short": data.get("short")}
         pics, pic_names = save_pics(data.get("images") or []) if data.get("images") else ([], [])
         docs, doc_names = read_docs(data.get("files") or []) if data.get("files") else ("", [])
         if not text and pics:
@@ -835,6 +854,10 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass  # ผู้ใช้ปิดหน้าเว็บกลางคัน
             finally:
+                if intro:
+                    # เอาข้อความสั่งแนะนำตัวออกจากแชท ให้เหลือแค่คำแนะนำตัว
+                    history[:] = [m for m in history if not (m.get("role") == "user" and m.get("content") == text)]
+                    save_history(history)
                 if live:
                     ok = reply and not reply.lstrip().startswith("[")
                     live.feed(reply.split(REPLACE)[-1] if ok else "", final=True)
