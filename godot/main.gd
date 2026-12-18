@@ -296,8 +296,7 @@ func _build_tray() -> void:
 		return
 	var menu := PopupMenu.new()
 	menu.add_item("💬 คุย", 0)
-	menu.add_item("แปลเกม (Ctrl+Alt+T)", 4)
-	menu.add_item("อ่านจอให้หน่อย", 3)
+	# 18 ธ.ค. โอมให้ลดเมนู: เอา "แปลเกม" (ยังกด Ctrl+Alt+T ได้) กับ "อ่านจอให้หน่อย" (ยังสั่งในแชทได้) ออก
 	menu.add_item("เปิดหน้าต่างแชท", 1)
 	menu.add_separator()
 	menu.add_item("⏸ หยุดเดิน (ยืนนิ่ง ๆ)", 5)
