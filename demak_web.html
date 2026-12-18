@@ -727,7 +727,8 @@
     </div>
     <div id="planLinks" style="margin:12px 0;padding:14px;border:1px solid #ffcbad38;border-radius:14px" hidden>
       <b>ใช้แพ็กเกจรายเดือนผ่านโปรแกรมในเครื่อง</b>
-      <p class="muted" style="margin:4px 0 8px">ต้องติดตั้งและล็อกอินโปรแกรมนั้นไว้ก่อน แล้วกดใช้ สมองจะขึ้นในรายการด้านล่าง</p>
+      <p class="muted" style="margin:4px 0 8px">สำหรับคนที่มีแพ็กเกจรายเดือนของ Claude หรือ ChatGPT อยู่แล้ว
+        และติดตั้งโปรแกรมของเขาในเครื่องนี้ (แอปแชต Claude/ChatGPT ธรรมดาใช้ไม่ได้) · ล็อกอินโปรแกรมนั้นก่อน แล้วกด "ใช้" สมองจะขึ้นในรายการด้านล่าง</p>
       <div id="planLinkList"></div>
       <p class="muted" id="planLinkMsg"></p>
     </div>
@@ -1479,15 +1480,23 @@ async function loadBrains() {
     }
     if (account.status === "connecting") setTimeout(() => { if (document.body.classList.contains("model-open")) loadBrains(); }, 3000);
   } catch { document.getElementById("chatgptStatus").textContent = "ตรวจการเชื่อมต่อไม่ได้"; }
-  // แพ็กเกจรายเดือน (Claude Code / Codex): ซ่อนจนกว่าจะกดใช้ · ไม่มีโปรแกรมในเครื่อง = ไม่โชว์ปุ่มเลย
-  const PLAN = { claudecode: "✳️ Claude (Claude Code)", codex: "☁️ ChatGPT (Codex)" };
-  const links = Object.entries(d.links || {}).filter(([, i]) => i.installed);
+  // แพ็กเกจรายเดือน (Claude Code / Codex): ซ่อนสมองจนกว่าจะกดใช้ · กล่องโชว์เสมอพร้อมบอกเงื่อนไข (18 ธ.ค. โอมขอ)
+  const PLAN = {
+    claudecode: { name: "✳️ Claude", app: "Claude Code", need: "ต้องมีแพ็กเกจ Claude Pro/Max + ติดตั้ง Claude Code (โปรแกรมสำหรับเขียนโค้ด)" },
+    codex: { name: "☁️ ChatGPT", app: "Codex", need: "ต้องมีแพ็กเกจ ChatGPT Plus ขึ้นไป + ติดตั้ง Codex (โปรแกรมสำหรับเขียนโค้ด)" },
+  };
+  const links = Object.entries(d.links || {});
   document.getElementById("planLinks").hidden = !links.length;
-  document.getElementById("planLinkList").innerHTML = links.map(([k, i]) => `
-    <div style="display:flex;align-items:center;gap:10px;margin:6px 0">
-      <span style="flex:1">${PLAN[k]}<small class="muted"> · ${i.on ? (i.logged_in ? "ใช้อยู่" : "ล็อกอินหลุด ล็อกอินใหม่ก่อน") : (i.logged_in ? "ล็อกอินแล้ว" : "ยังไม่ได้ล็อกอิน")}</small></span>
-      <button type="button" class="${i.on ? "ghost" : ""}" data-link="${k}" data-on="${i.on ? "" : "1"}">${i.on ? "เลิกใช้" : "ใช้"}</button>
-    </div>`).join("");
+  document.getElementById("planLinkList").innerHTML = links.map(([k, i]) => {
+    const st = !i.installed ? `ยังไม่มี ${PLAN[k].app} ในเครื่องนี้`
+      : i.on ? (i.logged_in ? "ใช้อยู่" : `ล็อกอินหลุด เปิด ${PLAN[k].app} แล้วล็อกอินใหม่`)
+      : (i.logged_in ? "ล็อกอินแล้ว กดใช้ได้เลย" : `ยังไม่ได้ล็อกอิน ${PLAN[k].app}`);
+    return `
+    <div style="display:flex;align-items:center;gap:10px;margin:8px 0">
+      <span style="flex:1"><b>${PLAN[k].name}</b> <small class="muted">· ${st}</small><br><small class="muted">${PLAN[k].need}</small></span>
+      ${i.installed ? `<button type="button" class="${i.on ? "ghost" : ""}" data-link="${k}" data-on="${i.on ? "" : "1"}">${i.on ? "เลิกใช้" : "ใช้"}</button>` : ""}
+    </div>`;
+  }).join("");
   document.getElementById("brainName").textContent = d.current_label;
   document.getElementById("brainName2").textContent = "ตอนนี้: " + d.current_label;
   document.getElementById("brainList").innerHTML = d.brains.map(b => `
