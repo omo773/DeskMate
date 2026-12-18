@@ -753,16 +753,16 @@
     <h3>ตัวละคร</h3>
     <div id="modelList"></div>
 
-    <!-- รหัส API ของ Claude: ซ่อนไว้ก่อน (โอมยังไม่ใช้ 18 ธ.ค.) โค้ดยังอยู่ เอา hidden ออกก็กลับมา -->
-    <div id="keyBox" hidden>
-    <h3>รหัส Claude (สำหรับสมอง Claude)</h3>
-    <p class="muted">สมัครและเติมเครดิตที่ console.anthropic.com (คนละบัญชีกับแพ็กเกจ Claude รายเดือน)
-      แล้วสร้าง API key มาใส่ตรงนี้ รหัสเก็บไว้ในเครื่องนี้เท่านั้น ห้ามให้ใครเห็น</p>
+    <!-- 🔑 กุญแจ API (18 ธ.ค. โอม: ทำแค่ช่องใส่กุญแจ ยังไม่บอกว่าใช้กับสมองไหน เดี๋ยวงง ค่อยต่อทีหลัง)
+         ตอนนี้เก็บเป็นกุญแจของ Anthropic (brains.set_key → demak_secrets.json ไม่เข้า git ไม่เข้าชุดแจก) -->
+    <div id="keyBox">
+    <h3>🔑 กุญแจ API</h3>
+    <p class="muted">ใส่กุญแจ API ของคุณเอง เก็บไว้ในเครื่องนี้เท่านั้น ห้ามให้ใครเห็น</p>
     <div class="addnote">
-      <input id="keyInput" type="password" placeholder="sk-ant-..." autocomplete="off">
+      <input id="keyInput" type="password" placeholder="วางกุญแจ API ตรงนี้" autocomplete="off" spellcheck="false">
       <button id="saveKey">บันทึก</button>
     </div>
-    <p class="muted" id="keyStatus"></p>
+    <p class="muted"><span id="keyStatus"></span> <button class="ghost" id="delKey" hidden>ลบกุญแจ</button></p>
     </div>
 
     <h3>เพิ่มสมองจาก Ollama</h3>
@@ -1447,7 +1447,8 @@ async function loadBrains() {
       <span class="tag">${ICON[b.kind] || "🧠"}</span>
       <span><b>${esc(b.label)}</b><small>${esc(b.note)}${b.id.startsWith("claude:") && !d.has_key ? " · ต้องใส่รหัสก่อน" : ""}</small></span>
     </div>`).join("");
-  document.getElementById("keyStatus").textContent = d.has_key ? "✅ มีรหัสแล้ว (ใส่ใหม่เพื่อเปลี่ยน, ปล่อยว่างแล้วกดบันทึกเพื่อลบ)" : "ยังไม่มีรหัส";
+  document.getElementById("keyStatus").textContent = d.has_key ? "✅ ใส่กุญแจแล้ว (วางอันใหม่แล้วกดบันทึกเพื่อเปลี่ยน)" : "ยังไม่ได้ใส่กุญแจ";
+  document.getElementById("delKey").hidden = !d.has_key;
   document.getElementById("transBrain").innerHTML = d.brains.map(b =>
     `<option value="${esc(b.id)}" ${b.id === d.translate_brain ? "selected" : ""}>${ICON[b.kind] || ""} ${esc(b.label)}</option>`).join("");
   const pet = await fetch("/pet").then(r => r.json());
@@ -1550,8 +1551,14 @@ document.getElementById("modelList").addEventListener("click", async e => {
 });
 document.getElementById("saveKey").addEventListener("click", async () => {
   const box = document.getElementById("keyInput");
+  if (!box.value.trim()) { document.getElementById("keyStatus").textContent = "วางกุญแจก่อนแล้วค่อยกดบันทึก"; return; }
   await post("/brains/key", { key: box.value });
-  box.value = "";
+  box.value = "";  // ไม่โชว์กุญแจค้างไว้บนจอ
+  loadBrains();
+});
+document.getElementById("delKey").addEventListener("click", async () => {
+  if (!confirm("ลบกุญแจ API ออกจากเครื่องนี้ไหม?")) return;
+  await post("/brains/key", { key: "" });
   loadBrains();
 });
 document.getElementById("pullBtn").addEventListener("click", async () => {
