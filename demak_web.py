@@ -43,8 +43,8 @@ translating = threading.Event()
 
 
 def default_model() -> str:
-    """ตัวละครเริ่มต้น: มีเหมา (Live2D ในเครื่องนี้) ใช้เหมา ไม่มี (ชุดแจก) ใช้แต้ม"""
-    return "mao" if (chip.APP_DIR / "pet" / "live2d" / "mao").is_dir() else "taem"
+    """ตัวละครมีตัวเดียวแล้ว = แต้ม (18 ธ.ค. โอม: เจอที่ถูกใจแล้ว เอาเหมาออกจากตัวเลือก)"""
+    return "taem"
 
 
 PIC_DIR = chip.APP_DIR / "chat_images"  # รูปที่แนบในแชท (ข้อมูลส่วนตัว ไม่ใส่ชุดแจก)
@@ -344,7 +344,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(feedback.load())
         elif self.path == "/pet":
             self._json({"running": petctl.is_running(), "body": petctl.body(), "godot": petctl.godot_exe() is not None,
-                        "model": load_settings().get("body_model", default_model()),
+                        "model": default_model(),
                         "size": load_settings().get("body_size", 1.0)})
         elif self.path.startswith("/theme.css"):
             self._send(200, theme.css().encode(), "text/css; charset=utf-8")
@@ -357,7 +357,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, b"", "text/plain")
         elif self.path.startswith("/avatar.png"):
             # รูปหน้าตัวละครที่เลือก ไว้โชว์ในหัวแอปและข้างคำตอบ (เหมา = ไม่มีไฟล์ ใช้รูปแม่มดในหน้าแอป)
-            f = chip.APP_DIR / "pet" / str(load_settings().get("body_model", default_model())) / "avatar.png"
+            f = chip.APP_DIR / "pet" / str(default_model()) / "avatar.png"
             if f.is_file():
                 self._send(200, f.read_bytes(), "image/png")
             else:
@@ -679,13 +679,6 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("body") in ("godot", "python"):
                 petctl.switch(data["body"])
             self._json({"body": petctl.body(), "running": petctl.is_running()})
-            return
-        if self.path == "/body_model":
-            # 🧩 เลือกตัวละคร: เหมา (Live2D) / แต้ม (ชิ้นส่วน วาดโดย ChatGPT Astra) แล้วเปิดร่างใหม่ให้เลย
-            if data.get("model") in ("mao", "taem"):
-                save_setting("body_model", data["model"])
-                petctl.restart()
-            self._json({"model": load_settings().get("body_model", default_model()), "running": petctl.is_running()})
             return
         if self.path == "/body_size":
             # 🧩 ขนาดตัวละคร (1 = ขนาดเดิม) แล้วเปิดร่างใหม่ให้เห็นทันที

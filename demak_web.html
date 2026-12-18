@@ -765,8 +765,6 @@
 
     <h3>ร่างของ{{NAME}}บนหน้าจอ</h3>
     <div id="bodyList"></div>
-    <h3>ตัวละคร</h3>
-    <div id="modelList"></div>
     <h3>ขนาดตัวละคร</h3>
     <div id="sizeList" style="display:flex;gap:8px;flex-wrap:wrap"></div>
 
@@ -1517,15 +1515,6 @@ async function loadBrains() {
     <div class="brain body ${b.id === pet.body ? "on" : ""}" data-body="${b.id}">
       <span class="tag">${b.icon}</span><span><b>${b.label}</b><small>${b.note}</small></span>
     </div>`).join("");
-  // ตัวละครของร่าง Godot (18 ธ.ค.): เหมา / แต้ม
-  const models = [
-    { id: "mao", icon: "🧙", label: "เหมา", note: "แม่มดผมส้ม ขยับนุ่ม (ใช้ได้เฉพาะเครื่องนี้)" },
-    { id: "taem", icon: "🎨", label: "แต้ม", note: "เด็กศิลป์ แว่นดำ เสื้อคอเต่า · ทำท่าตามอารมณ์ มองตามเมาส์" },
-  ];
-  document.getElementById("modelList").innerHTML = models.map(m => `
-    <div class="brain model ${m.id === (pet.model || "mao") ? "on" : ""}" data-model="${m.id}">
-      <span class="tag">${m.icon}</span><span><b>${m.label}</b><small>${m.note}</small></span>
-    </div>`).join("");
   const SIZES = [[0.5, "เล็กมาก"], [0.65, "เล็ก"], [0.8, "กลาง"], [1, "ใหญ่ (เดิม)"]];
   const size = Number(pet.size || 1);
   document.getElementById("sizeList").innerHTML = SIZES.map(([v, l]) =>
@@ -1617,13 +1606,6 @@ document.getElementById("bodyList").addEventListener("click", async e => {
   const el = e.target.closest(".body");
   if (!el) return;
   await post("/body", { body: el.dataset.body });
-  loadBrains();
-  setTimeout(syncPet, 2500);
-});
-document.getElementById("modelList").addEventListener("click", async e => {
-  const el = e.target.closest(".model");
-  if (!el) return;
-  await post("/body_model", { model: el.dataset.model });
   loadBrains();
   setTimeout(syncPet, 2500);
 });

@@ -143,11 +143,9 @@ func _body_scale() -> float:
 	return clampf(float(_settings().get("body_size", 1.0)), 0.4, 1.0)
 
 
-## ตัวละครที่โอมเลือก (เก็บใน demak_settings.json) ไม่มี = เหมา
+## ตัวละครมีตัวเดียวแล้ว = แต้ม (18 ธ.ค. โอมเลิกใช้เหมา) · ถ้าไฟล์แต้มหาย จะถอยไปร่าง Live2D/ชิ้นส่วนแบบเดิมเอง
 func _body_model() -> String:
-	var d = _settings()
-	var fallback := "mao" if DirAccess.dir_exists_absolute(app_dir.path_join("pet/live2d/mao")) else "taem"  # ชุดแจกไม่มีเหมา = แต้ม
-	return str(d.get("body_model", fallback))
+	return "taem"
 
 
 func _load_frames() -> void:
