@@ -734,6 +734,7 @@
       <button type="button" class="ghost" id="planRecheck">ตรวจอีกครั้ง</button>
     </div>
     <div id="brainList"></div>
+    <p class="muted">สมองในตัว: คุยได้ + 🎮 แปลเกม · Claude / ChatGPT: ได้สกิลครบ 🌐 ค้นเน็ต 🎓 โหมดครู 👁️ อ่านจอ 🖱️ ให้ช่วยทำบนจอ (ChatGPT แบบเชื่อมบัญชีในแอปยังอ่านจอไม่ได้)</p>
 
     <h3>🔊 เสียงของ{{NAME}}</h3>
     <div class="addnote">
@@ -885,10 +886,13 @@ let feat = { web: true, teach: true, eye: true, trans: true, rate: true, notes: 
 async function loadFeatures() {
   try { feat = await fetch("/features").then(r => r.json()); } catch {}
   document.querySelectorAll("[data-f]").forEach(el => { el.checked = !!feat[el.dataset.f]; });
-  // 👁️🖱️ งานดูจอ: ต้องใช้สมอง ChatGPT (Codex) / Claude (18 ธ.ค. โอม: สมองในตัวช้าเกินไป)
-  // ใช้สมองในตัว = ซ่อนสวิตช์ไปเลย เปลี่ยนสมองแล้วค่อยโผล่มา
+  // 18 ธ.ค. โอม: สกิลตามสมอง · สมองในตัว = เหลือแค่แปลเกม · Claude/ChatGPT = เด้งมาครบ
+  // 👁️🖱️ งานดูจอ ต้องเป็นสมองที่ดูรูปได้ด้วย (ChatGPT แบบเชื่อมบัญชีในแอปยังดูรูปไม่ได้)
   document.querySelectorAll('[data-f="eye"], [data-f="drive"]').forEach(el => {
     el.closest(".row").hidden = feat.eyes_ok === false;
+  });
+  document.querySelectorAll('[data-f="web"], [data-f="teach"]').forEach(el => {
+    el.closest(".row").hidden = feat.smart === false;
   });
   document.getElementById("brainBtn").hidden = !feat.notes;
   if (!feat.web && webMode) { webMode = false; localStorage.setItem("demak-web", "0"); }

@@ -203,10 +203,12 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
         model_history = model_history[:-1] + [{"role": "user", "content": res.question}]
 
     query = None if sk else (web_command(text) or (text if web else None))
+    if query and not brains.smart():  # 🌐 ค้นเน็ตใช้ได้กับ Claude/ChatGPT เท่านั้น (18 ธ.ค. โอม: สมองในตัวช้าเกินไป)
+        query = None
     system, _, context = build_system(query or sk_question)
     # context = ของที่เปลี่ยนทุกคำถาม (โน้ต, ผลค้นเน็ต, คำสั่งเฉพาะครั้ง) แยกจาก system ที่ไม่ค่อยเปลี่ยน
     context += extra  # คำสั่งเพิ่มเติม เช่น เดแม็กตัวเดินขอให้ตอบสั้น / ข้อมูลจากความสามารถเสริม
-    if load_settings().get("teach"):
+    if load_settings().get("teach") and brains.smart():
         system += TEACH_STYLE  # 🎓 โหมดครูทำเกม (ใช้กับทุกร่าง)
     if load_settings().get("features", {}).get("rate", True):
         system += feedback.lessons()  # 👍👎 สิ่งที่เรียนรู้จากคะแนนที่เจ้าของให้ (ปิดได้ใน ⚙️)

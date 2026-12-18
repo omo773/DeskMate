@@ -133,7 +133,8 @@ def push_event(kind: str, text: str = "") -> None:
 FEATURES = {"drive": True, "web": True, "teach": True, "eye": True, "trans": True, "rate": True, "notes": True, "mini": True}
 
 
-NEEDS_EYES = ("eye", "drive")  # งานดูจอ: ต้องใช้สมองที่ดูรูปได้เร็ว (brains.fast_eyes)
+NEEDS_EYES = ("eye", "drive")  # งานดูจอ: ต้องใช้สมองที่ดูรูปได้ (brains.fast_eyes)
+NEEDS_SMART = ("web", "teach")  # สมองในตัวช้าเกินไป: เหลือแค่แปลเกม (brains.smart)
 
 
 def features(effective: bool = True) -> dict:
@@ -142,6 +143,9 @@ def features(effective: bool = True) -> dict:
     f = {k: bool(saved.get(k, v)) for k, v in FEATURES.items()}
     if effective and not brains.fast_eyes():
         for k in NEEDS_EYES:
+            f[k] = False
+    if effective and not brains.smart():
+        for k in NEEDS_SMART:
             f[k] = False
     return f
 
@@ -379,7 +383,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._send(404, b"not found", "text/plain")
         elif self.path == "/features":
-            self._json({**features(), "eyes_ok": brains.fast_eyes()})
+            self._json({**features(), "eyes_ok": brains.fast_eyes(), "smart": brains.smart()})
         elif self.path == "/scope":
             lines = scope_lines()
             self._json({"on": scope_on(), "note": SCOPE["note"], "count": len(lines),
@@ -522,7 +526,7 @@ class Handler(BaseHTTPRequestHandler):
                 save_setting("teach", False)
             if not f["mini"]:
                 show_mini(False)
-            self._json({**f, "eyes_ok": brains.fast_eyes()})
+            self._json({**f, "eyes_ok": brains.fast_eyes(), "smart": brains.smart()})
             return
         if self.path == "/mini":
             # ร่างอวาตาร์ถูกคลิก (toggle) หรือย้ายที่ (move) / ปุ่มในกล่องแชท (show:false)

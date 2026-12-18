@@ -142,19 +142,22 @@ def set_link(kind: str, on: bool) -> str:
     return ""
 
 
-# ---------- งานดูจอ (อ่านจอ / ให้ช่วยทำบนจอ) ต้องใช้สมองที่ดูรูปได้เร็ว ----------
-# 18 ธ.ค. โอม: สมองในตัวช้าเกินไปสำหรับงานดูจอ ให้เปิดได้เฉพาะตอนใช้ ChatGPT (Codex) / Claude API
-# (Claude แพ็กเกจดูรูปไม่ได้ ใช้ได้ถ้าเปิด ChatGPT (Codex) ไว้ด้วย เพราะระบบส่งงานดูรูปให้ ChatGPT เอง)
-# ChatGPT แบบเชื่อมบัญชีในแอปยังรับรูปไม่ได้ เลยไม่นับ
-EYES_NEED = "ต้องใช้สมอง ChatGPT (Codex) หรือ Claude ก่อน สมองในตัวช้าเกินไปสำหรับงานดูจอ เปลี่ยนสมองที่ปุ่ม 🧩"
+# ---------- สกิลตามสมอง (18 ธ.ค. โอม) ----------
+# สมองในตัวช้าเกินไป: ใช้ได้แค่ 🎮 แปลเกม · เปลี่ยนเป็น Claude / ChatGPT แล้วสกิลอื่นเด้งมาเอง
+# งานดูจอ (👁️ อ่านจอ / 🖱️ ให้ช่วยทำบนจอ) ต้องเป็นสมองที่ดูรูปได้: Claude แพ็กเกจ, Codex, Claude API
+# (ChatGPT แบบเชื่อมบัญชีในแอปยังรับรูปไม่ได้ เลยได้แค่ ค้นเน็ต/โหมดครู)
+EYES_NEED = "ต้องใช้สมอง Claude หรือ ChatGPT (Codex) ก่อน สมองในตัวช้าเกินไปสำหรับงานดูจอ เปลี่ยนสมองที่ปุ่ม 🧩"
+
+
+def smart(brain_id: str | None = None) -> bool:
+    """ไม่ใช่สมองในตัว (เร็วพอสำหรับสกิลเสริม)"""
+    return (brain_id or current()).partition(":")[0] not in ("builtin", "ollama")
 
 
 def fast_eyes(brain_id: str | None = None) -> bool:
     kind = (brain_id or current()).partition(":")[0]
-    if kind == "codex":
-        return ready("codex")
-    if kind == "claudecode":
-        return ready("claudecode") and ready("codex")
+    if kind in ("codex", "claudecode"):
+        return ready(kind)
     return kind == "claude" and has_key()
 
 
@@ -227,14 +230,23 @@ def _claude_code(system, history, model, images=None):
     exe = claude_code_exe()
     if not exe:
         raise BrainError("ยังไม่ได้ติดตั้ง Claude Code")
-    if images:
-        raise BrainError("สมอง Claude แบบแพ็กเกจรายเดือนยังดูภาพไม่ได้ ใช้ qwen หรือ Claude (API) สำหรับอ่านจอ")
     # ประวัติแชทล่าสุดเขียนเป็นบทสนทนา แล้วต่อด้วยคำถามล่าสุด
+    import json
+
     turns = history[-8:]
     convo = "\n\n".join(("ผู้ใช้: " if m["role"] == "user" else "คุณ: ") + m["content"] for m in turns[:-1])
     prompt = (f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "") + (turns[-1]["content"] if turns else "")
     # ส่งคำตอบมาทีละคำ (stream-json) ได้คำแรกก็ส่งต่อเลย เดแม็กจะเริ่มพูดได้ก่อนคิดจบ
-    args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+    # 18 ธ.ค.: ส่งรูปได้แล้ว (ข้อความแบบ stream-json ใส่รูปไปด้วย) ทดสอบแล้ว Claude ดูรูปออก
+    if images:
+        import base64
+        content = [{"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                                "data": base64.b64encode(img).decode()}} for img in images]
+        content.append({"type": "text", "text": prompt})
+        stdin_data = (json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n").encode("utf-8")
+    else:
+        stdin_data = prompt.encode("utf-8")
+    args = [exe, "-p", *(["--input-format", "stream-json"] if images else []), "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--model", model, "--system-prompt", system,
             "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", ""]
     import json
@@ -249,7 +261,7 @@ def _claude_code(system, history, model, images=None):
         timer.start()
         sent, final, failed = "", "", False
         try:
-            proc.stdin.write(prompt.encode("utf-8"))
+            proc.stdin.write(stdin_data)
             proc.stdin.close()
             for line in proc.stdout:
                 try:
@@ -411,10 +423,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
             except BrainError:
                 if got:
                     raise
-        # ไม่มี Codex หรือยังไม่ทันตอบ → ให้สมองในตัวดูรูปแทน
-        if not engine.ready():
-            raise BrainError("ถ้าจะดูรูป ให้โหลดสมองในตัวก่อน หรือเลือกใช้ ChatGPT นะคะ")
-        kind = "builtin"
+        # ไม่มี Codex หรือยังไม่ทันตอบ → Claude ดูรูปเอง (18 ธ.ค. ส่งรูปให้ Claude แพ็กเกจได้แล้ว)
     if kind != "builtin":
         system += context
     if kind == "builtin":
