@@ -415,7 +415,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/voice":
             s = load_settings()
             c = voice.eleven_config()  # ไม่ส่งรหัสกลับไปที่หน้าแอป บอกแค่ว่ามีหรือไม่มี
-            self._json({"on": s.get("voice", True), "voice": s.get("voice_name", voice.DEFAULT_VOICE),
+            self._json({"on": s.get("voice", True), "voice": voice.pick(s.get("voice_name")),
                         "voices": [{"id": v, "label": l} for v, l in voice.VOICES],
                         "eleven": {"has_key": bool(c["key"]), "voice_id": c["voice_id"], "model": c["model"],
                                    "models": [{"id": m, "label": l} for m, l in voice.ELEVEN_MODELS],
@@ -634,7 +634,7 @@ class Handler(BaseHTTPRequestHandler):
             audio, mime, used = b"", "audio/wav", ""
             # if_enabled = ร่างอื่นขอเสียงเฉพาะตอนที่ผู้ใช้เปิดเสียงไว้ (ปุ่ม 🔊)
             if not data.get("if_enabled") or load_settings().get("voice", True):
-                name = str(data.get("voice") or load_settings().get("voice_name", voice.DEFAULT_VOICE))
+                name = voice.pick(data.get("voice") or load_settings().get("voice_name"))
                 try:
                     audio, mime, used = voice.speak_cached(str(data.get("text", "")), name)
                 except Exception:
@@ -682,7 +682,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/voice_name":
             if data.get("voice") in {v for v, _ in voice.VOICES}:
                 save_setting("voice_name", data["voice"])
-            self._json({"voice": load_settings().get("voice_name", voice.DEFAULT_VOICE)})
+            self._json({"voice": voice.pick(load_settings().get("voice_name"))})
             return
         if self.path == "/body_size":
             # 🧩 ขนาดตัวละคร (1 = ขนาดเดิม) แล้วเปิดร่างใหม่ให้เห็นทันที
@@ -921,7 +921,7 @@ def new_live() -> LiveSpeech | None:
     s = load_settings()
     if not s.get("voice", True):
         return None
-    live = LiveSpeech(s.get("voice_name", voice.DEFAULT_VOICE))
+    live = LiveSpeech(voice.pick(s.get("voice_name")))
     LIVE[live.id] = live
     for old in list(LIVE)[:-5]:  # เก็บไว้แค่ 5 คำตอบล่าสุด
         LIVE.pop(old, None)
