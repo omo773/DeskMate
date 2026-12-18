@@ -14,6 +14,7 @@ OUT = APP / "pet" / "taem"
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 CW, CH, COLS = 600, 604, 10          # ขนาดแต่ละรูป (viewBox -24 -10 548 552)
 GAZE = (9, 6)                         # มองไปข้าง ๆ ได้กี่หน่วย (แนวนอน, แนวตั้ง)
+NO_HANDS = ["normal"]                 # ท่าที่ไม่โชว์มือ (โอมขอ 18 ธ.ค.: ยืนเฉย ๆ ไม่ต้องมีมือ)
 
 lines = SRC.read_text(encoding="utf-8").splitlines()
 lib = "\n".join(lines[85:389])        # <svg class="library"> ... </svg>
@@ -25,7 +26,7 @@ html,body{{margin:0;background:transparent;overflow:hidden}} svg{{display:block}
 .library{{position:absolute;width:1px;height:1px;overflow:hidden}}
 .cell{{position:absolute;width:{CW}px;height:{CH}px;visibility:hidden}}</style>
 {lib}<div id="grid"></div><script>{script}
-const G = {json.dumps(GAZE)}, cells = [];
+const G = {json.dumps(GAZE)}, NO_HANDS = {json.dumps(NO_HANDS)}, cells = [];
 for (const key of Object.keys(poses)) {{
   const looks = !!poses[key].look;
   const layers = ["under", "over", "mouth", "mouth_half", "mouth_open"];
@@ -48,7 +49,8 @@ cells.forEach(([key, layer], i) => {{
   const whites = open ? [open.firstElementChild] : [], lid = open ? [open.lastElementChild] : [];
   const flatEyes = [...face.children].filter(e => ["#grin", "#closed"].includes(e.getAttribute("href")) && !e.classList.contains("blink"));
   const under = [...q(".back"), ...href("#body"), ...href("#shoulders"), ...href("#head"), ...href("#blush")];
-  const over = [...q(".brows"), ...href("#glasses"), ...href("#hair-front"), ...href("#tears"), ...flatEyes, ...q(".left"), ...q(".right"), ...q(".accent")];
+  const hands = NO_HANDS.includes(key) ? [] : [...q(".left"), ...q(".right")];
+  const over = [...q(".brows"), ...href("#glasses"), ...href("#hair-front"), ...href("#tears"), ...flatEyes, ...hands, ...q(".accent")];
   let show = [];
   if (layer === "under") show = [...under, ...whites];
   else if (layer === "under_blink") show = under;
