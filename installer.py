@@ -186,7 +186,8 @@ def gui(args) -> None:
 
 
 def open_app(target: Path) -> None:
-    subprocess.Popen([str(target / "Demak.exe")], cwd=str(target))
+    env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")  # เดแม็กเป็นแอปแยก ไม่ใช่ลูกของตัวติดตั้ง
+    subprocess.Popen([str(target / "Demak.exe")], cwd=str(target), env=env)
 
 
 def main() -> None:

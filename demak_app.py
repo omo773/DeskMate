@@ -8,7 +8,12 @@
 """
 
 import ctypes
+import os
 import sys
+
+# โปรแกรมที่เดแม็กเปิด (ร่าง Godot ฯลฯ) ห้ามติดค่าซ่อนของตัวแอปไป ไม่งั้นพอร่างเปิดเดแม็กใหม่ทีหลัง
+# เดแม็กตัวใหม่จะไปหาไฟล์ในโฟลเดอร์ชั่วคราวของตัวเก่าที่ถูกลบไปแล้ว -> "Failed to load Python DLL"
+os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
 import threading
 from http.server import ThreadingHTTPServer
 
