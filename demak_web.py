@@ -441,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
                         _drive_note(goal, driver.stop(), res["say"])
                     self._json(res)
                 elif self.path == "/drive/go":
-                    res = driver.go(str(data.get("id", "")))
+                    res = driver.go(str(data.get("id", "")), auto=bool(data.get("auto")))
                     if res["action"] == "done":
                         _drive_note(driver.SESSION.get("goal", ""), driver.stop(), res["say"])
                     self._json(res)

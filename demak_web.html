@@ -853,6 +853,7 @@ document.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change"
 // ----- ＋ เครื่องมือ: 🌐 ค้นเน็ต / 🎓 ครู (เปิดค้างไว้ โชว์เป็นป้ายเหนือช่องพิมพ์) · 👁️ อ่านจอ / 🎮 แปลเกม (กดแล้วทำเลย) -----
 let webMode = localStorage.getItem("demak-web") === "1";
 let teachOn = false;
+let autoDrive = false;  // ⏩ ทำเองจนเสร็จ (เฉพาะเรื่องนี้ จบแล้วกลับมาขออนุญาตเหมือนเดิม)
 let driveMode = false;  // 🖱️ ให้ช่วยทำบนจอ (ไม่จำข้ามการเปิดแอป ปลอดภัยกว่า)
 let scopeOn = false;  // 🎯 สโคปแปลเกม (รันแยกโปรแกรม เช็กสถานะกับแอปเป็นระยะ)
 async function setScope(on) {
@@ -1192,33 +1193,40 @@ function driveCard(r) {
   const done = r.action === "done";
   bot.innerHTML = `<div class="step"></div><div class="what"></div><div class="say"></div>`
     + (r.preview ? `<img alt="จุดที่จะทำ">` : "")
-    + (done ? "" : `<div class="step">ดูวงแดง/ท่าทางให้ถูกก่อนกด ถ้าไม่ตรง กด ⏹ หยุด</div>`)
-    + (done ? "" : `<div class="btns"><button type="button" class="ok">✅ ทำเลย</button><button type="button" class="no">⏹ หยุด</button></div>`);
+    + (done ? "" : `<div class="step">${autoDrive ? "⏩ ทำเองอยู่ · หยุดฉุกเฉิน: กด Esc หรือเอาเมาส์ไปมุมซ้ายบนสุดของจอ" : "ดูวงแดง/ท่าทางให้ถูกก่อนกด ถ้าไม่ตรง กด ⏹ หยุด"}</div>`)
+    + (done ? "" : `<div class="btns"><button type="button" class="ok">✅ ทำเลย</button>`
+      + (autoDrive ? "" : `<button type="button" class="auto" title="ทำต่อเองทุกท่าจนเสร็จ ไม่ต้องกดอนุญาต">⏩ ทำเองจนเสร็จ</button>`)
+      + `<button type="button" class="no">⏹ หยุด</button></div>`);
   bot.querySelector(".step").textContent = done ? "🖱️ จบแล้ว" : `🖱️ ท่าที่ ${r.step}`;
   bot.querySelector(".what").textContent = done ? "" : r.label;
   bot.querySelector(".say").textContent = r.say || "";
   if (r.preview) bot.querySelector("img").src = r.preview;
-  if (done) { send.disabled = false; statusEl.textContent = "พร้อมคุย"; histKey = ""; return bot; }
-  const ok = bot.querySelector(".ok"), no = bot.querySelector(".no");
+  if (done) { autoDrive = false; send.disabled = false; statusEl.textContent = "พร้อมคุย"; histKey = ""; return bot; }
+  const ok = bot.querySelector(".ok"), no = bot.querySelector(".no"), auto = bot.querySelector(".auto");
+  if (auto) auto.onclick = () => { autoDrive = true; ok.click(); };
   ok.onclick = async () => {
-    ok.disabled = no.disabled = true; ok.textContent = "กำลังทำ…";
+    if (ok.disabled) return;
+    ok.disabled = no.disabled = true; if (auto) auto.disabled = true; ok.textContent = "กำลังทำ…";
     statusEl.textContent = "🖱️ กำลังทำบนจอ…";
     let nx;
-    try { nx = await fetch("/drive/go", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id }) }).then(x => x.json()); }
+    try { nx = await fetch("/drive/go", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, auto: autoDrive }) }).then(x => x.json()); }
     catch { nx = { error: "เชื่อมต่อเดแม็กไม่ได้" }; }
     ok.textContent = "✓ ทำแล้ว";
     driveCard(nx);
-    if (nx.error) { send.disabled = false; statusEl.textContent = "พร้อมคุย"; }
+    if (nx.error) { autoDrive = false; send.disabled = false; statusEl.textContent = "พร้อมคุย"; }
   };
   no.onclick = async () => {
-    ok.disabled = no.disabled = true; no.textContent = "หยุดแล้ว";
+    autoDrive = false;
+    ok.disabled = no.disabled = true; if (auto) auto.disabled = true; no.textContent = "หยุดแล้ว";
     await post("/drive/stop", {}).catch(() => {});
     send.disabled = false; statusEl.textContent = "พร้อมคุย"; histKey = "";
   };
   log.scrollTop = log.scrollHeight;
+  if (autoDrive) setTimeout(() => { if (autoDrive && !ok.disabled) ok.click(); }, 1200);  // ⏩ ทำท่าต่อไปเอง
   return bot;
 }
 async function startDrive(goal) {
+  autoDrive = false;
   input.value = ""; autosize();
   add("user", "🖱️ " + goal);
   const wait = add("assistant", "กำลังดูจอ…");

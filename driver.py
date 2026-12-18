@@ -227,13 +227,26 @@ def start(goal: str) -> dict:
     if FORBIDDEN.search(goal):
         return {"id": "", "step": 1, "action": "done", "say": REFUSE, "label": "ไม่ทำ", "preview": ""}
     SESSION.update(id=uuid.uuid4().hex[:8], goal=goal.strip()[:300], log=[], pending=None)
+    user_abort()  # ล้างสถานะ Esc ที่ค้างจากก่อนหน้า
     return _plan()
 
 
-def go(sid: str) -> dict:
+def user_abort() -> bool:
+    """เบรกฉุกเฉิน: เจ้าของกด Esc หรือลากเมาส์ไปมุมซ้ายบนสุดของจอ (เช็กก่อนทุกท่าในโหมดทำเอง)"""
+    u = ctypes.windll.user32
+    esc = u.GetAsyncKeyState(0x1B) & 0x8001  # กดค้างอยู่ หรือเคยกดตั้งแต่เช็กครั้งก่อน
+    pt = wintypes.POINT()
+    u.GetCursorPos(ctypes.byref(pt))
+    return bool(esc) or (pt.x <= 2 and pt.y <= 2)
+
+
+def go(sid: str, auto: bool = False) -> dict:
     s = SESSION
     if not s or s.get("id") != sid or not s.get("pending"):
         raise ValueError("เรื่องนี้จบไปแล้ว")
+    if auto and user_abort():
+        s["pending"] = None
+        return {"id": sid, "action": "done", "say": "หยุดแล้ว (โอมกด Esc หรือเอาเมาส์ไปมุมซ้ายบน)", "label": "หยุด", "preview": ""}
     act, s["pending"] = s["pending"], None
     if act["action"] == "done":
         return {"id": sid, "action": "done", "say": act["say"], "label": "เสร็จ", "preview": ""}
