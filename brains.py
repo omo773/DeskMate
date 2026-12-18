@@ -326,9 +326,23 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
     brain_id = brain_id or current()
     kind, _, name = brain_id.partition(":")
     # 🧩 แบ่งหน้าที่ (18 ธ.ค. โอมให้เลือก): Claude แพ็กเกจดูภาพไม่ได้ → งานดูจอ/ดูรูปส่งให้ ChatGPT เอง
-    if images and kind == "claudecode" and codex_exe():
-        brain_id = role("vision")
-        kind, _, name = brain_id.partition(":")
+    if images and kind == "claudecode":
+        vision = role("vision")
+        if vision and codex_exe() and vision.partition(":")[0] not in ("claudecode", "builtin"):
+            got = False
+            try:
+                for piece in stream(system, history, vision, images, context):
+                    if piece:
+                        got = True
+                    yield piece
+                return
+            except BrainError:
+                if got:
+                    raise
+        # ไม่มี Codex หรือยังไม่ทันตอบ → ให้สมองในตัวดูรูปแทน
+        if not engine.ready():
+            raise BrainError("ถ้าจะดูรูป ให้โหลดสมองในตัวก่อน หรือเลือกใช้ ChatGPT นะครับ")
+        kind = "builtin"
     if kind != "builtin":
         system += context
     if kind == "builtin":
