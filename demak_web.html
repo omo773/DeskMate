@@ -415,6 +415,8 @@
     <h3>ร่างของ{{NAME}}บนหน้าจอ</h3>
     <div id="bodyList"></div>
 
+    <!-- รหัส API ของ Claude: ซ่อนไว้ก่อน (โอมยังไม่ใช้ 18 ธ.ค.) โค้ดยังอยู่ เอา hidden ออกก็กลับมา -->
+    <div id="keyBox" hidden>
     <h3>รหัส Claude (สำหรับสมอง Claude)</h3>
     <p class="muted">สมัครและเติมเครดิตที่ console.anthropic.com (คนละบัญชีกับแพ็กเกจ Claude รายเดือน)
       แล้วสร้าง API key มาใส่ตรงนี้ รหัสเก็บไว้ในเครื่องนี้เท่านั้น ห้ามให้ใครเห็น</p>
@@ -423,6 +425,7 @@
       <button id="saveKey">บันทึก</button>
     </div>
     <p class="muted" id="keyStatus"></p>
+    </div>
 
     <h3>เพิ่มสมองจาก Ollama</h3>
     <p class="muted">พิมพ์ชื่อโมเดลแล้วกดโหลด สมองคลาวด์ของ Ollama (ชื่อมีคำว่า cloud) ต้องเปิดแอป Ollama แล้ว Sign in ก่อน
@@ -938,7 +941,7 @@ async function loadBrains() {
   document.getElementById("brainList").innerHTML = d.brains.map(b => `
     <div class="brain ${b.id === d.current ? "on" : ""}" data-id="${esc(b.id)}">
       <span class="tag">${ICON[b.kind] || "🧠"}</span>
-      <span><b>${esc(b.label)}</b><small>${esc(b.note)}${b.kind === "claude" && !d.has_key ? " · ต้องใส่รหัสก่อน" : ""}</small></span>
+      <span><b>${esc(b.label)}</b><small>${esc(b.note)}${b.id.startsWith("claude:") && !d.has_key ? " · ต้องใส่รหัสก่อน" : ""}</small></span>
     </div>`).join("");
   document.getElementById("keyStatus").textContent = d.has_key ? "✅ มีรหัสแล้ว (ใส่ใหม่เพื่อเปลี่ยน, ปล่อยว่างแล้วกดบันทึกเพื่อลบ)" : "ยังไม่มีรหัส";
   document.getElementById("transBrain").innerHTML = d.brains.map(b =>

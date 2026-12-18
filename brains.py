@@ -81,7 +81,7 @@ def label(brain_id: str) -> str:
     if kind == "claudecode":
         return next((l for m, l, _ in CLAUDE_CODE_MODELS if m == name), name)
     if kind == "codex":
-        return CODEX_LABEL
+        return next((l for m, l, _ in CODEX_MODELS if m == name), "ChatGPT (แพ็กเกจรายเดือน)")
     return name
 
 
@@ -118,10 +118,12 @@ def list_brains() -> list[dict]:
         for alias, name, note in CLAUDE_CODE_MODELS:
             out.append({"id": f"claudecode:{alias}", "label": name, "kind": "claude", "note": note})
     if codex_exe():
-        out.append({"id": "codex:default", "label": CODEX_LABEL, "kind": "cloud",
-                    "note": "ใช้แพ็กเกจ ChatGPT Plus ของเจ้าของ (ผ่าน Codex) ดูภาพ/อ่านจอได้ · ตอบทีเดียว ~8 วิ"})
+        for model, name, note in CODEX_MODELS:
+            out.append({"id": f"codex:{model}", "label": name, "kind": "cloud", "note": note})
+    # Claude แบบคีย์ API: ซ่อนไว้ก่อน (โอมยังไม่ใช้ 18 ธ.ค.) ยกเว้นตอนที่กำลังเลือกใช้อยู่
     for model, name, note in CLAUDE_MODELS:
-        out.append({"id": f"claude:{model}", "label": name + " (API)", "kind": "claude", "note": note + " · จ่ายแยกด้วยคีย์ API"})
+        if current() == f"claude:{model}":
+            out.append({"id": f"claude:{model}", "label": name + " (API)", "kind": "claude", "note": note + " · จ่ายแยกด้วยคีย์ API"})
     return out
 
 
@@ -214,7 +216,12 @@ def _claude_code(system, history, model, images=None):
 
 
 # ---------- ChatGPT ผ่าน Codex (ใช้แพ็กเกจ ChatGPT Plus ของเจ้าของ ไม่ต้องมีคีย์) ----------
-CODEX_LABEL = "ChatGPT (แพ็กเกจรายเดือน)"
+# ใช้แพ็กเกจ ChatGPT Plus ของเจ้าของ ดูภาพ/อ่านจอได้ · ตอบทีเดียวตอนคิดเสร็จ (คิดแบบเบา ๆ ให้เร็ว)
+CODEX_MODELS = [
+    ("gpt-6.3-astra", "ChatGPT Astra 6.3 (แพ็กเกจรายเดือน)", "ฉลาดที่สุด ~8 วิ · อ่านจอได้"),
+    ("gpt-6.2-sol", "ChatGPT Sol 6.2 (แพ็กเกจรายเดือน)", "ฉลาดและเร็ว ~6 วิ · อ่านจอได้"),
+    ("gpt-6-luna", "ChatGPT Luna 6 (แพ็กเกจรายเดือน)", "เร็วที่สุด ประหยัดสุด ~6 วิ · อ่านจอได้"),
+]
 
 
 def codex_exe():
@@ -230,7 +237,7 @@ def codex_exe():
     return str(found[-1]) if found else None
 
 
-def _codex(system, history, images=None):
+def _codex(system, history, model="", images=None):
     """ถาม ChatGPT ผ่าน Codex (codex exec) ด้วยการล็อกอิน ChatGPT ของเจ้าของ
     Codex ไม่ส่งทีละคำ ได้คำตอบทีเดียวตอนคิดเสร็จ · ใช้ส่วนตัวเท่านั้น"""
     import json
@@ -247,7 +254,10 @@ def _codex(system, history, images=None):
               + (f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "")
               + "ข้อความล่าสุดของเจ้าของ:\n" + (turns[-1]["content"] if turns else ""))
     with tempfile.TemporaryDirectory() as empty:  # โฟลเดอร์ว่าง อ่านอย่างเดียว: ไม่ให้แตะไฟล์ไหน
-        args = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--json"]
+        args = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--json",
+                "-c", 'model_reasoning_effort="low"']  # คุยเล่นไม่ต้องคิดลึก (ค่าในเครื่องตั้งไว้สูงสุด ช้ามาก)
+        if model and model != "default":
+            args += ["-m", model]
         for i, png in enumerate(images or []):
             p = Path(empty) / f"img{i}.png"
             p.write_bytes(png)
@@ -314,7 +324,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
     elif kind == "claudecode":
         yield from _claude_code(system, history, name, images)
     elif kind == "codex":
-        yield from _codex(system, history, images)
+        yield from _codex(system, history, name, images)
     else:
         yield from _ollama(system, history, name or "qwen3.5:4b", images)
 
