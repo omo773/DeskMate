@@ -315,7 +315,7 @@ func _build_tray() -> void:
 func _on_tray_menu(id: int) -> void:
 	match id:
 		0:
-			open_input()
+			_toggle_mini()  # คุย = กล่องแชทข้างร่าง (ช่องพิมพ์เล็กเหนือหัวเอาออกแล้ว โอมขอ 18 ธ.ค.)
 		1:
 			_wake_brain()  # เปิดแอปเดแม็ก ถ้าเปิดอยู่แล้วจะดึงหน้าต่างแชทขึ้นมาให้
 		2:
@@ -494,10 +494,15 @@ func _screen_rect() -> Array:
 
 func _mini_post(data: Dictionary) -> void:
 	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
-	if port == "" or mini_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+	if port == "":
 		if data.has("toggle"):
-			open_input()  # แอปยังไม่เปิด: ใช้ช่องพิมพ์เล็กแบบเดิม
+			_wake_brain()  # แอปยังไม่เปิด: เปิดแอปเดแม็กให้ (ไม่ใช้ช่องพิมพ์เล็กเหนือหัวแล้ว)
+			say("กำลังเปิดเดแม็ก รอแป๊บนะ", 3.0)
 		return
+	if mini_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		if not data.has("toggle"):
+			return  # แค่บอกตำแหน่ง: ข้ามได้
+		mini_http.cancel_request()  # คลิกที่ตัว สำคัญกว่า: ยกเลิกอันเก่าแล้วส่งอันนี้
 	data["rect"] = _screen_rect()
 	data["scale"] = dpi
 	mini_toggling = data.has("toggle")
@@ -520,7 +525,7 @@ func _on_mini(result: int, code: int, _headers: PackedStringArray, body: PackedB
 	mini_toggling = false
 	if typeof(d) != TYPE_DICTIONARY or not d.get("ok", false):
 		if was_toggle:
-			open_input()  # ปิดกล่องแชทไว้ใน ⚙️ หรือแอปไม่ตอบ: ใช้ช่องพิมพ์เล็กแบบเดิม
+			_wake_brain()  # ปิดกล่องแชทไว้ใน ⚙️ หรือแอปไม่ตอบ: เปิดหน้าต่างแอปแทน
 		return
 	mini_open = d.get("open", false)
 
