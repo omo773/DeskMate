@@ -741,6 +741,12 @@ class Handler(BaseHTTPRequestHandler):
                     r = chip.switch(str(data.get("id", "")))
                     if r.get("changed"):
                         history[:] = load_history()
+                        # กล่องแชทข้างร่างเปิดหน้าไว้ก่อนสลับ: เปิดหน้าใหม่ให้ชื่อเปลี่ยนตาม (18 ธ.ค. โอมเจอชื่อค้าง)
+                        try:
+                            if MINI.get("window"):
+                                MINI["window"].evaluate_js("location.reload()")
+                        except Exception:
+                            pass
                 elif self.path == "/chips/create":
                     r = chip.create(str(data.get("name", "")), str(data.get("role", "")))
                 else:
