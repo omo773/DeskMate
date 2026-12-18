@@ -32,6 +32,9 @@ if (-not (Test-Path $node)) {
 if ((Get-FileHash $node -Algorithm SHA256).Hash -ne $nodeHash) { throw "ตัวรันล็อกอินไม่ตรงกับรุ่นที่ตรวจสอบ" }
 Copy-Item chatgpt_login "$out\app\chatgpt_login" -Recurse
 if (-not (Test-Path "$out\app\demak_app.py")) { Write-Host "หยุด: ก๊อปโค้ดไม่ครบ"; exit 1 }
+# ตัวติดตั้งแบบสคริปต์ (19 ธ.ค. พี่โอมลงด้วย .exe ไม่ได้): แตก zip → ดับเบิลคลิก ติดตั้ง.bat
+Copy-Item install.ps1 "$out\app"
+Copy-Item uninstall.ps1, "ติดตั้ง.bat" $out
 # 2) ร่าง Godot (ไม่เอาตำแหน่งที่วางไว้ของเครื่องนี้)
 foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd", "live2d_body.gd", "pose_rig.gd") { Copy-Item "godot\$f" "$out\godot" }
 foreach ($f in "rig.gd.uid", "live2d_body.gd.uid", "pose_rig.gd.uid") { if (Test-Path "godot\$f") { Copy-Item "godot\$f" "$out\godot" } }
@@ -63,6 +66,12 @@ Quest = เควสต์
 @"
 DeskMate — ผู้ช่วย AI ส่วนตัว "แต้ม" (แจกฟรี)
 ==========================================
+
+วิธีติดตั้ง (ถ้าได้มาเป็นไฟล์ Demak.zip)
+- คลิกขวาที่ Demak.zip → "แตกไฟล์ทั้งหมด" (Extract All) → เปิดโฟลเดอร์ที่ได้
+- ดับเบิลคลิก ติดตั้ง.bat → รอประมาณ 1 นาที → ได้ทางลัด DeskMate บนหน้าจอ
+  (ถ้า Windows ขึ้นจอฟ้าเตือน กด "ข้อมูลเพิ่มเติม" / More info → "เรียกใช้" / Run anyway)
+- เสร็จแล้วลบโฟลเดอร์ที่แตกไว้ได้ · ไม่อยากติดตั้ง ก็ดับเบิลคลิก Demak.exe ในโฟลเดอร์นี้ใช้ได้เลย
 
 วิธีเริ่ม
 1) ดับเบิลคลิก DeskMate บนหน้าจอ (หรือ Demak.exe ในโฟลเดอร์นี้)
@@ -99,6 +108,7 @@ DeskMate — ผู้ช่วย AI ส่วนตัว "แต้ม" (แ�
 - chat_images      รูปที่แนบในแชท
 - game_dictionary.txt  คำแปลเกมที่อยากกำหนดเอง (คำอังกฤษ = คำไทย)
 - ไฟล์ demak_....  ความจำ นิสัยแต้ม การตั้งค่า (แอปสร้างเอง อย่าลบ ไม่งั้นแต้มลืม)
+- ติดตั้ง.bat       ตัวติดตั้ง (ก๊อปแอปลงเครื่อง + ทำทางลัด)
 - uninstall.ps1    ตัวลบแอป (ลบจาก "แอป" ในการตั้งค่า Windows ก็ได้)
 
 ของที่ใช้ทำ DeskMate (แจกต่อได้ฟรี)

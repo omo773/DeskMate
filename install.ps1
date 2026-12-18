@@ -1,0 +1,101 @@
+﻿# ตัวติดตั้ง DeskMate แบบสคริปต์ (19 ธ.ค. พี่ของโอมลงด้วยตัวติดตั้ง .exe ไม่ได้ ขอเป็นสคริปต์)
+# ในชุดแจก ไฟล์นี้อยู่ app\install.ps1 · ผู้ใช้ดับเบิลคลิก ติดตั้ง.bat (ข้าง Demak.exe) ซึ่งเรียกไฟล์นี้
+# ทำเหมือน installer.py: ก๊อปไป %LOCALAPPDATA%\Programs\Demak · ทางลัด · ลงทะเบียนถอนได้ · ติดตั้งทับ = อัปเดต ข้อมูลผู้ใช้ไม่หาย
+# ทดสอบ:  powershell -ExecutionPolicy Bypass -File app\install.ps1 -Dir <โฟลเดอร์> -Links <โฟลเดอร์ทางลัด> -NoRegister -NoRun -Quiet
+# ไฟล์นี้ต้องเป็น UTF-8 มี BOM (PowerShell 5.1 อ่านภาษาไทยไม่ออกถ้าไม่มี)
+param([string]$Dir, [string]$Links, [switch]$NoRegister, [switch]$NoRun, [switch]$Quiet)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+# ทำทางลัดด้วย IShellLinkW (WScript.Shell ทำไม่ได้ถ้าที่อยู่มีภาษาไทย เช่นชื่อผู้ใช้ Windows เป็นภาษาไทย)
+Add-Type -TypeDefinition @'
+using System; using System.Text; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
+public static class DeskMateLnk {
+  [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class ShellLink {}
+  [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("000214F9-0000-0000-C000-000000000046")]
+  interface IShellLinkW {
+    void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder f, int c, IntPtr fd, int fl);
+    void GetIDList(out IntPtr p); void SetIDList(IntPtr p);
+    void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder s, int c);
+    void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder s, int c);
+    void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder s, int c);
+    void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void GetHotkey(out short h); void SetHotkey(short h);
+    void GetShowCmd(out int i); void SetShowCmd(int i);
+    void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder s, int c, out int i);
+    void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string s, int i);
+    void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string s, int r);
+    void Resolve(IntPtr h, int f);
+    void SetPath([MarshalAs(UnmanagedType.LPWStr)] string s);
+  }
+  public static void Make(string lnk, string target, string dir, string desc) {
+    var l = (IShellLinkW)new ShellLink();
+    l.SetPath(target); l.SetWorkingDirectory(dir); l.SetIconLocation(target, 0); l.SetDescription(desc);
+    ((IPersistFile)l).Save(lnk, true);
+  }
+}
+'@
+function Show-Box($text, $icon = 'Information') {
+  Write-Host $text
+  if (-not $Quiet) { [System.Windows.Forms.MessageBox]::Show($text, 'ติดตั้ง DeskMate', 'OK', $icon) | Out-Null }
+}
+
+$src = Split-Path $PSScriptRoot -Parent   # โฟลเดอร์ที่แตก zip ไว้ (มี Demak.exe)
+if (-not $Dir) { $Dir = Join-Path $env:LOCALAPPDATA 'Programs\Demak' }
+try {
+  if (-not (Test-Path "$src\Demak.exe")) { throw "ไม่เจอ Demak.exe ข้าง ๆ ไฟล์ติดตั้ง ลองแตกไฟล์ zip ใหม่ทั้งหมดก่อน" }
+  Write-Host "กำลังติดตั้ง DeskMate ไปที่ $Dir"
+  Write-Host "รอสักครู่ (ประมาณ 1 นาที) อย่าเพิ่งปิดหน้าต่างนี้..."
+  New-Item -ItemType Directory -Force $Dir | Out-Null
+  $Dir = (Resolve-Path $Dir).Path
+  # ปิดตัวเก่าที่เปิดอยู่ในโฟลเดอร์นั้นก่อน ไม่งั้นทับไฟล์ไม่ได้
+  Get-Process Demak, Godot*, llama-server -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -like "$Dir\*" } | Stop-Process -Force
+  Start-Sleep 1
+
+  if ($src -ne $Dir) {
+    # ก๊อปทับเฉพาะไฟล์ของแอป ไม่ลบอะไรในเครื่อง (ชิป แชท สมองที่โหลดไว้ อยู่ครบ)
+    # โน้ต และคำแปลเกมที่ผู้ใช้อาจแก้เอง: ก๊อปเฉพาะที่ยังไม่มี
+    robocopy $src $Dir /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP /XD "$src\notes" /XF "$src\game_dictionary.txt" | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "ก๊อปไฟล์ไม่สำเร็จ (รหัส $LASTEXITCODE) ลองปิด DeskMate แล้วติดตั้งใหม่" }
+    if (Test-Path "$src\notes") {
+      robocopy "$src\notes" "$Dir\notes" /E /XC /XN /XO /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    }
+    if (-not (Test-Path "$Dir\game_dictionary.txt")) { Copy-Item "$src\game_dictionary.txt" $Dir }
+  }
+  # ไฟล์ที่โหลดจากเน็ตติดป้าย "มาจากอินเทอร์เน็ต" Windows จะเตือนทุกครั้งที่เปิด: ปลดป้ายให้
+  Get-ChildItem $Dir -Recurse -File -Include *.exe, *.dll, *.ps1, *.py, *.html |
+    Unblock-File -ErrorAction SilentlyContinue
+
+  # ทางลัดบนเดสก์ท็อป + เมนู Start
+  $exe = Join-Path $Dir 'Demak.exe'
+  if ($Links) { $places = @($Links) }
+  else { $places = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) }
+  foreach ($p in $places) {
+    New-Item -ItemType Directory -Force $p | Out-Null
+    Remove-Item (Join-Path $p 'เดแม็ก.lnk') -ErrorAction SilentlyContinue   # ทางลัดชื่อเก่า
+    [DeskMateLnk]::Make((Join-Path $p 'DeskMate.lnk'), $exe, $Dir, 'DeskMate เพื่อนบนจอ ผู้ช่วย AI ส่วนตัว')
+  }
+
+  # ลงทะเบียนใน "แอปที่ติดตั้ง" ให้ถอนได้ (คีย์เดียวกับตัวติดตั้ง .exe)
+  if (-not $NoRegister) {
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Demak'
+    New-Item $key -Force | Out-Null
+    $kb = [int]((Get-ChildItem $Dir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
+    $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = '1.0'; Publisher = 'DeskMate'
+               DisplayIcon = $exe; InstallLocation = $Dir
+               UninstallString = "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Dir\uninstall.ps1`"" }
+    foreach ($k in $vals.Keys) { Set-ItemProperty $key $k $vals[$k] }
+    New-ItemProperty $key EstimatedSize -Value $kb -PropertyType DWord -Force | Out-Null
+    New-ItemProperty $key NoModify -Value 1 -PropertyType DWord -Force | Out-Null
+    New-ItemProperty $key NoRepair -Value 1 -PropertyType DWord -Force | Out-Null
+  }
+
+  if (-not $NoRun) { Start-Process $exe -WorkingDirectory $Dir }
+  Show-Box "ติดตั้งเสร็จแล้ว!`n`nมีทางลัด `"DeskMate`" บนเดสก์ท็อปและเมนู Start`nโฟลเดอร์ที่แตก zip ไว้ ลบทิ้งได้เลย"
+}
+catch {
+  Show-Box "ติดตั้งไม่สำเร็จ:`n$($_.Exception.Message)" 'Error'
+  exit 1
+}
