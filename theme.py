@@ -124,12 +124,15 @@ def css() -> str:
     """สร้าง CSS จากโฟลเดอร์ theme (แอปเรียกใหม่ทุกครั้งที่เปิดหน้าแชท)"""
     ensure()
     vars_, rules = [], []
-    for line in COLORS_FILE.read_text(encoding="utf-8").splitlines():
+    text = COLORS_FILE.read_text(encoding="utf-8")
+    # ยังเป็นสีตั้งต้นที่แอปสร้างให้ (ไม่เคยแก้เอง) = ไม่ใส่สีทับ ให้สีธีมที่เลือกในแอป (⚙️ สีของแอป) ทำงาน (19 ธ.ค.)
+    untouched = _settings(text) == _settings(DEFAULT_COLORS)
+    for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = (s.strip() for s in line.partition("="))
-        if key in KEYS and COLOR_RE.fullmatch(value):
+        if key in KEYS and COLOR_RE.fullmatch(value) and not untouched:
             vars_.append(f"{KEYS[key]}: {value};")
         elif key == "ฟอนต์" and FONT_RE.fullmatch(value):
             rules.append(f'body, textarea, input, button {{ font-family: "{value.strip(chr(34))}", "Leelawadee UI", sans-serif; }}')

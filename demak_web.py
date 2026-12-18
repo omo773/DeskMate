@@ -324,6 +324,14 @@ def _brain_allowed(brain_id: str) -> bool:
 
 
 
+
+UI_THEMES = ("pink", "pencil", "mint", "ink", "graph")  # สมุดสีชมพู ดินสอถ่าน สตูดิโอมินต์ หมึกม่วง เส้นกราฟ
+
+
+def ui_theme() -> str:
+    t = load_settings().get("ui_theme")
+    return t if t in UI_THEMES else "pink"
+
 def ram_gb() -> float:
     """แรมทั้งหมดของเครื่อง (GB) ไว้เตือนก่อนโหลดสมองในตัว (19 ธ.ค. เครื่องเพื่อนพี่โอมแรมไม่พอ)"""
     import ctypes
@@ -357,7 +365,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path in ("/", "/?mini=1"):  # ?mini=1 = กล่องแชทเล็กข้างร่าง (หน้าเดียวกัน)
-            html = PAGE.read_text(encoding="utf-8").replace("{{NAME}}", chip.name())
+            html = PAGE.read_text(encoding="utf-8").replace("{{NAME}}", chip.name()).replace("{{THEME}}", ui_theme())
             self._send(200, html.encode(), "text/html; charset=utf-8")
         elif self.path == "/history":
             with lock:
@@ -705,6 +713,18 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("voice") in {v for v, _ in voice.VOICES}:
                 save_setting("voice_name", data["voice"])
             self._json({"voice": voice.pick(load_settings().get("voice_name"))})
+            return
+        if self.path == "/ui_theme":
+            # 🎨 สีของแอป 5 แบบ (19 ธ.ค. โอมเลือกแบบ 5 สมุดสีชมพู + ให้เลือกสีได้) หน้าเว็บโหลดใหม่เอง
+            if data.get("theme") in UI_THEMES:
+                save_setting("ui_theme", data["theme"])
+            for w in (MINI.get("main"), MINI.get("window")):
+                try:
+                    if w:
+                        w.evaluate_js("location.reload()")
+                except Exception:
+                    pass
+            self._json({"theme": ui_theme()})
             return
         if self.path == "/body_size":
             # 🧩 ขนาดตัวละคร (1 = ขนาดเดิม) แล้วเปิดร่างใหม่ให้เห็นทันที
