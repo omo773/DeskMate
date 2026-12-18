@@ -212,6 +212,14 @@
     position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; min-height: 0; padding: 0;
     border-radius: 50%; background: var(--panel); color: var(--text); border: 1px solid var(--line); font-size: 14px; line-height: 1;
   }
+  #pending .doc, .msg .docs span {
+    display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line); font-size: 14px; max-width: 220px;
+  }
+  #pending .doc { position: relative; }
+  .msg .docs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .msg .docs span { height: 32px; color: var(--text); }
+  .msg .docs span, #pending .doc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .msg .pics { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
   .msg .pics img { max-height: 180px; max-width: min(260px, 100%); border-radius: 12px; cursor: zoom-in; display: block; }
   body.mini .msg .pics img { max-height: 110px; }
@@ -746,8 +754,8 @@
     <div id="pending"></div>
     <div class="entry">
       <button type="button" id="plusBtn" class="full-only" title="เครื่องมือ" aria-label="เครื่องมือ"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg></button>
-      <button type="button" id="picBtn" title="แนบรูป (หรือลากรูปมาวาง / Ctrl+V)" aria-label="แนบรูป"><svg class="icon" aria-hidden="true"><use href="#pic"/></svg></button>
-      <input type="file" id="picFile" accept="image/*" multiple hidden>
+      <button type="button" id="picBtn" title="แนบรูปหรือไฟล์ (หรือลากมาวาง / Ctrl+V)" aria-label="แนบรูปหรือไฟล์"><svg class="icon" aria-hidden="true"><use href="#pic"/></svg></button>
+      <input type="file" id="picFile" accept="image/*,.pdf,.txt,.md,.csv,.json,.log,.py,.gd,.js,.ts,.html,.css,.cs,.lua,.cpp,.c,.h,.java,.xml,.yaml,.yml,.ini,.srt" multiple hidden>
       <textarea id="input" rows="1" placeholder="พิมพ์ข้อความถึง{{NAME}}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" autofocus></textarea>
       <button id="send" title="ส่ง">ส่ง<svg class="icon" aria-hidden="true"><use href="#plane"/></svg></button>
     </div>
@@ -981,7 +989,7 @@ async function askOwner() {
   f.querySelector("input").focus();
 }
 
-function add(role, text, pics) {
+function add(role, text, pics, docs) {
   msgs.querySelector(".empty")?.remove();
   const div = document.createElement("div");
   div.className = "msg " + (role === "user" ? "me" : "bot");
@@ -995,6 +1003,12 @@ function add(role, text, pics) {
       img.alt = "รูปที่แนบ";
       box.appendChild(img);
     });
+    div.prepend(box);
+  }
+  if (docs && docs.length) {  // 📄 ไฟล์ที่แนบมา (โชว์แค่ชื่อ)
+    const box = document.createElement("div");
+    box.className = "docs";
+    docs.forEach(n => { const s = document.createElement("span"); s.textContent = "📄 " + n; s.title = n; box.appendChild(s); });
     div.prepend(box);
   }
   msgs.appendChild(div);
@@ -1013,7 +1027,7 @@ async function showHistory(h) {
   if (!h.length) return showEmpty();
   let q = "";
   h.forEach(m => {
-    const div = add(m.role, m.content, m.pics);
+    const div = add(m.role, m.content, m.pics, m.docs);
     if (m.role === "user") q = m.content;
     else if (!m.scope) attachRate(div, q, m.content);  // 🎯 ข้อความจากสโคป ไม่ต้องให้คะแนน
   });
@@ -1092,6 +1106,8 @@ async function syncHistory() {
 
 // ----- 📎 แนบรูป: ปุ่ม / ลากมาวาง / Ctrl+V (สูงสุด 4 รูปต่อข้อความ) -----
 let pending = [];  // data URL ของรูปที่รอส่ง
+let pendingDocs = [];  // ไฟล์เอกสารที่รอส่ง {name, data}
+const DOC_RE = /\.(pdf|txt|md|csv|json|log|py|gd|js|ts|html|css|cs|lua|cpp|c|h|java|xml|ya?ml|ini|srt)$/i;
 const pendingEl = document.getElementById("pending");
 const picFile = document.getElementById("picFile");
 function drawPending() {
@@ -1104,8 +1120,22 @@ function drawPending() {
     d.querySelector("button").onclick = () => { pending.splice(i, 1); drawPending(); };
     pendingEl.appendChild(d);
   });
+  pendingDocs.forEach((f, i) => {
+    const d = document.createElement("div");
+    d.className = "doc"; d.title = f.name;
+    d.innerHTML = `<span></span><button type="button" title="เอาไฟล์นี้ออก" aria-label="เอาไฟล์นี้ออก">×</button>`;
+    d.querySelector("span").textContent = "📄 " + f.name;
+    d.querySelector("button").onclick = () => { pendingDocs.splice(i, 1); drawPending(); };
+    pendingEl.appendChild(d);
+  });
 }
 function addPics(files) {
+  [...files].filter(f => !f.type.startsWith("image/") && DOC_RE.test(f.name)).slice(0, 3 - pendingDocs.length).forEach(f => {
+    if (f.size > 20e6) { statusEl.textContent = "ไฟล์ใหญ่เกินไป (เกิน 20 MB)"; return; }
+    const r = new FileReader();
+    r.onload = () => { if (pendingDocs.length < 3) { pendingDocs.push({ name: f.name, data: r.result }); drawPending(); } };
+    r.readAsDataURL(f);
+  });
   [...files].filter(f => f.type.startsWith("image/")).slice(0, 4 - pending.length).forEach(f => {
     if (f.size > 25e6) { statusEl.textContent = "รูปใหญ่เกินไป (เกิน 25 MB)"; return; }
     const r = new FileReader();
@@ -1138,11 +1168,11 @@ lightbox.addEventListener("click", () => lightbox.classList.remove("on"));
 
 async function sendMessage() {
   const text = input.value.trim();
-  const images = pending;
-  if ((!text && !images.length) || send.disabled) return;
+  const images = pending, files = pendingDocs;
+  if ((!text && !images.length && !files.length) || send.disabled) return;
   input.value = ""; autosize();
-  pending = []; drawPending();
-  add("user", text || (images.length ? "ช่วยดูรูปนี้ให้หน่อย" : ""), images);
+  pending = []; pendingDocs = []; drawPending();
+  add("user", text || (images.length ? "ช่วยดูรูปนี้ให้หน่อย" : "ช่วยสรุปไฟล์นี้ให้หน่อย"), images, files.map(f => f.name));
   const bot = add("assistant", "กำลังคิด…");
   bot.classList.add("thinking");
   send.disabled = true;
@@ -1154,7 +1184,7 @@ async function sendMessage() {
     const res = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, images, web: webMode && feat.web && !MINI, short: MINI }),
+      body: JSON.stringify({ text, images, files, web: webMode && feat.web && !MINI, short: MINI }),
     });
     // 🔊 สายพาน: เดแม็กเริ่มทำเสียงประโยคแรกระหว่างที่ยังคิดอยู่ ขอเสียงได้เลยไม่ต้องรอคำตอบจบ
     sid = res.headers.get("X-Speech-Id");

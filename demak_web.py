@@ -72,6 +72,47 @@ def save_pics(urls: list) -> tuple[list[bytes], list[str]]:
     return datas, names
 
 
+DOC_LIMIT = 30000  # ตัวอักษรสูงสุดต่อไฟล์ที่แนบ (ยาวกว่านี้ตัดท้าย สมองจะได้ไม่อืด)
+
+
+def read_docs(files: list) -> tuple[str, list[str]]:
+    """ไฟล์เอกสารที่แนบในแชท (PDF / ข้อความ / โค้ด) -> (ข้อความให้สมองอ่าน, ชื่อไฟล์) ไม่เก็บไฟล์ไว้"""
+    import base64, io
+    blocks, names = [], []
+    for f in files[:3]:  # ครั้งละไม่เกิน 3 ไฟล์
+        name = Path(str(f.get("name", "ไฟล์"))).name[:80]
+        try:
+            raw = base64.b64decode(str(f.get("data", "")).split(",", 1)[-1])
+        except Exception:
+            continue
+        if name.lower().endswith(".pdf"):
+            try:
+                from pypdf import PdfReader
+                pages = PdfReader(io.BytesIO(raw)).pages
+                text = "\n".join(f"(หน้า {i}) {(p.extract_text() or '').strip()}" for i, p in enumerate(pages, 1))
+            except Exception:
+                text = ""
+            if not text.replace("(หน้า", "").strip(" 0123456789)\n"):
+                text = "(PDF นี้อ่านตัวหนังสือไม่ได้ อาจเป็นรูปสแกน)"
+        else:
+            text = next((raw.decode(enc) for enc in ("utf-8-sig", "cp874") if _decodes(raw, enc)), "")
+            if not text or "\x00" in text[:2000]:
+                text = "(ไฟล์นี้ไม่ใช่ไฟล์ข้อความ อ่านไม่ได้)"
+        cut = len(text) > DOC_LIMIT
+        blocks.append(f"\n\n=== ไฟล์ที่ผู้ใช้แนบมา: {name} ===\n{text[:DOC_LIMIT]}"
+                      + ("\n(…ไฟล์ยาวมาก ตัดส่วนท้ายออก)" if cut else "") + f"\n=== จบไฟล์ {name} ===")
+        names.append(name)
+    return "".join(blocks), names
+
+
+def _decodes(raw: bytes, enc: str) -> bool:
+    try:
+        raw.decode(enc)
+        return True
+    except UnicodeDecodeError:
+        return False
+
+
 def push_event(kind: str, text: str = "") -> None:
     with events_lock:
         events.append({"type": kind, "text": text})
@@ -629,8 +670,11 @@ class Handler(BaseHTTPRequestHandler):
 
         text = str(data.get("text", "")).strip()
         pics, pic_names = save_pics(data.get("images") or []) if data.get("images") else ([], [])
+        docs, doc_names = read_docs(data.get("files") or []) if data.get("files") else ("", [])
         if not text and pics:
             text = "ช่วยดูรูปนี้ให้หน่อย"
+        if not text and doc_names:
+            text = "ช่วยสรุปไฟล์นี้ให้หน่อย"
         if not text:
             self._json({"error": "ข้อความว่าง"}, 400)
             return
@@ -639,12 +683,12 @@ class Handler(BaseHTTPRequestHandler):
         if data.get("whole"):
             # ร่างที่อ่านคำตอบแบบไหลไม่ได้ (เช่น Godot): รอให้ตอบจบ แล้วส่งทีเดียวพร้อมบอกความยาว
             # (เสียงเริ่มทำระหว่างคิดแล้ว ร่างขอเสียงจาก X-Speech-Id ได้เลย)
-            extra = PET_STYLE if data.get("short") else ""
+            extra = (PET_STYLE if data.get("short") else "") + docs
             with lock:
                 history[:] = load_history()
                 reply = ""
                 try:
-                    for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names):
+                    for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names, doc_names=doc_names):
                         reply += piece
                         if live:
                             live.feed(reply)
@@ -668,9 +712,9 @@ class Handler(BaseHTTPRequestHandler):
             # อ่านความจำล่าสุดจากไฟล์ก่อน เผื่อเดแม็กตัวเดินเพิ่งคุยไป จะได้ไม่ทับกัน
             history[:] = load_history()
             try:
-                extra = PET_STYLE if data.get("short") else ""  # ร่างเล็ก (เช่น Godot) ขอคำตอบสั้น
+                extra = (PET_STYLE if data.get("short") else "") + docs  # ร่างเล็ก (เช่น Godot) ขอคำตอบสั้น
                 reply = ""
-                for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names):
+                for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names, doc_names=doc_names):
                     reply += piece
                     if live:
                         live.feed(reply)
