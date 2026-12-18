@@ -675,11 +675,6 @@ class Handler(BaseHTTPRequestHandler):
                 save_setting("voice_name", data["voice"])
             self._json({"voice": load_settings().get("voice_name", voice.DEFAULT_VOICE)})
             return
-        if self.path == "/body":
-            if data.get("body") in ("godot", "python"):
-                petctl.switch(data["body"])
-            self._json({"body": petctl.body(), "running": petctl.is_running()})
-            return
         if self.path == "/body_size":
             # 🧩 ขนาดตัวละคร (1 = ขนาดเดิม) แล้วเปิดร่างใหม่ให้เห็นทันที
             try:

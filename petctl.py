@@ -69,12 +69,10 @@ def godot_exe() -> Path | None:
 
 
 def body() -> str:
-    """ร่างที่จะใช้: ตามที่เลือกไว้ ถ้ายังไม่เลือก ใช้ Godot ถ้ามีในเครื่อง"""
-    choice = _settings().get("body")
+    """ร่างที่จะใช้: แต้มใน Godot เสมอ (18 ธ.ค. โอมเอาตัวเลือก "ตัวเดินแบบเดิม" ออก)
+    ตัวเดินแบบเดิมเหลือไว้แค่กันพัง ตอนไม่มีโปรแกรม Godot ในเครื่องเท่านั้น"""
     godot_ok = godot_exe() is not None and (GODOT_DIR / "project.godot").exists()
-    if choice == "python" or not godot_ok:
-        return "python"
-    return "godot"
+    return "godot" if godot_ok else "python"
 
 
 # ---------- สถานะ ----------

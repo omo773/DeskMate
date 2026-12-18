@@ -763,10 +763,9 @@
     <p class="muted">กด Ctrl+Alt+T ตอนเล่นเกม แล้ว{{NAME}}จะอ่านภาษาอังกฤษบนจอ แปลแล้วบอกในกรอบคำพูด
       แก้คำแปลศัพท์เกมได้ในไฟล์ game_dictionary.txt</p>
 
-    <h3>ร่างของ{{NAME}}บนหน้าจอ</h3>
-    <div id="bodyList"></div>
-    <h3>ขนาดตัวละคร</h3>
+    <h3>ขนาดของ{{NAME}}บนหน้าจอ</h3>
     <div id="sizeList" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+    <p class="muted" id="noGodot" hidden>ไม่เจอโปรแกรม Godot ที่มากับ DeskMate ลองติดตั้ง DeskMate ใหม่ ระหว่างนี้ใช้ตัวเดินแบบเดิมไปก่อน</p>
 
     <!-- 🔑 กุญแจ API (18 ธ.ค. โอม: ทำแค่ช่องใส่กุญแจ ยังไม่บอกว่าใช้กับสมองไหน เดี๋ยวงง ค่อยต่อทีหลัง)
          ตอนนี้เก็บเป็นกุญแจของ Anthropic (brains.set_key → demak_secrets.json ไม่เข้า git ไม่เข้าชุดแจก) -->
@@ -1507,14 +1506,7 @@ async function loadBrains() {
   document.getElementById("transBrain").innerHTML = d.brains.filter(b => !b.id.startsWith("chatgpt:")).map(b =>
     `<option value="${esc(b.id)}" ${b.id === d.translate_brain ? "selected" : ""}>${ICON[b.kind] || ""} ${esc(b.label)}</option>`).join("");
   const pet = await fetch("/pet").then(r => r.json());
-  const bodies = [
-    { id: "godot", icon: "🎮", label: "ร่างขยับได้", note: pet.godot ? "ลาก โยน ทำท่าตามอารมณ์ (แนะนำ)" : "ต้องมีโปรแกรม Godot 4 ในเครื่อง" },
-    { id: "python", icon: "🐍", label: "ตัวเดินแบบเดิม", note: "เบาที่สุด" },
-  ];
-  document.getElementById("bodyList").innerHTML = bodies.map(b => `
-    <div class="brain body ${b.id === pet.body ? "on" : ""}" data-body="${b.id}">
-      <span class="tag">${b.icon}</span><span><b>${b.label}</b><small>${b.note}</small></span>
-    </div>`).join("");
+  document.getElementById("noGodot").hidden = pet.godot;
   const SIZES = [[0.5, "เล็กมาก"], [0.65, "เล็ก"], [0.8, "กลาง"], [1, "ใหญ่ (เดิม)"]];
   const size = Number(pet.size || 1);
   document.getElementById("sizeList").innerHTML = SIZES.map(([v, l]) =>
@@ -1602,13 +1594,6 @@ async function saveEleven(del) {
 document.getElementById("elevenSave").addEventListener("click", () => saveEleven(false));
 document.getElementById("elevenDel").addEventListener("click", () => { if (confirm("ลบรหัส ElevenLabs ออกจากเครื่องนี้ไหม?")) saveEleven(true); });
 document.getElementById("transBrain").addEventListener("change", e => post("/translate_brain", { id: e.target.value }));
-document.getElementById("bodyList").addEventListener("click", async e => {
-  const el = e.target.closest(".body");
-  if (!el) return;
-  await post("/body", { body: el.dataset.body });
-  loadBrains();
-  setTimeout(syncPet, 2500);
-});
 document.getElementById("sizeList").addEventListener("click", async e => {
   const btn = e.target.closest("button[data-size]");
   if (!btn) return;
