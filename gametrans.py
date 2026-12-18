@@ -123,7 +123,7 @@ def translate(text: str) -> tuple[str, str]:
     used = {en: th for en, th in words.items() if re.search(re.escape(en), text, re.I)}
     system = TRANSLATE_PROMPT
     if used:
-        system += "\nใช้คำแปลตามพจนานุกรมเกมของเจ้าของนี้เสมอ:\n" + "\n".join(f"- {en} = {th}" for en, th in used.items())
+        system += "\nใช้คำแปลตามพจนานุกรมเกมของผู้ใช้นี้เสมอ:\n" + "\n".join(f"- {en} = {th}" for en, th in used.items())
     msgs = [{"role": "user", "content": text}]
     note = ""
     try:
@@ -267,7 +267,7 @@ def system_prompt() -> str:
     words = dictionary()
     if not words:
         return SCOPE_PROMPT
-    return SCOPE_PROMPT + "\nใช้คำแปลตามพจนานุกรมเกมของเจ้าของนี้เสมอ:\n" + "\n".join(
+    return SCOPE_PROMPT + "\nใช้คำแปลตามพจนานุกรมเกมของผู้ใช้นี้เสมอ:\n" + "\n".join(
         f"- {en} = {th}" for en, th in words.items())
 
 

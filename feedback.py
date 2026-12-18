@@ -64,14 +64,14 @@ def lessons() -> str:
     good = [f for f in items if f["good"]][-SHOW_GOOD:]
     if not bad and not good:
         return ""
-    out = ["\nเจ้าของเคยให้คะแนนคำตอบของคุณไว้แบบนี้ ให้ปรับวิธีตอบตาม (ไม่ต้องพูดถึงเรื่องคะแนนในคำตอบ):"]
+    out = ["\nผู้ใช้เคยให้คะแนนคำตอบของคุณไว้แบบนี้ ให้ปรับวิธีตอบตาม (ไม่ต้องพูดถึงเรื่องคะแนนในคำตอบ):"]
     if bad:
-        out.append("คำตอบที่เจ้าของไม่ชอบ (อย่าตอบแบบนี้อีก):")
+        out.append("คำตอบที่ผู้ใช้ไม่ชอบ (อย่าตอบแบบนี้อีก):")
         for f in bad:
             why = f" | เหตุผล: {f['why']}" if f.get("why") else ""
             out.append(f"- ถาม: {_short(f['question'], 80)} | ตอบ: {_short(f['answer'], 160)}{why}")
     if good:
-        out.append("คำตอบที่เจ้าของชอบ (ตอบสไตล์นี้):")
+        out.append("คำตอบที่ผู้ใช้ชอบ (ตอบสไตล์นี้):")
         for f in good:
             out.append(f"- ถาม: {_short(f['question'], 80)} | ตอบ: {_short(f['answer'], 160)}")
     return "\n".join(out) + "\n"

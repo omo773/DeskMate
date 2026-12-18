@@ -215,7 +215,7 @@ def _claude_code(system, history, model, images=None):
         raise BrainError("สมอง Claude แบบแพ็กเกจรายเดือนยังดูภาพไม่ได้ ใช้ qwen หรือ Claude (API) สำหรับอ่านจอ")
     # ประวัติแชทล่าสุดเขียนเป็นบทสนทนา แล้วต่อด้วยคำถามล่าสุด
     turns = history[-8:]
-    convo = "\n\n".join(("เจ้าของ: " if m["role"] == "user" else "คุณ: ") + m["content"] for m in turns[:-1])
+    convo = "\n\n".join(("ผู้ใช้: " if m["role"] == "user" else "คุณ: ") + m["content"] for m in turns[:-1])
     prompt = (f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "") + (turns[-1]["content"] if turns else "")
     # ส่งคำตอบมาทีละคำ (stream-json) ได้คำแรกก็ส่งต่อเลย เดแม็กจะเริ่มพูดได้ก่อนคิดจบ
     args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
@@ -318,10 +318,10 @@ def _codex(system, history, model="", images=None):
     if not exe:
         raise BrainError("ยังไม่ได้ติดตั้ง Codex (ตัวเชื่อม ChatGPT)")
     turns = history[-8:]
-    convo = "\n\n".join(("เจ้าของ: " if m["role"] == "user" else "คุณ: ") + m["content"] for m in turns[:-1])
+    convo = "\n\n".join(("ผู้ใช้: " if m["role"] == "user" else "คุณ: ") + m["content"] for m in turns[:-1])
     prompt = (f"<คำสั่งของคุณ>\n{system}\n\nตอบเป็นข้อความคุยกันเท่านั้น ไม่ต้องใช้เครื่องมือ ไม่ต้องรันคำสั่ง ไม่ต้องอ่านไฟล์\n</คำสั่งของคุณ>\n\n"
               + (f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "")
-              + "ข้อความล่าสุดของเจ้าของ:\n" + (turns[-1]["content"] if turns else ""))
+              + "ข้อความล่าสุดของผู้ใช้:\n" + (turns[-1]["content"] if turns else ""))
     with tempfile.TemporaryDirectory() as empty:  # โฟลเดอร์ว่าง อ่านอย่างเดียว: ไม่ให้แตะไฟล์ไหน
         args = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--json",
                 "-c", 'model_reasoning_effort="low"']  # คุยเล่นไม่ต้องคิดลึก (ค่าในเครื่องตั้งไว้สูงสุด ช้ามาก)

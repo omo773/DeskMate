@@ -98,6 +98,20 @@ def _remote_size(url: str) -> int:
         return int(r.headers.get("Content-Length") or 0)
 
 
+def _kill_old_downloads(part: Path) -> None:
+    """ปิด curl ที่ยังเขียนไฟล์ .part นี้อยู่ (ค้างจากแอปรุ่นก่อนที่ไม่ได้ผูกตัวโหลดไว้)"""
+    try:
+        name = part.name.replace("'", "''")
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "Get-CimInstance Win32_Process -Filter \"Name='curl.exe'\" | "
+                        f"Where-Object {{ $_.CommandLine -like '*{name}*' }} | "
+                        "ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
+                       creationflags=subprocess.CREATE_NO_WINDOW, timeout=30)
+        time.sleep(0.5)
+    except Exception:
+        pass
+
+
 def _download_all(name: str) -> None:
     m = MODELS[name]
     try:
@@ -110,6 +124,7 @@ def _download_all(name: str) -> None:
         for f in todo:
             _dl["file"] = f
             part = MODELS_DIR / (f + ".part")
+            _kill_old_downloads(part)  # ตัวโหลดที่ค้างจากรอบก่อน (แอปรุ่นเก่า) ห้ามเขียนไฟล์ซ้อนกัน
             have = part.stat().st_size if part.is_file() else 0
             if have > sizes[f]:  # ไฟล์ค้างเกินขนาดจริง = เสีย เริ่มใหม่
                 part.unlink()
@@ -121,6 +136,9 @@ def _download_all(name: str) -> None:
                 # -C - = โหลดต่อจากที่ค้างไว้ (ปิดแอปกลางคันก็ไม่ต้องเริ่มใหม่)
                 proc = subprocess.Popen([curl, "-sSL", "--fail", "--retry", "3", "-C", "-", "-o", str(part),
                                          m["hf"] + m["files"][f]], creationflags=subprocess.CREATE_NO_WINDOW)
+                # 18 ธ.ค.: เคยปิดแอปแล้ว curl ยังโหลดต่อเงียบ ๆ เปิดใหม่เลยมี 2 ตัวเขียนไฟล์เดียวกัน ไฟล์เกินขนาด = เสีย
+                # ผูกไว้กับแอป: แอปปิด (แม้โดนบังคับปิด) Windows ปิดตัวโหลดให้ด้วย
+                _kill_with_me(proc)
                 base = _dl["done"] - have
                 while proc.poll() is None:
                     time.sleep(0.5)
