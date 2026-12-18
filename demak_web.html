@@ -220,6 +220,16 @@
   .msg .docs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
   .msg .docs span { height: 32px; color: var(--text); }
   .msg .docs span, #pending .doc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 🖱️ การ์ดขออนุญาตทำบนจอ */
+  .drive { display: grid; gap: 8px; }
+  .drive .step { font-size: 12px; color: var(--muted); }
+  .drive .what { font-weight: 700; }
+  .drive img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  .drive .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .drive .btns button { min-height: 40px; padding: 0 16px; border-radius: 12px; font: inherit; font-weight: 700; border: 0; cursor: pointer; }
+  .drive .ok { background: var(--peach); color: var(--ink); }
+  .drive .no { background: var(--line); color: var(--text); }
+  .drive .btns button:disabled { opacity: .45; cursor: default; }
   .msg .pics { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
   .msg .pics img { max-height: 180px; max-width: min(260px, 100%); border-radius: 12px; cursor: zoom-in; display: block; }
   body.mini .msg .pics img { max-height: 110px; }
@@ -608,6 +618,7 @@
       <label class="row"><span class="ic">🌐</span><span class="tx">ค้นเน็ต</span><span class="sw"><input type="checkbox" data-f="web"><span></span></span></label>
       <label class="row"><span class="ic">🎓</span><span class="tx">โหมดครูทำเกม<small>ใบ้และสอน ไม่เขียนโค้ดให้หมด</small></span><span class="sw"><input type="checkbox" data-f="teach"><span></span></span></label>
       <label class="row"><span class="ic">👁️</span><span class="tx">อ่านจอ</span><span class="sw"><input type="checkbox" data-f="eye"><span></span></span></label>
+      <label class="row"><span class="ic">🖱️</span><span class="tx">ให้ช่วยทำบนจอ<small>คลิก/พิมพ์แทน ต้องกดอนุญาตทุกครั้ง</small></span><span class="sw"><input type="checkbox" data-f="drive"><span></span></span></label>
       <label class="row"><span class="ic">🎮</span><span class="tx">แปลเกม<small>Ctrl+Alt+T แปลทั้งจอ · Ctrl+Alt+S 🎯 สโคป: เล็งกรอบ แปลเองอัตโนมัติ</small></span><span class="sw"><input type="checkbox" data-f="trans"><span></span></span></label>
       <label class="row"><span class="ic">👍</span><span class="tx">ให้คะแนนคำตอบ<small>ปุ่ม 👍👎 ใต้คำตอบ เดแม็กเรียนรู้จากคะแนน</small></span><span class="sw"><input type="checkbox" data-f="rate"><span></span></span></label>
       <label class="row"><span class="ic">📒</span><span class="tx">สมุดโน้ต<small>ปุ่ม 📒 บนหัวแอป</small></span><span class="sw"><input type="checkbox" data-f="notes"><span></span></span></label>
@@ -842,6 +853,7 @@ document.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change"
 // ----- ＋ เครื่องมือ: 🌐 ค้นเน็ต / 🎓 ครู (เปิดค้างไว้ โชว์เป็นป้ายเหนือช่องพิมพ์) · 👁️ อ่านจอ / 🎮 แปลเกม (กดแล้วทำเลย) -----
 let webMode = localStorage.getItem("demak-web") === "1";
 let teachOn = false;
+let driveMode = false;  // 🖱️ ให้ช่วยทำบนจอ (ไม่จำข้ามการเปิดแอป ปลอดภัยกว่า)
 let scopeOn = false;  // 🎯 สโคปแปลเกม (รันแยกโปรแกรม เช็กสถานะกับแอปเป็นระยะ)
 async function setScope(on) {
   try { await post("/scope", { on }); } catch {}
@@ -914,6 +926,7 @@ document.getElementById("tabs").addEventListener("click", e => {
 const plusMenu = document.getElementById("plusMenu");
 function paintTools() {
   const tools = [];
+  if (feat.drive) tools.push(`<button type="button" data-t="drive" class="${driveMode ? "on" : ""}">🖱️ ให้ช่วยทำบนจอ</button>`);
   if (feat.web) tools.push(`<button type="button" data-t="web" class="${webMode ? "on" : ""}">🌐 ค้นเน็ต</button>`);
   if (feat.teach) tools.push(`<button type="button" data-t="teach" class="${teachOn ? "on" : ""}">🎓 โหมดครู</button>`);
   if (feat.eye) tools.push(`<button type="button" data-t="eye">👁️ อ่านจอแล้วตอบ</button>`);
@@ -921,6 +934,7 @@ function paintTools() {
   if (feat.trans) tools.push(`<button type="button" data-t="scope" class="${scopeOn ? "on" : ""}">🎯 สโคปแปลเกม</button>`);
   plusMenu.innerHTML = tools.join("") || `<div class="none">ปิดเครื่องมือหมดแล้ว เปิดได้ที่ ⚙️</div>`;
   const chips = [];
+  if (driveMode) chips.push(`<span class="chip">🖱️ ช่วยทำบนจอ<button type="button" data-off="drive" title="ปิด" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
   if (webMode) chips.push(`<span class="chip">🌐 ค้นเน็ต<button type="button" data-off="web" title="ปิด" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
   if (teachOn) chips.push(`<span class="chip"><svg class="icon" aria-hidden="true"><use href="#cap"/></svg>โหมดครู<button type="button" data-off="teach" title="ปิด" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
   if (scopeOn) chips.push(`<span class="chip">🎯 สโคปเปิดอยู่<button type="button" data-off="scope" title="ปิดสโคป" aria-label="ปิดสโคป"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
@@ -929,9 +943,12 @@ function paintTools() {
   document.getElementById("tabs").hidden = !feat.trans;
   if (!feat.trans && tab === "scope") setTab("chat");
   document.getElementById("chips").innerHTML = MINI ? "" : chips.join("");
-  input.placeholder = webMode ? "🌐 ถามอะไรก็ได้ เดี๋ยวค้นเน็ตให้…" : `พิมพ์ข้อความถึง${NAME}…`;
+  if (!feat.drive) driveMode = false;
+  input.placeholder = driveMode ? "🖱️ บอกว่าจะให้ทำอะไรบนจอ เช่น เปิดเครื่องคิดเลขแล้วกด 12+30" :
+    webMode ? "🌐 ถามอะไรก็ได้ เดี๋ยวค้นเน็ตให้…" : `พิมพ์ข้อความถึง${NAME}…`;
 }
 async function setTool(t, on) {
+  if (t === "drive") driveMode = on;
   if (t === "web") { webMode = on; localStorage.setItem("demak-web", on ? "1" : "0"); }
   if (t === "teach") { teachOn = on; await post("/teach", { on }); }
   paintTools();
@@ -943,7 +960,8 @@ plusMenu.addEventListener("click", async e => {
   if (!b) return;
   document.body.classList.remove("plus-open");
   const t = b.dataset.t;
-  if (t === "web") await setTool("web", !webMode);
+  if (t === "drive") await setTool("drive", !driveMode);
+  else if (t === "web") await setTool("web", !webMode);
   else if (t === "teach") await setTool("teach", !teachOn);
   else if (t === "scope") { await setScope(!scopeOn); return; }
   else if (t === "eye") {
@@ -1166,8 +1184,58 @@ msgs.addEventListener("click", e => {
 });
 lightbox.addEventListener("click", () => lightbox.classList.remove("on"));
 
+// ----- 🖱️ ให้ช่วยทำบนจอ: แต้มเสนอทีละท่า โชว์จุดที่จะกด เจ้าของกด ✅ ถึงจะทำ -----
+function driveCard(r) {
+  const bot = add("assistant", "");
+  bot.classList.add("drive");
+  if (r.error) { bot.innerHTML = render("🖱️ " + r.error); return bot; }
+  const done = r.action === "done";
+  bot.innerHTML = `<div class="step"></div><div class="what"></div><div class="say"></div>`
+    + (r.preview ? `<img alt="จุดที่จะทำ">` : "")
+    + (done ? "" : `<div class="step">ดูวงแดง/ท่าทางให้ถูกก่อนกด ถ้าไม่ตรง กด ⏹ หยุด</div>`)
+    + (done ? "" : `<div class="btns"><button type="button" class="ok">✅ ทำเลย</button><button type="button" class="no">⏹ หยุด</button></div>`);
+  bot.querySelector(".step").textContent = done ? "🖱️ จบแล้ว" : `🖱️ ท่าที่ ${r.step}`;
+  bot.querySelector(".what").textContent = done ? "" : r.label;
+  bot.querySelector(".say").textContent = r.say || "";
+  if (r.preview) bot.querySelector("img").src = r.preview;
+  if (done) { send.disabled = false; statusEl.textContent = "พร้อมคุย"; histKey = ""; return bot; }
+  const ok = bot.querySelector(".ok"), no = bot.querySelector(".no");
+  ok.onclick = async () => {
+    ok.disabled = no.disabled = true; ok.textContent = "กำลังทำ…";
+    statusEl.textContent = "🖱️ กำลังทำบนจอ…";
+    let nx;
+    try { nx = await fetch("/drive/go", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id }) }).then(x => x.json()); }
+    catch { nx = { error: "เชื่อมต่อเดแม็กไม่ได้" }; }
+    ok.textContent = "✓ ทำแล้ว";
+    driveCard(nx);
+    if (nx.error) { send.disabled = false; statusEl.textContent = "พร้อมคุย"; }
+  };
+  no.onclick = async () => {
+    ok.disabled = no.disabled = true; no.textContent = "หยุดแล้ว";
+    await post("/drive/stop", {}).catch(() => {});
+    send.disabled = false; statusEl.textContent = "พร้อมคุย"; histKey = "";
+  };
+  log.scrollTop = log.scrollHeight;
+  return bot;
+}
+async function startDrive(goal) {
+  input.value = ""; autosize();
+  add("user", "🖱️ " + goal);
+  const wait = add("assistant", "กำลังดูจอ…");
+  wait.classList.add("thinking");
+  send.disabled = true;
+  statusEl.textContent = "🖱️ กำลังดูจอ…";
+  let r;
+  try { r = await fetch("/drive/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ goal }) }).then(x => x.json()); }
+  catch { r = { error: "เชื่อมต่อเดแม็กไม่ได้" }; }
+  wait.remove();
+  driveCard(r);
+  if (r.error) { send.disabled = false; statusEl.textContent = "พร้อมคุย"; }
+}
+
 async function sendMessage() {
   const text = input.value.trim();
+  if (driveMode && text && !pending.length && !pendingDocs.length) { if (!send.disabled) startDrive(text); return; }
   const images = pending, files = pendingDocs;
   if ((!text && !images.length && !files.length) || send.disabled) return;
   input.value = ""; autosize();

@@ -113,13 +113,23 @@ def _decodes(raw: bytes, enc: str) -> bool:
         return False
 
 
+def _drive_note(goal: str, log: list[str], end: str) -> None:
+    """จดเรื่องที่แต้มขับจอลงแชท จะได้คุยต่อได้ว่าทำอะไรไปแล้ว"""
+    steps = "\n".join(f"{i}. {s}" for i, s in enumerate(log, 1)) or "(ยังไม่ได้ทำอะไร)"
+    with lock:
+        h = load_history()
+        h.append({"role": "user", "content": f"🖱️ ช่วยทำบนจอให้หน่อย: {goal}"})
+        h.append({"role": "assistant", "content": f"🖱️ {end}\n\nสิ่งที่ทำไป:\n{steps}"})
+        save_history(h)
+
+
 def push_event(kind: str, text: str = "") -> None:
     with events_lock:
         events.append({"type": kind, "text": text})
 
 
 # ---------- สวิตช์เปิด/ปิดแต่ละฟังก์ชัน (หน้า ⚙️ ตั้งค่า) ----------
-FEATURES = {"web": True, "teach": True, "eye": True, "trans": True, "rate": True, "notes": True, "mini": True}
+FEATURES = {"drive": True, "web": True, "teach": True, "eye": True, "trans": True, "rate": True, "notes": True, "mini": True}
 
 
 def features() -> dict:
@@ -415,6 +425,37 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(length) or b"{}")
+
+        if self.path.startswith("/drive/"):
+            # 🖱️ แต้มขับจอ: เสนอทีละท่า เจ้าของกด ✅ ถึงจะทำ (ดู driver.py)
+            import driver
+            try:
+                if self.path == "/drive/start":
+                    if not features().get("drive"):
+                        raise ValueError("ปิดความสามารถนี้ไว้ใน ⚙️")
+                    goal = str(data.get("goal", "")).strip()
+                    if not goal:
+                        raise ValueError("บอกก่อนว่าจะให้ทำอะไร")
+                    res = driver.start(goal)
+                    if res["action"] == "done":  # ทำไม่ได้ตั้งแต่แรก (เช่น ขอให้จ่ายเงิน)
+                        _drive_note(goal, driver.stop(), res["say"])
+                    self._json(res)
+                elif self.path == "/drive/go":
+                    res = driver.go(str(data.get("id", "")))
+                    if res["action"] == "done":
+                        _drive_note(driver.SESSION.get("goal", ""), driver.stop(), res["say"])
+                    self._json(res)
+                elif self.path == "/drive/stop":
+                    goal = driver.SESSION.get("goal", "")
+                    log = driver.stop()
+                    if goal:
+                        _drive_note(goal, log, "เจ้าของกดหยุด")
+                    self._json({"ok": True})
+                else:
+                    self._json({"error": "ไม่รู้จัก"}, 404)
+            except Exception as e:  # noqa: BLE001 — แจ้งในการ์ดให้เจ้าของเห็น
+                self._json({"error": str(e) or type(e).__name__}, 400)
+            return
 
         if self.path == "/reset":
             with lock:
