@@ -18,6 +18,7 @@ if (Test-Path "engine_gpu\llama-server.exe") { Copy-Item engine_gpu "$out\engine
 New-Item -ItemType Directory -Force "$out\app" | Out-Null
 Get-ChildItem *.py -Exclude "make_*.py", "launcher.py", "installer.py" | Copy-Item -Destination "$out\app"
 Copy-Item demak_web.html "$out\app"
+Copy-Item web "$out\app" -Recurse  # ชิ้นส่วนหน้าแอป (19 ธ.ค. แยกจาก demak_web.html)
 $node = "chatgpt_login\node.exe"
 $nodeHash = "E3BE0545990C90995D7BF3A7AF5D64AF1F2E0FC1BBD9B79C27F7ABC1E9676E50"
 if (-not (Test-Path $node)) {

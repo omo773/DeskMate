@@ -6,6 +6,7 @@
 Set-Location $PSScriptRoot
 python -m PyInstaller --noconfirm --onefile --windowed --name Demak --icon demak.ico `
   --add-data "demak_web.html;." `
+  --add-data "web;web" `
   --collect-submodules ddgs `
   --hidden-import pet `
   --collect-all winrt `

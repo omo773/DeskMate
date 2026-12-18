@@ -325,6 +325,16 @@ def _brain_allowed(brain_id: str) -> bool:
 
 
 
+INCLUDE_RE = re.compile(r"<!--#include web/([\w.-]+)-->\r?\n?")
+
+
+def page_html() -> str:
+    """หน้าแอป = demak_web.html (โครงหน้า) + ไฟล์ในโฟลเดอร์ web/ ที่บรรทัด <!--#include web/...--> ชี้ไว้
+    (19 ธ.ค. แยกไฟล์ จะได้แก้ทีละส่วน ไม่ต้องเปิดไฟล์ยาว 2,000 บรรทัด)"""
+    web = PAGE.parent / "web"
+    return INCLUDE_RE.sub(lambda m: (web / m.group(1)).read_text(encoding="utf-8"), PAGE.read_text(encoding="utf-8"))
+
+
 UI_THEMES = ("pink", "pencil", "mint", "ink", "graph")  # สมุดสีชมพู ดินสอถ่าน สตูดิโอมินต์ หมึกม่วง เส้นกราฟ
 
 
@@ -365,7 +375,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path in ("/", "/?mini=1"):  # ?mini=1 = กล่องแชทเล็กข้างร่าง (หน้าเดียวกัน)
-            html = PAGE.read_text(encoding="utf-8").replace("{{NAME}}", chip.name()).replace("{{THEME}}", ui_theme())
+            html = page_html().replace("{{NAME}}", chip.name()).replace("{{THEME}}", ui_theme())
             self._send(200, html.encode(), "text/html; charset=utf-8")
         elif self.path == "/history":
             with lock:

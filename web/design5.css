@@ -1,0 +1,89 @@
+  /* ===== หน้าตาใหม่ แบบ 5 "สมุดสีชมพู" + เลือกสีได้ 5 แบบ (19 ธ.ค. โอมเลือก, Codex Astra ออกแบบ) =====
+     สีตั้งที่ html[data-theme] (⚙️ → สีของแอป) · สี.txt ในโฟลเดอร์ theme ที่แก้เองยังทับได้ */
+  :root, [data-theme="pink"] {
+    --bg: #211e20; --panel: #2c272a; --line: #3d3539; --text: #eeeae5; --muted: #aaa3a7;
+    --accent: #f2acb9; --me: #453239; --ink: #211e20; --deep: #16161b; --r: 15px;
+  }
+  [data-theme="pencil"] { --bg: #1e1e20; --panel: #272729; --line: #3a3a3d; --accent: #f1c17e; --me: #39332a; --ink: #1e1e20; }
+  [data-theme="mint"] { --bg: #191f20; --panel: #21292a; --line: #313c3d; --accent: #91dfc6; --me: #263f3b; --ink: #191f20; }
+  [data-theme="ink"] { --bg: #201e28; --panel: #2b2936; --line: #3c394a; --accent: #cdb2fa; --me: #43375c; --ink: #201e28; }
+  [data-theme="graph"] { --bg: #181d24; --panel: #212832; --line: #303a48; --accent: #99cbff; --me: #26384b; --ink: #181d24; }
+  body {
+    --night: var(--bg); --surface: var(--panel); --edge: var(--line);
+    --soft: color-mix(in srgb, var(--muted) 55%, var(--text)); --peach: var(--accent);
+    --warm: color-mix(in srgb, var(--accent) 65%, var(--text)); --tint: var(--me);
+    --rim: color-mix(in srgb, var(--line) 55%, var(--accent));
+    background: var(--bg); font-size: 17px; line-height: 1.6;
+  }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); min-height: 84px; padding: 0 4%; }
+  .landscape { display: none; }
+  .identity { text-shadow: none; }
+  header h1 { font-size: 22px; }
+  header .status { color: var(--soft); font-size: 14px; }
+  .avatar, .face { background: var(--tint) url("/avatar.png") center / cover no-repeat; border-radius: 50%; }
+  .avatar svg, .face use { visibility: hidden; }
+  .avatar { width: 56px; height: 56px; }
+  header button { background: transparent; border: 0; border-radius: var(--r); }
+  header button:hover, #brainPick { background: var(--tint); }
+  #brainPick { color: var(--accent); font-weight: 600; }
+  #brainPick .icon:first-child, #brainPick .icon:last-child { color: var(--accent); }
+  #tabs {
+    background: var(--bg); box-shadow: inset 0 -1px var(--line); justify-content: flex-start;
+    padding: 8px 4%; min-height: 0; gap: 8px;
+  }
+  #tabs button { font-size: 16px; padding: 0 18px; min-height: 40px; border-radius: var(--r); }
+  #tabs button.on { background: var(--tint); color: var(--accent); }
+  #tabs button.on::after { display: none; }
+  .me { color: var(--text); }
+  .me .bubble { background: var(--me); color: var(--text); border-radius: 20px 20px 4px 20px; }
+  .msg.me a, .me code:not(.long) { color: var(--text); }
+  .bot .bubble { background: transparent; border: 0; padding: 4px 0 0; border-radius: 0; }
+  .codebox { background: var(--deep); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .codebox .lang { background: var(--panel); color: var(--soft); }
+  .codebox .lang .icon { color: var(--accent); }
+  .entry { background: transparent; border: 1px solid color-mix(in srgb, var(--line) 60%, var(--text)); border-radius: 12px; }
+  .entry:focus-within { border-color: var(--accent); }
+  #plusBtn { background: transparent; color: var(--soft); }
+  #plusBtn:hover { background: var(--tint); color: var(--text); }
+  #send { background: var(--accent); color: var(--ink); border-radius: 10px; }
+  .drawer { background: var(--panel); }
+  #engineBar { background: var(--panel); }
+  /* ตัวเลือกสีใน ⚙️ */
+  #voiceMini::before { display: none; }  /* ไอคอนเสียงใหม่เป็น SVG ข้างในปุ่มแล้ว */
+  #themePick { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 2px 2px; }
+  #themePick button {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px;
+    border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+    font: inherit; font-size: 14px; cursor: pointer;
+  }
+  #themePick button i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+  #themePick button.on { border-color: var(--accent); background: var(--tint); }
+  /* แผงขวา: โค้ดและรูปล่าสุด (เฉพาะแอปเต็มที่กว้างพอ · กล่องเล็กข้างร่างไม่มี) */
+  #side { display: none; }
+  @media (min-width: 980px) {
+    body:not(.mini) {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 36%);
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    }
+    body:not(.mini) > header { grid-area: 1 / 1 / 2 / 3; }
+    body:not(.mini) > #engineBar { grid-area: 2 / 1 / 3 / 3; }
+    body:not(.mini) > #tabs { grid-area: 3 / 1 / 4 / 3; }
+    body:not(.mini) > #log, body:not(.mini) > #scopeLog { grid-area: 4 / 1 / 5 / 2; }
+    body:not(.mini) > #form { grid-area: 5 / 1 / 6 / 2; }
+    body:not(.mini) #side {
+      display: flex; flex-direction: column; gap: 14px; grid-area: 4 / 2 / 6 / 3; min-height: 0; overflow-y: auto;
+      background: var(--panel); border-left: 1px solid var(--line); padding: 26px 7%;
+    }
+    body:not(.mini).tab-scope #side { display: none; }
+    body:not(.mini).tab-scope > #scopeLog { grid-column: 1 / 3; }
+    #plusMenu { left: 4%; }
+  }
+  .drawer h2, .drawer h3 { display: flex; align-items: center; gap: 9px; }
+  .drawer h2 .icon { color: var(--accent); width: 22px; height: 22px; }
+  .drawer h3 .icon { width: 17px; height: 17px; }
+  #side h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; }
+  #side h2 .icon { color: var(--accent); width: 22px; height: 22px; }
+  #side .muted { color: var(--soft); font-size: 15px; margin: 0; }
+  #side .codebox { margin: 0; }
+  #side .codebox pre { max-height: 46vh; }
+  #side img { width: 100%; border-radius: var(--r); border: 1px solid var(--line); cursor: zoom-in; }
