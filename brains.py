@@ -80,6 +80,8 @@ def label(brain_id: str) -> str:
         return next((l for m, l, _ in CLAUDE_MODELS if m == name), name) + " (API)"
     if kind == "claudecode":
         return next((l for m, l, _ in CLAUDE_CODE_MODELS if m == name), name)
+    if kind == "codex":
+        return CODEX_LABEL
     return name
 
 
@@ -115,6 +117,9 @@ def list_brains() -> list[dict]:
     if claude_code_exe():
         for alias, name, note in CLAUDE_CODE_MODELS:
             out.append({"id": f"claudecode:{alias}", "label": name, "kind": "claude", "note": note})
+    if codex_exe():
+        out.append({"id": "codex:default", "label": CODEX_LABEL, "kind": "cloud",
+                    "note": "ใช้แพ็กเกจ ChatGPT Plus ของเจ้าของ (ผ่าน Codex) ดูภาพ/อ่านจอได้ · ตอบทีเดียว ~8 วิ"})
     for model, name, note in CLAUDE_MODELS:
         out.append({"id": f"claude:{model}", "label": name + " (API)", "kind": "claude", "note": note + " · จ่ายแยกด้วยคีย์ API"})
     return out
@@ -208,6 +213,73 @@ def _claude_code(system, history, model, images=None):
     raise BrainError(f"Claude Code ตอบไม่ได้: {(err or out).strip()[:200]}")
 
 
+# ---------- ChatGPT ผ่าน Codex (ใช้แพ็กเกจ ChatGPT Plus ของเจ้าของ ไม่ต้องมีคีย์) ----------
+CODEX_LABEL = "ChatGPT (แพ็กเกจรายเดือน)"
+
+
+def codex_exe():
+    import os
+    import shutil
+    from pathlib import Path
+
+    exe = shutil.which("codex")
+    if exe:
+        return exe
+    pkgs = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
+    found = sorted(pkgs.glob("OpenAI.Codex_*/codex.exe")) if pkgs.is_dir() else []
+    return str(found[-1]) if found else None
+
+
+def _codex(system, history, images=None):
+    """ถาม ChatGPT ผ่าน Codex (codex exec) ด้วยการล็อกอิน ChatGPT ของเจ้าของ
+    Codex ไม่ส่งทีละคำ ได้คำตอบทีเดียวตอนคิดเสร็จ · ใช้ส่วนตัวเท่านั้น"""
+    import json
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    exe = codex_exe()
+    if not exe:
+        raise BrainError("ยังไม่ได้ติดตั้ง Codex (ตัวเชื่อม ChatGPT)")
+    turns = history[-8:]
+    convo = "\n\n".join(("เจ้าของ: " if m["role"] == "user" else "คุณ (เดแม็ก): ") + m["content"] for m in turns[:-1])
+    prompt = (f"<คำสั่งของคุณ>\n{system}\n\nตอบเป็นข้อความคุยกันเท่านั้น ไม่ต้องใช้เครื่องมือ ไม่ต้องรันคำสั่ง ไม่ต้องอ่านไฟล์\n</คำสั่งของคุณ>\n\n"
+              + (f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "")
+              + "ข้อความล่าสุดของเจ้าของ:\n" + (turns[-1]["content"] if turns else ""))
+    with tempfile.TemporaryDirectory() as empty:  # โฟลเดอร์ว่าง อ่านอย่างเดียว: ไม่ให้แตะไฟล์ไหน
+        args = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--json"]
+        for i, png in enumerate(images or []):
+            p = Path(empty) / f"img{i}.png"
+            p.write_bytes(png)
+            args += ["-i", str(p)]
+        args.append("-")
+        try:
+            r = subprocess.run(args, input=prompt.encode("utf-8"), capture_output=True, cwd=empty, timeout=180,
+                               creationflags=subprocess.CREATE_NO_WINDOW)
+        except subprocess.TimeoutExpired:
+            raise BrainError("ChatGPT ตอบช้าเกินไป ลองใหม่อีกครั้ง")
+    texts, errs = [], []
+    for line in r.stdout.decode("utf-8", "replace").splitlines():
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        item = m.get("item") or {}
+        if m.get("type") == "item.completed" and item.get("type") == "agent_message" and item.get("text"):
+            texts.append(item["text"])
+        elif m.get("type") in ("error", "turn.failed"):
+            errs.append(str(m.get("message") or (m.get("error") or {}).get("message") or m))
+    if texts:
+        yield texts[-1]
+        return
+    low = (" ".join(errs) + r.stderr.decode("utf-8", "replace")).lower()
+    if "login" in low or "auth" in low or "401" in low:
+        raise BrainError("Codex ยังไม่ได้ล็อกอิน: เปิด PowerShell แล้วพิมพ์  codex login  (ด้วยบัญชี ChatGPT)")
+    if "limit" in low or "quota" in low or "429" in low:
+        raise BrainError("โควตา ChatGPT เต็มชั่วคราว รอสักพักแล้วลองใหม่ หรือสลับไปใช้ Claude")
+    raise BrainError("ChatGPT ตอบไม่ได้: " + (" ".join(errs) or low)[:200])
+
+
 def pull(name: str) -> None:
     """ดาวน์โหลดโมเดลเข้า Ollama (ทำเบื้องหลัง)"""
     def work():
@@ -241,6 +313,8 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
         yield from _claude(system, history, name, images)
     elif kind == "claudecode":
         yield from _claude_code(system, history, name, images)
+    elif kind == "codex":
+        yield from _codex(system, history, images)
     else:
         yield from _ollama(system, history, name or "qwen3.5:4b", images)
 

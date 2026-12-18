@@ -444,7 +444,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
             return
         if self.path == "/translate_brain":
-            if str(data.get("id", "")).startswith(("builtin:", "ollama:", "claude:", "claudecode:")):
+            if str(data.get("id", "")).startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:")):
                 gametrans.set_brain(data["id"])
             self._json({"id": gametrans.brain()})
             return
@@ -522,7 +522,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/brains":
             brain_id = str(data.get("id", ""))
-            if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:")):
+            if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:")):
                 brains.set_current(brain_id)
                 if brain_id.startswith("builtin:"):
                     engine.start_download()  # เลือกสมองในตัวแต่ยังไม่มี: เริ่มโหลดให้เลย
