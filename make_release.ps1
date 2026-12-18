@@ -17,6 +17,19 @@ Copy-Item engine "$out\engine" -Recurse
 New-Item -ItemType Directory -Force "$out\app" | Out-Null
 Get-ChildItem *.py -Exclude "make_*.py", "launcher.py" | Copy-Item -Destination "$out\app"
 Copy-Item demak_web.html "$out\app"
+$node = "chatgpt_login\node.exe"
+$nodeHash = "E3BE0545990C90995D7BF3A7AF5D64AF1F2E0FC1BBD9B79C27F7ABC1E9676E50"
+if (-not (Test-Path $node)) {
+    Write-Host "กำลังโหลดตัวรันสำหรับล็อกอิน ChatGPT จาก Node.js"
+    Invoke-WebRequest -Uri "https://nodejs.org/dist/v24.13.1/win-x64/node.exe" -OutFile "$node.download"
+    if ((Get-FileHash "$node.download" -Algorithm SHA256).Hash -ne $nodeHash) {
+        Remove-Item -LiteralPath "$node.download"
+        throw "ตัวรันที่ดาวน์โหลดมาไม่ตรงกับต้นฉบับ"
+    }
+    Move-Item -LiteralPath "$node.download" -Destination $node
+}
+if ((Get-FileHash $node -Algorithm SHA256).Hash -ne $nodeHash) { throw "ตัวรันล็อกอินไม่ตรงกับรุ่นที่ตรวจสอบ" }
+Copy-Item chatgpt_login "$out\app\chatgpt_login" -Recurse
 if (-not (Test-Path "$out\app\demak_app.py")) { Write-Host "หยุด: ก๊อปโค้ดไม่ครบ"; exit 1 }
 # 2) ร่าง Godot (ไม่เอาตำแหน่งที่วางไว้ของเครื่องนี้)
 foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd", "live2d_body.gd") { Copy-Item "godot\$f" "$out\godot" }
@@ -25,6 +38,11 @@ foreach ($f in "rig.gd.uid", "live2d_body.gd.uid") { if (Test-Path "godot\$f") {
 Copy-Item pet\*.png, pet\อ่านก่อน.txt "$out\pet"
 New-Item -ItemType Directory -Force "$out\pet\parts" | Out-Null
 Copy-Item pet\parts\*.png, pet\parts\อ่านก่อน.txt "$out\pet\parts"
+# แต้มเป็นชิ้นส่วนที่แจกได้ แยกจากไฟล์ Live2D
+if (Test-Path "pet\taem") {
+    New-Item -ItemType Directory -Force "$out\pet\taem" | Out-Null
+    Get-ChildItem "pet\taem\*.png" -File | Where-Object { $_.Name -ne "avatar.png" } | Copy-Item -Destination "$out\pet\taem"
+}
 # 4) ธีม: แค่คำอธิบาย (สีเริ่มต้นแอปสร้างให้เอง ไม่เอารูป/สีที่เจ้าของแต่งไว้)
 Copy-Item theme\อ่านก่อน.txt "$out\theme"
 # 5) พจนานุกรมเกมแบบตัวอย่าง

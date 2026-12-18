@@ -13,6 +13,7 @@ import anthropic
 import ollama
 
 import engine
+import chatgpt_account
 
 from chip import APP_DIR
 
@@ -82,6 +83,8 @@ def label(brain_id: str) -> str:
         return next((l for m, l, _ in CLAUDE_CODE_MODELS if m == name), name)
     if kind == "codex":
         return next((l for m, l, _ in CODEX_MODELS if m == name), "ChatGPT (แพ็กเกจรายเดือน)")
+    if kind == "chatgpt":
+        return "ChatGPT " + name + " (บัญชีที่เชื่อม)"
     return name
 
 
@@ -367,6 +370,16 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
             yield from _codex(system, history, backup.partition(":")[2], images)
     elif kind == "codex":
         yield from _codex(system, history, name, images)
+    elif kind == "chatgpt":
+        if images:
+            raise BrainError("การเชื่อม ChatGPT แบบใหม่นี้ยังรับรูปไม่ได้ เลือกสมองในตัวหรือสมองอื่นที่ดูรูปได้ก่อนนะครับ")
+        else:
+            messages = [{"role": m["role"], "content": m["content"]} for m in history
+                        if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
+            result = chatgpt_account.call("chat", model=name, instructions=system, input=messages)
+            if not result.get("ok"):
+                raise BrainError("ChatGPT ตอบไม่ได้ ตรวจการเชื่อมบัญชีและโควตา แล้วลองอีกครั้ง")
+            yield result["result"]["text"]
     else:
         yield from _ollama(system, history, name or "qwen3.5:4b", images)
 

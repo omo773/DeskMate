@@ -17,6 +17,7 @@ from pathlib import Path
 import ollama
 
 import brains
+import chatgpt_account
 import chip
 import engine
 import feedback
@@ -308,6 +309,11 @@ class Handler(BaseHTTPRequestHandler):
                         "eleven": {"has_key": bool(c["key"]), "voice_id": c["voice_id"], "model": c["model"],
                                    "models": [{"id": m, "label": l} for m, l in voice.ELEVEN_MODELS],
                                    "status": voice.eleven_status()}})
+        elif self.path == "/chatgpt/status":
+            self._json(chatgpt_account.status())
+        elif self.path == "/chatgpt/models":
+            result = chatgpt_account.call("models")
+            self._json(result.get("result", []) if result.get("ok") else [], 200 if result.get("ok") else 503)
         elif self.path == "/brains":
             cur = brains.current()
             self._json({
@@ -329,6 +335,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(length) or b"{}")
+
+        if self.path in ("/chatgpt/login", "/chatgpt/logout"):
+            origin = self.headers.get("Origin", "")
+            expected = f"http://127.0.0.1:{self.server.server_port}"
+            if origin != expected or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+                self._json({"ok": False}, 403)
+                return
+            if self.path == "/chatgpt/login":
+                self._json({"ok": chatgpt_account.start_login()})
+            else:
+                self._json({"ok": chatgpt_account.disconnect()})
+            return
 
         if self.path == "/reset":
             with lock:
@@ -530,7 +548,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/brains":
             brain_id = str(data.get("id", ""))
-            if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:")):
+            if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:", "chatgpt:")):
                 brains.set_current(brain_id)
                 if brain_id.startswith("builtin:"):
                     engine.start_download()  # เลือกสมองในตัวแต่ยังไม่มี: เริ่มโหลดให้เลย

@@ -648,6 +648,14 @@
   <div class="top"><h2>🧩 เลือกสมอง</h2><button id="closeModel" title="ปิด">×</button></div>
   <div class="body">
     <p class="muted" style="margin-top:0">สมองคือตัวคิด เปลี่ยนได้ตลอด ส่วนชิป ความจำ และโน้ต ยังเป็นของ{{NAME}}เหมือนเดิม</p>
+    <div id="chatgptConnect" style="margin:12px 0;padding:14px;border:1px solid #ffcbad38;border-radius:14px">
+      <b>เชื่อมบัญชี ChatGPT</b>
+      <p class="muted" id="chatgptStatus">กำลังตรวจการเชื่อมต่อ…</p>
+      <button id="chatgptLogin" type="button">ลงชื่อเข้าใช้ ChatGPT</button>
+      <button id="chatgptLogout" type="button" hidden>ยกเลิกการเชื่อมบัญชี</button>
+      <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ดูการใช้แพ็กเกจ</a>
+      <p class="muted">บัญชีที่เข้าเงื่อนไขสามารถใช้แพ็กเกจหรือเครดิต ChatGPT ของตัวเองได้ · การเชื่อมใหม่นี้รองรับข้อความ</p>
+    </div>
     <div id="brainList"></div>
 
     <h3>🔊 เสียงของ{{NAME}}</h3>
@@ -1207,6 +1215,29 @@ const post = (url, data) => fetch(url, {
 
 async function loadBrains() {
   const d = await fetch("/brains").then(r => r.json());
+  let account;
+  try {
+    account = await fetch("/chatgpt/status").then(r => r.json());
+    const ready = account.status === "connected" && account.sharing;
+    document.getElementById("chatgptLogin").hidden = ready || account.status === "connecting" || account.status === "unavailable";
+    document.getElementById("chatgptLogout").hidden = account.status !== "connected";
+    document.getElementById("chatgptStatus").textContent = ready ? "เชื่อมบัญชีแล้ว" + (account.name ? " · " + account.name : "") + " · ใช้แพ็กเกจ ChatGPT"
+      : account.status === "connecting" ? "กำลังรอลงชื่อเข้าใช้ในเบราว์เซอร์…"
+      : account.status === "unavailable" ? "ตัวเชื่อม ChatGPT ยังไม่พร้อม"
+      : account.error ? "เชื่อมไม่สำเร็จ ลองลงชื่อเข้าใช้อีกครั้ง"
+      : account.status === "connected" ? "ลงชื่อเข้าใช้แล้ว แต่ยังไม่ได้อนุญาตใช้แพ็กเกจ"
+      : "ลงชื่อเข้าใช้และอนุญาตใช้แพ็กเกจก่อนเลือกสมอง";
+    if (ready) {
+      const response = await fetch("/chatgpt/models");
+      if (response.ok) {
+        const models = await response.json();
+        d.brains.push(...models.map(m => ({id: "chatgpt:" + m.slug, label: m.displayName + " (บัญชีที่เชื่อม)", kind: "cloud", note: "ใช้แพ็กเกจ ChatGPT · ข้อความ"})));
+      } else {
+        document.getElementById("chatgptStatus").textContent = "เชื่อมบัญชีแล้ว แต่โหลดรายชื่อสมองไม่ได้ ลองใหม่อีกครั้ง";
+      }
+    }
+    if (account.status === "connecting") setTimeout(() => { if (document.body.classList.contains("model-open")) loadBrains(); }, 3000);
+  } catch { document.getElementById("chatgptStatus").textContent = "ตรวจการเชื่อมต่อไม่ได้"; }
   document.getElementById("brainName").textContent = d.current_label;
   document.getElementById("brainName2").textContent = "ตอนนี้: " + d.current_label;
   document.getElementById("brainList").innerHTML = d.brains.map(b => `
@@ -1215,7 +1246,7 @@ async function loadBrains() {
       <span><b>${esc(b.label)}</b><small>${esc(b.note)}${b.id.startsWith("claude:") && !d.has_key ? " · ต้องใส่รหัสก่อน" : ""}</small></span>
     </div>`).join("");
   document.getElementById("keyStatus").textContent = d.has_key ? "✅ มีรหัสแล้ว (ใส่ใหม่เพื่อเปลี่ยน, ปล่อยว่างแล้วกดบันทึกเพื่อลบ)" : "ยังไม่มีรหัส";
-  document.getElementById("transBrain").innerHTML = d.brains.map(b =>
+  document.getElementById("transBrain").innerHTML = d.brains.filter(b => !b.id.startsWith("chatgpt:")).map(b =>
     `<option value="${esc(b.id)}" ${b.id === d.translate_brain ? "selected" : ""}>${ICON[b.kind] || ""} ${esc(b.label)}</option>`).join("");
   const pet = await fetch("/pet").then(r => r.json());
   const bodies = [
@@ -1243,6 +1274,16 @@ function openModel() { closeSet(); document.body.classList.add("model-open"); lo
 function closeModel() { document.body.classList.remove("model-open"); input.focus(); }
 document.getElementById("brainPick").addEventListener("click", openModel);
 document.getElementById("closeModel").addEventListener("click", closeModel);
+document.getElementById("chatgptLogin").addEventListener("click", async () => {
+  await post("/chatgpt/login", {});
+  loadBrains();
+});
+document.getElementById("chatgptLogout").addEventListener("click", async () => {
+  if (!confirm("ยกเลิกการเชื่อมบัญชี ChatGPT นี้ไหม?")) return;
+  const result = await post("/chatgpt/logout", {});
+  if (!result.ok) alert("ยกเลิกการเชื่อมไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง");
+  loadBrains();
+});
 document.getElementById("brainList").addEventListener("click", async e => {
   const el = e.target.closest(".brain");
   if (!el) return;
