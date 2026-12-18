@@ -335,6 +335,9 @@ def page_html() -> str:
     return INCLUDE_RE.sub(lambda m: (web / m.group(1)).read_text(encoding="utf-8"), PAGE.read_text(encoding="utf-8"))
 
 
+# ⏱️ สถานะนาฬิกาเรียนล่าสุด (end = เวลาหมดแบบวินาที unix, left = วินาทีที่เหลือตอนหยุดชั่วคราว)
+STUDY = {"mode": "idle", "end": 0.0, "left": 0.0, "paused": False}
+
 UI_THEMES = ("pink", "pencil", "mint", "ink", "graph")  # สมุดสีชมพู ดินสอถ่าน สตูดิโอมินต์ หมึกม่วง เส้นกราฟ
 
 
@@ -428,6 +431,8 @@ class Handler(BaseHTTPRequestHandler):
             # โค้ดเดแม็กโหลดมาจากไฟล์ไหน (ไว้เช็กว่าแก้โค้ดแล้วมีผลโดยไม่ต้องสร้าง Demak.exe ใหม่)
             names = ("demak_app", "demak_web", "demak", "voice", "brains", "petctl")
             self._json({n: getattr(sys.modules.get(n), "__file__", None) for n in names} | {"page": str(PAGE)})
+        elif self.path == "/study":
+            self._json(STUDY)
         elif self.path == "/events":
             with events_lock:
                 out = events[:]
@@ -723,6 +728,17 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("voice") in {v for v, _ in voice.VOICES}:
                 save_setting("voice_name", data["voice"])
             self._json({"voice": voice.pick(load_settings().get("voice_name"))})
+            return
+        if self.path == "/study":
+            # ⏱️ นาฬิกาเรียน (Pomodoro): หน้าแอปบอกสถานะ แล้วส่งต่อให้ร่างแต้มบนจอโชว์เวลา (19 ธ.ค.)
+            mode = data.get("mode") if data.get("mode") in ("study", "break", "idle") else "idle"
+            try:
+                STUDY.update(mode=mode, end=float(data.get("end") or 0), left=max(0.0, float(data.get("left") or 0)),
+                             paused=bool(data.get("paused")))
+            except (TypeError, ValueError):
+                STUDY.update(mode="idle", end=0.0, left=0.0, paused=False)
+            push_event("study", json.dumps(STUDY))
+            self._json(STUDY)
             return
         if self.path == "/ui_theme":
             # 🎨 สีของแอป 5 แบบ (19 ธ.ค. โอมเลือกแบบ 5 สมุดสีชมพู + ให้เลือกสีได้) หน้าเว็บโหลดใหม่เอง

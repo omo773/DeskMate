@@ -73,6 +73,11 @@ var timer := 4.0
 var anim_t := 0.0
 var talking := false
 var bubble_hide_at := -1.0
+# ⏱️ ป้ายเวลาเล็ก ๆ ข้างตัวแต้ม: ปกติบอกเวลาตอนนี้ ตอนจับเวลาเรียน (Pomodoro ในแอป) บอกเวลาที่เหลือ (19 ธ.ค.)
+var clock_box: PanelContainer
+var clock_label: Label
+var study := {}
+var clock_next := 0.0
 var pressed := false
 var moved := false
 var drag_start := Vector2.ZERO
@@ -242,6 +247,25 @@ func _build_ui() -> void:
 	input.text_submitted.connect(_on_submit)
 	box.add_child(input)
 
+	var cstyle := StyleBoxFlat.new()
+	cstyle.bg_color = Color(0.09, 0.1, 0.13, 0.78)
+	cstyle.set_corner_radius_all(int(8 * dpi))
+	cstyle.content_margin_left = 8 * dpi
+	cstyle.content_margin_right = 8 * dpi
+	cstyle.content_margin_top = 1 * dpi
+	cstyle.content_margin_bottom = 2 * dpi
+	clock_box = PanelContainer.new()
+	clock_box.add_theme_stylebox_override("panel", cstyle)
+	clock_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	clock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_label = Label.new()
+	clock_label.add_theme_font_size_override("font_size", int(12 * dpi))
+	clock_label.add_theme_color_override("font_color", Color("#d9d4cf"))
+	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_box.add_child(clock_label)
+	box.add_child(clock_box)
+	_tick_clock()
+
 	spacer = Control.new()
 	spacer.custom_minimum_size = Vector2(0, sprite_size.y + 6)
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -263,6 +287,8 @@ func _build_ui() -> void:
 	poll.autostart = true
 	poll.timeout.connect(_poll_events)
 	add_child(poll)
+	if not test_mode:
+		_fetch_study()  # ⏱️ เปิดร่างทีหลังก็เห็นเวลาเรียนที่จับอยู่
 
 	voice_http = HTTPRequest.new()
 	voice_http.use_threads = true
@@ -366,6 +392,8 @@ func _set_layout(top: bool) -> void:
 		var box := spacer.get_parent() as BoxContainer
 		box.alignment = BoxContainer.ALIGNMENT_BEGIN if top else BoxContainer.ALIGNMENT_END
 		box.move_child(spacer, 0 if top else box.get_child_count() - 1)
+		if clock_box:  # ป้ายเวลาติดกับตัวแต้มเสมอ
+			box.move_child(clock_box, 1 if top else box.get_child_count() - 2)
 
 
 func _ground() -> float:
@@ -463,6 +491,11 @@ func _on_events(result: int, code: int, _headers: PackedStringArray, body: Packe
 				timer = 3.0
 				if ev.get("type") == "mini_reply":
 					_speak(r)  # (mini_reply_live = พูดไปแล้วแบบสายพาน)
+			"study":  # ⏱️ นาฬิกาเรียนในแอปเริ่ม/หยุด/สลับเรียน-พัก
+				var st = JSON.parse_string(text)
+				if typeof(st) == TYPE_DICTIONARY:
+					study = st
+					clock_next = 0.0
 			"translation":
 				talking = false
 				_feel("", -1.0)
@@ -738,9 +771,45 @@ func _input(e: InputEvent) -> void:
 
 
 # ---------- ทุกเฟรม ----------
+func _tick_clock() -> void:
+	if clock_label == null:
+		return
+	var mode: String = study.get("mode", "idle")
+	if mode == "study" or mode == "break":
+		var left: float = float(study.get("left", 0.0)) if study.get("paused", false) \
+			else maxf(0.0, float(study.get("end", 0.0)) - Time.get_unix_time_from_system())
+		var sec := int(ceil(left))
+		clock_label.text = "%s %02d:%02d%s" % ["เรียน" if mode == "study" else "พัก", sec / 60, sec % 60,
+			" ·หยุด" if study.get("paused", false) else ""]
+		clock_label.add_theme_color_override("font_color", Color("#f2acb9") if mode == "study" else Color("#91dfc6"))
+	else:
+		var t := Time.get_time_dict_from_system()
+		clock_label.text = "%02d:%02d" % [t.hour, t.minute]
+		clock_label.add_theme_color_override("font_color", Color("#d9d4cf"))
+
+
+func _fetch_study() -> void:
+	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+	if port == "":
+		return
+	var req := HTTPRequest.new()
+	add_child(req)
+	req.request_completed.connect(func(r, c, _h, b):
+		if r == HTTPRequest.RESULT_SUCCESS and c == 200:
+			var st = JSON.parse_string(b.get_string_from_utf8())
+			if typeof(st) == TYPE_DICTIONARY:
+				study = st
+		req.queue_free())
+	req.request("http://127.0.0.1:%s/study" % port)
+
+
 func _process(d: float) -> void:
 	if sprite == null:
 		return
+	clock_next -= d
+	if clock_next <= 0.0:
+		clock_next = 0.5
+		_tick_clock()
 	anim_t += d
 	# ประหยัดเครื่อง: ยืนเฉย ๆ วาด 30 ภาพ/วินาทีก็พอ ตอนถูกลากหรือตกค่อยวาด 60 ให้ลื่น
 	Engine.max_fps = 60 if pressed or state == "fall" else 30
