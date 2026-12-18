@@ -1,0 +1,122 @@
+<!-- แบบ 4 · เส้นกราฟ · พื้น #181d24 · แผง #212832 · สีเน้น #99cbff -->
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskMate · 4 เส้นกราฟ</title>
+<style>
+:root{--bg:#181d24;--panel:#212832;--tint:#26384b;--a:#99cbff;--r:6px;--line:#ffffff20;--edge:#ffffff40;--deep:#16161b;--soft:#c1bfc6}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;background:var(--bg);color:#eeeae5;font:17px/1.6 "Leelawadee UI","Segoe UI",sans-serif;display:grid;grid-template-rows:auto auto 1fr;overflow:hidden}
+button,input{font:inherit;color:inherit;background:none;border:none}
+button,.row,header,nav,.profile,.actions,.tools,.votes,.entry,.codehead,.user,.bot,.by{display:flex;align-items:center;gap:10px}
+button{font-size:15px;justify-content:center;padding:0 13px;height:40px;border-radius:var(--r);white-space:nowrap}
+button:hover{background:var(--tint)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{padding:15px 4%;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--panel)}
+.profile{gap:13px}
+img{width:44px;height:44px;background:var(--tint);border-radius:50%;object-fit:contain}
+header img{width:56px;height:56px}
+strong{font-size:22px;line-height:1.2}
+small,time,.date,.codehead,.by,.votes,.tools,nav{color:var(--soft);font-size:14px}
+small{display:flex;align-items:center;gap:7px}
+small:before{content:"";width:8px;height:8px;border-radius:50%;background:#95dab3}
+.model,.active,.codehead svg,.by b,em,.pencil{color:var(--a)}
+.model,.active{background:var(--tint);font-weight:600}
+.model svg:last-child{width:16px}
+nav{justify-content:center;gap:8px;padding:10px}
+nav button{min-width:124px;font-size:16px}
+main{min-height:0;display:grid;grid-template-rows:1fr auto;padding:0 32px 24px}
+.thread,.entry{width:min(100%,850px);margin:auto}
+.thread{height:100%;min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:safe center;gap:20px;padding:14px 4px;scrollbar-width:thin}
+.thread>*{flex:none}
+.date{display:flex;align-items:center;gap:15px;justify-content:center}
+.date:before,.date:after{content:"";width:65px;height:1px;background:var(--line)}
+.user{align-self:flex-end;flex-direction:row-reverse}
+.bot{align-items:flex-start;gap:14px}
+.by{gap:9px;margin-bottom:5px}
+.by b{font-size:16px}
+.user .by,.user img,.gutter,aside,.art{display:none}
+p,pre{margin:0}
+.user p{background:var(--tint);padding:11px 19px;border-radius:var(--r)}
+.votes{gap:2px;margin:5px 0 0 -5px}
+.votes button,.codehead button{height:31px;width:33px;padding:0}
+.votes svg,.codehead svg{width:17px;height:17px}
+.votes button+button svg{transform:rotate(180deg)}
+.code{margin-top:12px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--deep);width:min(510px,100%)}
+.codehead{padding:4px 12px 4px 17px;background:var(--panel);border-bottom:1px solid var(--line)}
+.codehead button{margin-left:auto}
+pre{padding:13px 18px;font:16px/1.65 Consolas,monospace;color:#e5e2dd}
+em{font-style:normal}
+pre i{color:#efbd99;font-style:normal}
+.entry{background:var(--panel);padding:11px 13px;border:1px solid var(--edge);border-radius:var(--r);gap:12px}
+input{flex:1;min-width:0;padding:5px 9px;font-size:17px}
+input::placeholder{color:var(--soft);opacity:1}
+.tools{gap:3px}
+.tools button,.send{width:42px;padding:0;height:42px}
+.send,.send:hover{background:var(--a);color:var(--deep);font-weight:600}
+.entry:focus-within{border-color:var(--a)}
+.pencil{width:22px}
+.art{width:100%;height:auto}
+
+header{padding:12px 5%;background:var(--bg)}
+header img,.bot img{border-radius:9px}
+nav{justify-content:start;padding:0 5%;border-bottom:1px solid var(--line);background:var(--panel);gap:0}
+nav button{border-radius:0;height:48px}
+.active{box-shadow:inset 0 -3px var(--a)}
+.thread,.entry{max-width:1020px}
+.thread{gap:0}
+.date{justify-content:start;margin-bottom:10px}.date:before{display:none}.date:after{flex:1}
+.bot,.user{display:grid;grid-template-columns:92px 116px 1fr;align-items:start;align-self:stretch;padding:19px 0;border-bottom:1px solid var(--line)}
+.gutter,.user .by,.by{display:flex;margin:0;line-height:28px}
+.thread img,.by time{display:none}
+.content{display:contents}
+.user .by b{color:#e0ded9}
+.user p{background:none;padding:0}
+.votes{grid-column:3}
+.code{width:100%}
+pre:before{content:"1   ";color:var(--soft)}
+.entry{border-width:0 0 2px;border-color:var(--a)}
+.send{width:95px}
+
+</style>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M10 4q1.5 7 8 8.5Q11.5 14 10 21q-1.5-7-8-8.5Q8.5 11 10 4ZM19 2v6m-3-3h6"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2.5"/><path d="M3 7h4m-4 5h4m-4 5h4m5-14v8l2.5-2 2.5 2V3"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><path d="m9.5 4.1.6-2.1h3.8l.6 2.1 2 .9 2-.9 2.6 2.7-1 2 .9 2 2 .6v3.3l-2 .6-.9 2 .8 1.8-2.5 2.4-2-.9-2 .8-.6 1.6h-3.6l-.6-1.6-2-.8-2 .9-2.5-2.4.8-1.8-.9-2-2-.6v-3.3l2-.6.9-2-1-2 2.6-2.7 2 .9Z" transform="translate(1 .5) scale(.92)"/><circle cx="12" cy="12" r="3.6"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="bubble" viewBox="0 0 24 24"><path d="M12 3C6 3 2 6.7 2 11.5c0 2.5 1.1 4.5 3 6L4 21l5-1.4c7.3 1.8 13-2.7 13-8.1C22 6.7 18 3 12 3Z"/><path stroke-width="2.6" d="M7.7 11.6h.1m4.1 0h.1m4.1 0h.1"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="4.7"/><path d="m11 13 7-7V3l3-2v3l2.5.1L21 6Z"/></symbol>
+    <symbol id="thumb" viewBox="0 0 24 24"><path d="M7 10q3-2 4.5-7.5Q12 1 14 2.4q2 1.5.4 6.6h5q2.6 0 2.1 3L20 19q-.4 2-2.5 2h-7L7 20Zm0 0H3v10h4"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15.8 5V4a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v9q0 2 3 2"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="plane" viewBox="0 0 24 24"><path d="M2 10 22 2l-8 20-3.2-8.8ZM11 13 21 3"/></symbol>
+
+<symbol id="plug" viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zm7 10v4"/></symbol>
+<symbol id="clip" viewBox="0 0 24 24"><path d="m21 11-9 9A6 6 0 0 1 3.5 11.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8l8-8"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="m3 21 1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20zm1-5 4 4m6-14 4 4"/></symbol>
+</svg>
+<header>
+<div class="profile"><img src="../../pet/taem/avatar.png" alt="แต้ม"><div><strong>แต้ม</strong><small>พร้อมคุย</small></div></div>
+<div class="actions">
+<button title="🔌 สลับชิป" aria-label="🔌 สลับชิป" class=""><svg aria-hidden="true"><use href="#plug"/></svg>สลับชิป</button>
+<button title="เลือกสมอง Claude Opus" aria-label="เลือกสมอง Claude Opus" class="model"><svg aria-hidden="true"><use href="#spark"/></svg>Claude Opus<svg aria-hidden="true"><use href="#chevron"/></svg></button>
+<button title="📒 สมุดโน้ต" aria-label="📒 สมุดโน้ต" class=""><svg aria-hidden="true"><use href="#book"/></svg>สมุดโน้ต</button>
+<button title="⚙️ ตั้งค่า" aria-label="⚙️ ตั้งค่า" class=""><svg aria-hidden="true"><use href="#gear"/></svg>ตั้งค่า</button>
+</div>
+</header>
+<nav aria-label="โหมด"><button title="💬 แชท" aria-label="💬 แชท" class="active"><svg aria-hidden="true"><use href="#bubble"/></svg>แชท</button><button title="🎯 แปลเกม" aria-label="🎯 แปลเกม" class=""><svg aria-hidden="true"><use href="#target"/></svg>แปลเกม</button></nav>
+<main>
+<section class="thread" aria-label="บทสนทนา">
+<div class="date">วันนี้</div>
+<div class="user"><time class="gutter">19:42</time><div class="content"><div class="by"><b>โอม</b><time>19:42</time></div><div class=""><p>แต้ม ทำไมกดกระโดดแล้วตัวละครพุ่งลงพื้นเลยล่ะ</p></div></div></div>
+<div class="bot"><time class="gutter">19:42</time><img src="../../pet/taem/avatar.png" alt="แต้ม"><div class="content"><div class="by"><b>แต้ม</b><time>19:42</time></div><div class=""><p>โอมตั้งความเร็วแกน Y ไว้เท่าไหร่คะ เดี๋ยวแต้มช่วยดูให้ค่ะ</p></div><div class="votes"><button title="👍 ชอบ" aria-label="👍 ชอบ" class=""><svg aria-hidden="true"><use href="#thumb"/></svg></button><button title="👎 ไม่ชอบ" aria-label="👎 ไม่ชอบ" class=""><svg aria-hidden="true"><use href="#thumb"/></svg></button></div></div></div>
+<div class="user"><time class="gutter">19:43</time><div class="content"><div class="by"><b>โอม</b><time>19:43</time></div><div class=""><p>ใส่ไว้ 400 ต้องแก้ตรงไหนเหรอ</p></div></div></div>
+<div class="bot"><time class="gutter">19:43</time><img src="../../pet/taem/avatar.png" alt="แต้ม"><div class="content"><div class="by"><b>แต้ม</b><time>19:43</time></div><div class="answer"><p>ใน Godot แกน Y บวกชี้ลงค่ะ ลองเติมเครื่องหมายลบหน้า 400 ดูค่ะ</p><div class="code"><div class="codehead"><svg aria-hidden="true"><use href="#code"/></svg> GDScript<button title="คัดลอกโค้ด" aria-label="คัดลอกโค้ด" class=""><svg aria-hidden="true"><use href="#copy"/></svg></button></div><pre>velocity.<em>y</em> = <i>-400</i></pre></div></div><div class="votes"><button title="👍 ชอบ" aria-label="👍 ชอบ" class=""><svg aria-hidden="true"><use href="#thumb"/></svg></button><button title="👎 ไม่ชอบ" aria-label="👎 ไม่ชอบ" class=""><svg aria-hidden="true"><use href="#thumb"/></svg></button></div></div></div>
+</section>
+<div class="entry"><div class="tools"><button title="＋ เครื่องมือ" aria-label="＋ เครื่องมือ" class=""><svg aria-hidden="true"><use href="#plus"/></svg></button><button title="📎 แนบไฟล์" aria-label="📎 แนบไฟล์" class=""><svg aria-hidden="true"><use href="#clip"/></svg></button></div><input aria-label="ข้อความ" placeholder="พิมพ์ข้อความถึงแต้ม…"><button title="ส่งข้อความ" aria-label="ส่งข้อความ" class="send"><svg aria-hidden="true"><use href="#plane"/></svg>ส่ง</button></div>
+</main>
+
+</body></html>

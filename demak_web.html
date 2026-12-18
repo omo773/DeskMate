@@ -438,6 +438,7 @@
   body.mini h1 { font-size: 21px; }
   body.mini .hbtns { gap: 2px; flex: none; }
   body.mini .mini-only:not([hidden]) { display: inline-flex; background: none; border: 0; }
+  body.mini #chipPick { background: none; border: 0; font-size: 17px; }
   body.mini header button:hover { background: #ffffff0a; }
   body.mini #scopeMini.on { background: var(--peach); color: var(--ink); }
   #voiceMini { font-size: 0; gap: 0; position: relative; }
@@ -602,7 +603,7 @@
     <div class="status full-only"><span id="status">พร้อมคุย</span></div>
   </div>
   <div class="hbtns">
-    <button type="button" id="chipPick" class="full-only" title="สลับชิป: เปลี่ยนตัวละคร" aria-label="สลับชิป">🔌</button>
+    <button type="button" id="chipPick" title="สลับชิป: เปลี่ยนตัวละคร" aria-label="สลับชิป">🔌</button>
     <button type="button" id="brainPick" class="full-only" title="เปลี่ยนสมอง"><svg class="icon" aria-hidden="true"><use href="#spark"/></svg><span id="brainName">…</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
     <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่{{NAME}}จำไว้" aria-label="สมุดโน้ต"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></button>
     <button id="setBtn" class="full-only" title="ตั้งค่า: เปิด/ปิดทุกอย่าง" aria-label="ตั้งค่า"><svg class="icon" aria-hidden="true"><use href="#gear"/></svg></button>
@@ -1811,7 +1812,11 @@ document.getElementById("chipPick").addEventListener("click", async e => {
   chipMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
 });
 document.addEventListener("click", e => { if (!chipMenu.hidden && !chipMenu.contains(e.target)) chipMenu.hidden = true; });
-document.getElementById("chipMenuMore").addEventListener("click", () => { chipMenu.hidden = true; openChip(); });
+// กล่องเล็กข้างร่าง (19 ธ.ค. โอมขอปุ่มชิปในกล่องเล็ก): สร้าง/แก้ชิป ไปทำในแอปเต็ม (กล่องเล็กแคบเกินไป)
+document.getElementById("chipMenuMore").addEventListener("click", () => {
+  chipMenu.hidden = true;
+  if (MINI) post("/main/show"); else openChip();
+});
 document.getElementById("chipMenuList").addEventListener("click", e => chipClick(e));
 document.getElementById("chipList").addEventListener("click", e => chipClick(e));
 async function chipClick(e) {
@@ -1827,7 +1832,7 @@ async function chipClick(e) {
   }
   if (row.classList.contains("on")) return;
   if (!confirm(`สลับไปใช้ชิป "${row.dataset.name}" ไหม?\nแชทตอนนี้เก็บไว้กับชิปเดิม สลับกลับมาก็ยังอยู่`)) return;
-  const r = await post("/chips/switch", { id: row.dataset.chip });
+  const r = await post("/chips/switch", { id: row.dataset.chip, from: MINI ? "mini" : "main" });
   if (!r.ok) { alert(r.error); return; }
   location.hash = "intro"; location.reload();  // เปิดหน้าใหม่: ชื่อทั้งแอปเปลี่ยน แล้วแนะนำตัว (#intro ไม่กวนที่อยู่หน้า)
 }
