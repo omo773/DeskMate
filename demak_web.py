@@ -323,6 +323,22 @@ def _brain_allowed(brain_id: str) -> bool:
     return kind not in ("claudecode", "codex") or brains.ready(kind)
 
 
+
+def ram_gb() -> float:
+    """แรมทั้งหมดของเครื่อง (GB) ไว้เตือนก่อนโหลดสมองในตัว (19 ธ.ค. เครื่องเพื่อนพี่โอมแรมไม่พอ)"""
+    import ctypes
+
+    class MS(ctypes.Structure):
+        _fields_ = [("len", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                    ("avail", ctypes.c_ulonglong), ("pt", ctypes.c_ulonglong), ("pa", ctypes.c_ulonglong),
+                    ("vt", ctypes.c_ulonglong), ("va", ctypes.c_ulonglong), ("ve", ctypes.c_ulonglong)]
+    try:
+        m = MS(); m.len = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return round(m.total / 1024 ** 3, 1)
+    except Exception:
+        return 0.0
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # ไม่ต้องพิมพ์ log ทุกครั้ง
         pass
@@ -349,7 +365,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(history)
         elif self.path == "/engine":
             # สมองในตัว: โหลดแล้วหรือยัง / กำลังโหลดถึงไหน
-            self._json({**engine.status(), "needed": brains.current().startswith("builtin:")})
+            self._json({**engine.status(), "needed": brains.current().startswith("builtin:"), "ram_gb": ram_gb()})
         elif self.path == "/teach":
             self._json({"on": bool(load_settings().get("teach", False))})
         elif self.path == "/feedback":

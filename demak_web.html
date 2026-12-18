@@ -121,6 +121,8 @@
   #engineBar .track { height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; margin: 8px 0 6px; overflow: hidden; }
   #engineFill { height: 100%; width: 0; background: var(--accent); transition: width .5s; }
   #engineBar small { color: var(--muted); display: block; }
+  #engineAsk button { margin: 8px 8px 0 0; }
+  #engineBar .wrap[hidden] { display: none; }
   #engineBar button {
     margin-top: 8px; background: var(--accent); color: var(--ink); border: 0; border-radius: 10px;
     padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer;
@@ -616,10 +618,19 @@
   <button type="button" class="ghost more" id="chipMenuMore">＋ สร้าง / แก้ชิป</button>
 </div>
 <div id="engineBar" hidden>
-  <div class="wrap">
+  <!-- 19 ธ.ค. (พี่โอมแนะนำ): ไม่โหลดสมองเองตอนเปิดครั้งแรก ให้ผู้ใช้เลือกก่อน เพราะใหญ่และกินแรม -->
+  <div class="wrap" id="engineAsk" hidden>
+    <b>🧠 เลือกสมองให้{{NAME}}ก่อนนะ</b>
+    <small>สมองในตัว: ฟรี ใช้ได้ไม่ต้องต่อเน็ต แต่ต้องโหลดครั้งเดียว <span id="engineAskSize">ประมาณ 3.4 GB</span>
+      และใช้แรมประมาณ 5 GB ขณะคุย</small>
+    <small id="engineRam"></small>
+    <button type="button" id="engineGet">โหลดสมองในตัว</button>
+    <button type="button" id="engineCloud">ใช้ Claude / ChatGPT แทน</button>
+  </div>
+  <div class="wrap" id="engineProg">
     <b>🧠 กำลังโหลดสมองของ{{NAME}}</b> <span id="engineText">กำลังเริ่ม…</span>
     <div class="track"><div id="engineFill"></div></div>
-    <small>โหลดครั้งเดียว <span id="engineSize"></span>ปิดแอประหว่างโหลดได้ เปิดใหม่จะโหลดต่อจากเดิม
+    <small>โหลดครั้งเดียว <span id="engineSize"></span>ปิดแอประหว่างโหลดได้ เปิดใหม่กดโหลดอีกครั้งจะโหลดต่อจากเดิม
       หลังโหลดเสร็จ ใช้ได้โดยไม่ต้องต่อเน็ต</small>
     <button type="button" id="engineRetry" hidden>ลองโหลดใหม่</button>
   </div>
@@ -1725,6 +1736,21 @@ async function checkEngine(start) {
   }
   if (start && !s.downloading && !s.error) { s = await post("/engine/download"); }
   engineBar.hidden = false;
+  // ยังไม่ได้เริ่มโหลด: ถามก่อน (ไม่โหลดเอง)
+  const ask = !s.downloading && !s.error && !s.total;
+  document.getElementById("engineAsk").hidden = !ask;
+  document.getElementById("engineProg").hidden = ask;
+  if (ask) {
+    if (s.size) document.getElementById("engineAskSize").textContent = "ประมาณ " + s.size;
+    const low = s.ram_gb && s.ram_gb < 8;
+    const ram = document.getElementById("engineRam");
+    ram.textContent = s.ram_gb ? (low
+      ? `⚠️ เครื่องนี้มีแรม ${s.ram_gb} GB น้อยเกินไปสำหรับสมองในตัว (ควรมี 8 GB ขึ้นไป) แนะนำใช้ Claude / ChatGPT แทน`
+      : `เครื่องนี้มีแรม ${s.ram_gb} GB พอใช้สมองในตัวได้`) : "";
+    ram.style.color = low ? "var(--danger, #ff8a80)" : "";
+    clearInterval(engineTimer); engineTimer = null;
+    return;
+  }
   const pct = s.total ? Math.floor(s.done * 100 / s.total) : 0;
   document.getElementById("engineFill").style.width = pct + "%";
   // ขนาดตามสมองที่กำลังโหลด (4B ~3.4 GB, 9B ~6.6 GB) ไม่เขียนตายตัว
@@ -1739,7 +1765,9 @@ document.getElementById("engineRetry").addEventListener("click", async () => {
   await post("/engine/download");
   checkEngine(false);
 });
-checkEngine(true);
+document.getElementById("engineGet").addEventListener("click", () => checkEngine(true));
+document.getElementById("engineCloud").addEventListener("click", openModel);
+checkEngine(false);  // เปิดแอป: ยังไม่มีสมอง = ถาม ไม่โหลดเอง
 
 // ----- 🔌 ชิปหลัก -----
 const chipText = document.getElementById("chipText");
