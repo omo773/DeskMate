@@ -77,7 +77,7 @@ Quest = เควสต์
 
 # ตรวจซ้ำ: ห้ามมีไฟล์ส่วนตัวหลุดไป
 $personal = "demak_chip*", "demak_memory*", "demak_notes*", "demak_settings*", "demak_feedback*",
-            "demak_secrets*", "demak_port*", "place.cfg", ".pid", "*.zip", "avatar.*", "background.*", "สี.txt", "สรุป*", "*.gguf", "*.part",
+            "demak_secrets*", "chat_images", "demak_port*", "place.cfg", ".pid", "*.zip", "avatar.*", "background.*", "สี.txt", "สรุป*", "*.gguf", "*.part",
             "*Cubism*", "*.moc3", "*.model3.json", "demak_log*"  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
 $leak = Get-ChildItem $out -Recurse -Force -Include $personal |
   Where-Object { $_.FullName -notlike "*\pet\taem\avatar.png" }  # รูปหน้าแต้ม ไม่ใช่รูปส่วนตัว

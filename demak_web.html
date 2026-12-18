@@ -201,6 +201,24 @@
   #plusMenu button.on::after { content: "✓"; margin-left: auto; color: var(--accent); }
   #plusMenu .none { color: var(--muted); font-size: 13px; padding: 8px 12px; }
   #form button:disabled { opacity: .45; cursor: default; }
+  /* 📎 แนบรูป */
+  #picBtn { flex: none; width: 48px; min-height: 48px; border-radius: 16px; background: transparent; color: var(--muted); }
+  #picBtn:hover { color: var(--text); background: color-mix(in srgb, var(--edge) 50%, transparent); }
+  #pending { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 6px 4px; }
+  #pending:empty { display: none; }
+  #pending .p { position: relative; }
+  #pending img { height: 64px; max-width: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  #pending .p button {
+    position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; min-height: 0; padding: 0;
+    border-radius: 50%; background: var(--panel); color: var(--text); border: 1px solid var(--line); font-size: 14px; line-height: 1;
+  }
+  .msg .pics { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .msg .pics img { max-height: 180px; max-width: min(260px, 100%); border-radius: 12px; cursor: zoom-in; display: block; }
+  body.mini .msg .pics img { max-height: 110px; }
+  #lightbox { position: fixed; inset: 0; z-index: 9; background: #000c; display: none; place-items: center; cursor: zoom-out; }
+  #lightbox.on { display: grid; }
+  #lightbox img { max-width: 94vw; max-height: 94vh; border-radius: 8px; }
+  body.dragging #form .entry { border-color: var(--peach); box-shadow: 0 0 0 3px color-mix(in srgb, var(--peach) 35%, transparent); }
   .tip { display: block; margin-top: 10px; font-size: 14px; }
   .msg a { color: var(--accent); text-decoration: underline; cursor: pointer; word-break: break-all; }
   /* แชท | แปลเกม */
@@ -491,6 +509,7 @@
     <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
     <symbol id="cap" viewBox="0 0 24 24"><path d="m1 9 11-5 11 5-11 5Zm5 3v5q6 4 12 0v-5m4-2v7"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="pic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
     <symbol id="plane" viewBox="0 0 24 24"><path d="M2 10 22 2l-8 20-3.2-8.8ZM11 13 21 3"/></symbol>
     <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1.2 13q.2 2 2.2 2h7.2q2 0 2.2-2L19 6m-9 4v7m4-7v7"/></symbol>
   </defs>
@@ -724,14 +743,18 @@
 <form id="form">
   <div class="wrap">
     <div id="chips"></div>
+    <div id="pending"></div>
     <div class="entry">
       <button type="button" id="plusBtn" class="full-only" title="เครื่องมือ" aria-label="เครื่องมือ"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg></button>
+      <button type="button" id="picBtn" title="แนบรูป (หรือลากรูปมาวาง / Ctrl+V)" aria-label="แนบรูป"><svg class="icon" aria-hidden="true"><use href="#pic"/></svg></button>
+      <input type="file" id="picFile" accept="image/*" multiple hidden>
       <textarea id="input" rows="1" placeholder="พิมพ์ข้อความถึง{{NAME}}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" autofocus></textarea>
       <button id="send" title="ส่ง">ส่ง<svg class="icon" aria-hidden="true"><use href="#plane"/></svg></button>
     </div>
   </div>
 </form>
 <div id="plusMenu"></div>
+<div id="lightbox"><img alt=""></div>
 
 <script>
 const msgs = document.getElementById("msgs");
@@ -958,11 +981,22 @@ async function askOwner() {
   f.querySelector("input").focus();
 }
 
-function add(role, text) {
+function add(role, text, pics) {
   msgs.querySelector(".empty")?.remove();
   const div = document.createElement("div");
   div.className = "msg " + (role === "user" ? "me" : "bot");
   div.innerHTML = render(text);
+  if (pics && pics.length) {  // 📎 รูปที่แนบมา (ชื่อไฟล์จากความจำ หรือ data URL ตอนเพิ่งส่ง)
+    const box = document.createElement("div");
+    box.className = "pics";
+    pics.forEach(p => {
+      const img = document.createElement("img");
+      img.src = p.startsWith("data:") ? p : "/chat_image/" + encodeURIComponent(p);
+      img.alt = "รูปที่แนบ";
+      box.appendChild(img);
+    });
+    div.prepend(box);
+  }
   msgs.appendChild(div);
   log.scrollTop = log.scrollHeight;
   return div;
@@ -979,7 +1013,7 @@ async function showHistory(h) {
   if (!h.length) return showEmpty();
   let q = "";
   h.forEach(m => {
-    const div = add(m.role, m.content);
+    const div = add(m.role, m.content, m.pics);
     if (m.role === "user") q = m.content;
     else if (!m.scope) attachRate(div, q, m.content);  // 🎯 ข้อความจากสโคป ไม่ต้องให้คะแนน
   });
@@ -1056,11 +1090,59 @@ async function syncHistory() {
   syncing = false;
 }
 
+// ----- 📎 แนบรูป: ปุ่ม / ลากมาวาง / Ctrl+V (สูงสุด 4 รูปต่อข้อความ) -----
+let pending = [];  // data URL ของรูปที่รอส่ง
+const pendingEl = document.getElementById("pending");
+const picFile = document.getElementById("picFile");
+function drawPending() {
+  pendingEl.innerHTML = "";
+  pending.forEach((u, i) => {
+    const d = document.createElement("div");
+    d.className = "p";
+    d.innerHTML = `<img alt="รูปที่จะส่ง"><button type="button" title="เอารูปนี้ออก" aria-label="เอารูปนี้ออก">×</button>`;
+    d.querySelector("img").src = u;
+    d.querySelector("button").onclick = () => { pending.splice(i, 1); drawPending(); };
+    pendingEl.appendChild(d);
+  });
+}
+function addPics(files) {
+  [...files].filter(f => f.type.startsWith("image/")).slice(0, 4 - pending.length).forEach(f => {
+    if (f.size > 25e6) { statusEl.textContent = "รูปใหญ่เกินไป (เกิน 25 MB)"; return; }
+    const r = new FileReader();
+    r.onload = () => { if (pending.length < 4) { pending.push(r.result); drawPending(); } };
+    r.readAsDataURL(f);
+  });
+  input.focus();
+}
+document.getElementById("picBtn").addEventListener("click", () => picFile.click());
+picFile.addEventListener("change", () => { addPics(picFile.files); picFile.value = ""; });
+document.addEventListener("paste", e => {
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.type.startsWith("image/")).map(i => i.getAsFile());
+  if (files.length) { e.preventDefault(); addPics(files); }
+});
+let dragDepth = 0;
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
+document.addEventListener("dragenter", e => { if (hasFiles(e)) { dragDepth++; document.body.classList.add("dragging"); } });
+document.addEventListener("dragleave", e => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+document.addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener("drop", e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  addPics(e.dataTransfer.files);
+});
+const lightbox = document.getElementById("lightbox");
+msgs.addEventListener("click", e => {
+  if (e.target.matches(".pics img")) { lightbox.querySelector("img").src = e.target.src; lightbox.classList.add("on"); }
+});
+lightbox.addEventListener("click", () => lightbox.classList.remove("on"));
+
 async function sendMessage() {
   const text = input.value.trim();
-  if (!text || send.disabled) return;
+  const images = pending;
+  if ((!text && !images.length) || send.disabled) return;
   input.value = ""; autosize();
-  add("user", text);
+  pending = []; drawPending();
+  add("user", text || (images.length ? "ช่วยดูรูปนี้ให้หน่อย" : ""), images);
   const bot = add("assistant", "กำลังคิด…");
   bot.classList.add("thinking");
   send.disabled = true;
@@ -1072,7 +1154,7 @@ async function sendMessage() {
     const res = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, web: webMode && feat.web && !MINI, short: MINI }),
+      body: JSON.stringify({ text, images, web: webMode && feat.web && !MINI, short: MINI }),
     });
     // 🔊 สายพาน: เดแม็กเริ่มทำเสียงประโยคแรกระหว่างที่ยังคิดอยู่ ขอเสียงได้เลยไม่ต้องรอคำตอบจบ
     sid = res.headers.get("X-Speech-Id");

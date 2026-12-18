@@ -46,6 +46,32 @@ def default_model() -> str:
     return "mao" if (chip.APP_DIR / "pet" / "live2d" / "mao").is_dir() else "taem"
 
 
+PIC_DIR = chip.APP_DIR / "chat_images"  # รูปที่แนบในแชท (ข้อมูลส่วนตัว ไม่ใส่ชุดแจก)
+
+
+def save_pics(urls: list) -> tuple[list[bytes], list[str]]:
+    """รูปจากหน้าแชท (data URL) -> ย่อไม่เกิน 1600px เก็บเป็น PNG ใน chat_images คืน (ข้อมูลรูป, ชื่อไฟล์)"""
+    import base64, io, time
+    from PIL import Image
+    PIC_DIR.mkdir(exist_ok=True)
+    datas, names = [], []
+    for i, u in enumerate(urls[:4]):  # ครั้งละไม่เกิน 4 รูป
+        try:
+            im = Image.open(io.BytesIO(base64.b64decode(str(u).split(",", 1)[-1])))
+            im.load()
+        except Exception:
+            continue
+        im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
+        im.thumbnail((1600, 1600))
+        buf = io.BytesIO()
+        im.save(buf, "PNG")
+        name = f"{time.strftime('%Y%m%d-%H%M%S')}-{i}.png"
+        (PIC_DIR / name).write_bytes(buf.getvalue())
+        datas.append(buf.getvalue())
+        names.append(name)
+    return datas, names
+
+
 def push_event(kind: str, text: str = "") -> None:
     with events_lock:
         events.append({"type": kind, "text": text})
@@ -263,6 +289,13 @@ class Handler(BaseHTTPRequestHandler):
                         "model": load_settings().get("body_model", default_model())})
         elif self.path.startswith("/theme.css"):
             self._send(200, theme.css().encode(), "text/css; charset=utf-8")
+        elif self.path.startswith("/chat_image/"):
+            name = Path(self.path.split("/chat_image/", 1)[1].split("?")[0]).name  # กันชื่อไฟล์แบบ ../
+            f = PIC_DIR / name
+            if name.endswith(".png") and f.is_file():
+                self._send(200, f.read_bytes(), "image/png", {"Cache-Control": "max-age=86400"})
+            else:
+                self._send(404, b"", "text/plain")
         elif self.path.startswith("/avatar.png"):
             # รูปหน้าตัวละครที่เลือก ไว้โชว์ในหัวแอปและข้างคำตอบ (เหมา = ไม่มีไฟล์ ใช้รูปแม่มดในหน้าแอป)
             f = chip.APP_DIR / "pet" / str(load_settings().get("body_model", default_model())) / "avatar.png"
@@ -595,6 +628,9 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         text = str(data.get("text", "")).strip()
+        pics, pic_names = save_pics(data.get("images") or []) if data.get("images") else ([], [])
+        if not text and pics:
+            text = "ช่วยดูรูปนี้ให้หน่อย"
         if not text:
             self._json({"error": "ข้อความว่าง"}, 400)
             return
@@ -608,7 +644,7 @@ class Handler(BaseHTTPRequestHandler):
                 history[:] = load_history()
                 reply = ""
                 try:
-                    for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill")):
+                    for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names):
                         reply += piece
                         if live:
                             live.feed(reply)
@@ -634,7 +670,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 extra = PET_STYLE if data.get("short") else ""  # ร่างเล็ก (เช่น Godot) ขอคำตอบสั้น
                 reply = ""
-                for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill")):
+                for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names):
                     reply += piece
                     if live:
                         live.feed(reply)

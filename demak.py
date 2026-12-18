@@ -154,15 +154,17 @@ def web_block(results: list[dict]) -> str:
     )
 
 
-def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = "", skill: str | None = None):
+def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = "", skill: str | None = None,
+                pics: list[bytes] | None = None, pic_names: list[str] | None = None):
     """ส่งข้อความให้เดแม็ก แล้วส่งคำตอบออกมาทีละชิ้น (ใช้ได้ทั้ง terminal และหน้าเว็บ)
     web=True หรือขึ้นต้นด้วย "ค้นเน็ต ..." = ค้นอินเทอร์เน็ตก่อนตอบ
+    pics = รูปที่ผู้ใช้แนบมา (PNG) · pic_names = ชื่อไฟล์ใน chat_images ไว้โชว์ในแชทย้อนหลัง
     พอตอบจบ จะบันทึกลงความจำให้เอง"""
-    history.append({"role": "user", "content": text})
+    history.append({"role": "user", "content": text, **({"pics": pic_names} if pic_names else {})})
     history[:] = history[-MAX_TURNS * 2 :]
 
     # "จำไว้ว่า ..." -> จดลงสมองที่ 2 ทันที ไม่ต้องรอโมเดล
-    body = Brain.note_command(text)
+    body = None if pics else Brain.note_command(text)
     if body:
         BRAIN.add(body)
         reply = f"📝 จดลงสมองที่ 2 แล้วครับ: {body}"
@@ -172,8 +174,8 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
         return
 
     # ความสามารถเสริม (เช่น "อ่านจอ ...") : ผู้เชี่ยวชาญไปหาข้อมูล/รูปมาก่อน แล้วสมองค่อยตอบ
-    sk, sk_question = skills.find(text, force=skill)
-    images: list[bytes] = []
+    sk, sk_question = (None, text) if pics else skills.find(text, force=skill)  # แนบรูปมา = ดูรูปนั้นเลย
+    images: list[bytes] = list(pics or [])
     model_history = [m for m in history if not m.get("scope")]  # 🎯 คำแปลจากสโคปไม่ต้องให้สมองอ่าน
     prefix = ""
     if sk:
@@ -185,7 +187,7 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
             history.pop()
             save_history(history)
             return
-        images = res.images
+        images += res.images
         extra += res.context
         model_history = model_history[:-1] + [{"role": "user", "content": res.question}]
 
