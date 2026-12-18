@@ -766,6 +766,8 @@
     <div id="bodyList"></div>
     <h3>ตัวละคร</h3>
     <div id="modelList"></div>
+    <h3>ขนาดตัวละคร</h3>
+    <div id="sizeList" style="display:flex;gap:8px;flex-wrap:wrap"></div>
 
     <!-- 🔑 กุญแจ API (18 ธ.ค. โอม: ทำแค่ช่องใส่กุญแจ ยังไม่บอกว่าใช้กับสมองไหน เดี๋ยวงง ค่อยต่อทีหลัง)
          ตอนนี้เก็บเป็นกุญแจของ Anthropic (brains.set_key → demak_secrets.json ไม่เข้า git ไม่เข้าชุดแจก) -->
@@ -1515,6 +1517,10 @@ async function loadBrains() {
     <div class="brain model ${m.id === (pet.model || "mao") ? "on" : ""}" data-model="${m.id}">
       <span class="tag">${m.icon}</span><span><b>${m.label}</b><small>${m.note}</small></span>
     </div>`).join("");
+  const SIZES = [[0.5, "เล็กมาก"], [0.65, "เล็ก"], [0.8, "กลาง"], [1, "ใหญ่ (เดิม)"]];
+  const size = Number(pet.size || 1);
+  document.getElementById("sizeList").innerHTML = SIZES.map(([v, l]) =>
+    `<button type="button" class="${Math.abs(v - size) < 0.01 ? "" : "ghost"}" data-size="${v}">${l}</button>`).join("");
   const p = Object.entries(d.pulling || {}).map(([n, s]) => `${n}: ${s}`).join(" · ");
   document.getElementById("pullStatus").textContent = p;
   return d;
@@ -1609,6 +1615,13 @@ document.getElementById("modelList").addEventListener("click", async e => {
   const el = e.target.closest(".model");
   if (!el) return;
   await post("/body_model", { model: el.dataset.model });
+  loadBrains();
+  setTimeout(syncPet, 2500);
+});
+document.getElementById("sizeList").addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-size]");
+  if (!btn) return;
+  await post("/body_size", { size: Number(btn.dataset.size) });
   loadBrains();
   setTimeout(syncPet, 2500);
 });

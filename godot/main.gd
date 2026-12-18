@@ -132,12 +132,22 @@ func _ready() -> void:
 		_snapshot(OS.get_environment("DEMAK_SNAPSHOT"))
 
 
-## ตัวละครที่โอมเลือก (เก็บใน demak_settings.json) ไม่มี = เหมา
-func _body_model() -> String:
+func _settings() -> Dictionary:
 	var raw := FileAccess.get_file_as_string(app_dir.path_join("demak_settings.json"))
 	var d = JSON.parse_string(raw) if raw.strip_edges() != "" else null  # เครื่องใหม่ยังไม่มีไฟล์ตั้งค่า
+	return d if d is Dictionary else {}
+
+
+## ขนาดตัวที่เลือกในหน้า 🧩 (body_size: 1 = ขนาดเดิม, 0.5 = ครึ่งเดียว)
+func _body_scale() -> float:
+	return clampf(float(_settings().get("body_size", 1.0)), 0.4, 1.0)
+
+
+## ตัวละครที่โอมเลือก (เก็บใน demak_settings.json) ไม่มี = เหมา
+func _body_model() -> String:
+	var d = _settings()
 	var fallback := "mao" if DirAccess.dir_exists_absolute(app_dir.path_join("pet/live2d/mao")) else "taem"  # ชุดแจกไม่มีเหมา = แต้ม
-	return str(d.get("body_model", fallback)) if d is Dictionary else fallback
+	return str(d.get("body_model", fallback))
 
 
 func _load_frames() -> void:
@@ -148,9 +158,10 @@ func _load_frames() -> void:
 	# เลือกร่าง: Live2D (pet/live2d) > ชิ้นส่วนขยับได้ (pet/parts) > รูปพิกเซลแบบเดิม
 	# ตัวละครที่เลือกไว้ใน 🧩 (body_model): "taem" = แต้ม (pet/taem วาดโดย ChatGPT Astra 18 ธ.ค.) ไม่งั้นเหมา
 	var model := _body_model()
+	var k := _body_scale()
 	if model == "taem":
 		var taem := PoseRigScript.new()  # แต้ม 8 ท่า: ท่ามือเปลี่ยนตามอารมณ์ มองตามเมาส์
-		if taem.setup(app_dir.path_join("pet/taem"), LIVE2D_H):
+		if taem.setup(app_dir.path_join("pet/taem"), LIVE2D_H * k):
 			rig = taem
 			sprite = taem
 			sprite_size = taem.size
@@ -160,7 +171,7 @@ func _load_frames() -> void:
 			return
 		taem.free()
 	var l2 := Live2DScript.new()
-	if l2.setup(app_dir.path_join("pet/live2d"), LIVE2D_H, LIVE2D_CROP):
+	if l2.setup(app_dir.path_join("pet/live2d"), LIVE2D_H * k, LIVE2D_CROP):
 		rig = l2
 		sprite = l2
 		sprite_size = l2.size
@@ -170,7 +181,7 @@ func _load_frames() -> void:
 		return
 	l2.free()
 	var r := RigScript.new()
-	if r.setup(app_dir.path_join("pet/parts"), BODY_H * dpi):
+	if r.setup(app_dir.path_join("pet/parts"), BODY_H * dpi * k):
 		rig = r
 		sprite = r
 		sprite_size = r.size
@@ -182,7 +193,7 @@ func _load_frames() -> void:
 		push_error("ไม่เจอรูปเดแม็กในโฟลเดอร์ pet")
 		return
 	var t: Texture2D = tex["stand"]
-	var s := float(max(1, roundi(88.0 * dpi / t.get_height())))
+	var s := float(max(1, roundi(88.0 * dpi * k / t.get_height())))
 	var sp := Sprite2D.new()
 	sp.texture = t
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

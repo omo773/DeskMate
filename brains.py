@@ -159,6 +159,9 @@ def list_brains() -> list[dict]:
         for m in ollama.list().models:
             name = m.model
             cloud = "cloud" in name
+            # qwen3.5 ใน Ollama = ตัวเดียวกับสมองในตัว ซ้ำกันเฉย ๆ (18 ธ.ค. โอมให้เอาออก) ยกเว้นตอนกำลังใช้อยู่
+            if name.startswith("qwen3.5:") and not cloud and current() != f"ollama:{name}":
+                continue
             out.append({
                 "id": f"ollama:{name}",
                 "label": name,

@@ -344,7 +344,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(feedback.load())
         elif self.path == "/pet":
             self._json({"running": petctl.is_running(), "body": petctl.body(), "godot": petctl.godot_exe() is not None,
-                        "model": load_settings().get("body_model", default_model())})
+                        "model": load_settings().get("body_model", default_model()),
+                        "size": load_settings().get("body_size", 1.0)})
         elif self.path.startswith("/theme.css"):
             self._send(200, theme.css().encode(), "text/css; charset=utf-8")
         elif self.path.startswith("/chat_image/"):
@@ -685,6 +686,17 @@ class Handler(BaseHTTPRequestHandler):
                 save_setting("body_model", data["model"])
                 petctl.restart()
             self._json({"model": load_settings().get("body_model", default_model()), "running": petctl.is_running()})
+            return
+        if self.path == "/body_size":
+            # 🧩 ขนาดตัวละคร (1 = ขนาดเดิม) แล้วเปิดร่างใหม่ให้เห็นทันที
+            try:
+                size = min(1.0, max(0.4, float(data.get("size", 1.0))))
+            except (TypeError, ValueError):
+                size = 1.0
+            save_setting("body_size", size)
+            if petctl.is_running():
+                petctl.restart()
+            self._json({"size": size})
             return
         if self.path == "/pet":
             # ปุ่ม 🤖: เรียกตัวเดินออกมา / เก็บกลับ และจำไว้สำหรับครั้งหน้า
