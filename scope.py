@@ -3,6 +3,7 @@
 เปิด/ปิด: Ctrl+Alt+S (หน้าต่างแชทของเดแม็กต้องเปิดอยู่ เพราะใช้สมองตัวเดียวกัน)
   1) จอมืดลงนิดหน่อย → ลากกรอบรอบข้อความที่อยากแปล (Esc = ยกเลิก)
   2) เหลือมุมกรอบสีพีชค้างบนจอ คลิกทะลุได้ ไม่บังเกม
+     ย้ายกรอบ: ลากป้าย "✥ ย้าย" เหนือมุมซ้ายบน · ย่อ/ขยาย: ลากปุ่ม ◢ ที่มุมขวาล่าง
   3) ข้อความในกรอบเปลี่ยน (และนิ่งแล้ว) → ส่งบทพูดภาษาอังกฤษเข้าแชททันที (กล่องแชทข้างร่างเด้งขึ้นมาให้)
      ยังไม่แปล (เร็ว ไม่เปลืองสมอง) อยากรู้ความหมายกด 🇹🇭 แปล ใต้ข้อความนั้น
 ปิด: ปุ่ม 🎯 ในกล่องแชท / ป้าย "🎯 สโคป ✕" ในแอป / Ctrl+Alt+S
@@ -42,6 +43,14 @@ def _post(path: str, data: dict, timeout: float = 120) -> dict:
                                  {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
+
+
+def no_focus(win: tk.Toplevel) -> None:
+    """กด/ลากได้ แต่ไม่แย่งโฟกัสจากเกม และไม่ขึ้นในแถบงาน"""
+    win.update_idletasks()
+    hwnd = u32.GetParent(win.winfo_id())
+    ex = u32.GetWindowLongW(hwnd, -20)
+    u32.SetWindowLongW(hwnd, -20, ex | 0x80 | 0x08000000)  # WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
 
 
 def click_through(win: tk.Toplevel) -> None:
@@ -90,6 +99,13 @@ def alive(pid: int) -> bool:
     return code.value == 259  # STILL_ACTIVE
 
 
+def _try(fn) -> None:
+    try:
+        fn()
+    except Exception:
+        pass
+
+
 def norm(s: str) -> str:
     return re.sub(r"\W+", " ", s).strip().lower()
 
@@ -106,6 +122,7 @@ class Scope:
         self.root.withdraw()
         self.rect: tuple[int, int, int, int] | None = None
         self.game = 0  # pid ของเกมใต้กรอบ ปิดเกม = ปิดสโคปเอง
+        self.reset = False  # ย้ายกรอบแล้ว: ลืมข้อความเก่า
 
     # ---------- 1) ลากกรอบ ----------
     def choose(self) -> None:
@@ -157,21 +174,92 @@ class Scope:
 
     # ---------- 2) มุมกรอบค้างบนจอ ----------
     def start_frame(self) -> None:
-        x0, y0, x1, y1 = self.rect
-        w, h = x1 - x0 + PAD * 2, y1 - y0 + PAD * 2
         f = tk.Toplevel(self.root)
         f.overrideredirect(True)
-        f.geometry(f"{w}x{h}+{x0 - PAD}+{y0 - PAD}")
         f.attributes("-topmost", True)
         f.attributes("-transparentcolor", KEY)
-        c = tk.Canvas(f, bg=KEY, highlightthickness=0)
-        c.pack(fill="both", expand=True)
+        self.canvas = tk.Canvas(f, bg=KEY, highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
+        self.frame = f
+        click_through(f)
+        # ป้ายลากย้ายกรอบ (เหนือมุมซ้ายบน) + ปุ่มลากย่อขยาย (มุมขวาล่าง) อยู่นอกพื้นที่อ่าน จะได้ไม่ถูกอ่านไปด้วย
+        self.mover = self._handle("✥ ย้าย", "fleur", self._move)
+        self.sizer = self._handle("◢", "size_nw_se", self._resize)
+        self.place()
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    def _handle(self, text: str, cursor: str, on_drag) -> tk.Toplevel:
+        h = tk.Toplevel(self.root)
+        h.overrideredirect(True)
+        h.attributes("-topmost", True)
+        h.attributes("-alpha", 0.9)
+        lab = tk.Label(h, text=text, bg=PEACH, fg="#3a2418", font=("Leelawadee UI", 11, "bold"),
+                       padx=8, pady=2, cursor=cursor)
+        lab.pack()
+        start = {}
+
+        def press(e):
+            start.update(x=e.x_root, y=e.y_root, rect=self.rect)
+
+        def drag(e):
+            if start:
+                on_drag(start["rect"], e.x_root - start["x"], e.y_root - start["y"])
+                self.place()
+
+        def release(e):
+            if start:
+                start.clear()
+                self.moved()
+
+        lab.bind("<ButtonPress-1>", press)
+        lab.bind("<B1-Motion>", drag)
+        lab.bind("<ButtonRelease-1>", release)
+        no_focus(h)
+        return h
+
+    def _move(self, r, dx, dy) -> None:
+        sw, sh = u32.GetSystemMetrics(0), u32.GetSystemMetrics(1)
+        w, h = r[2] - r[0], r[3] - r[1]
+        x0 = max(0, min(sw - w, r[0] + dx))
+        y0 = max(0, min(sh - h, r[1] + dy))
+        self.rect = (x0, y0, x0 + w, y0 + h)
+
+    def _resize(self, r, dx, dy) -> None:
+        sw, sh = u32.GetSystemMetrics(0), u32.GetSystemMetrics(1)
+        self.rect = (r[0], r[1], max(r[0] + 60, min(sw, r[2] + dx)), max(r[1] + 24, min(sh, r[3] + dy)))
+
+    def place(self) -> None:
+        """วาดมุมกรอบตามตำแหน่ง/ขนาดปัจจุบัน แล้วย้ายป้ายย้าย/ปุ่มย่อขยายตาม"""
+        x0, y0, x1, y1 = self.rect
+        w, h = x1 - x0 + PAD * 2, y1 - y0 + PAD * 2
+        self.frame.geometry(f"{w}x{h}+{x0 - PAD}+{y0 - PAD}")
+        c = self.canvas
+        c.delete("all")
         L, t = 22, 4
         for (cx, cy, dx, dy) in ((0, 0, 1, 1), (w, 0, -1, 1), (0, h, 1, -1), (w, h, -1, -1)):
             c.create_line(cx, cy + dy * t / 2, cx + dx * L, cy + dy * t / 2, fill=PEACH, width=t)
             c.create_line(cx + dx * t / 2, cy, cx + dx * t / 2, cy + dy * L, fill=PEACH, width=t)
-        click_through(f)
-        threading.Thread(target=self.watch, daemon=True).start()
+        self.mover.update_idletasks()
+        mh = self.mover.winfo_reqheight()
+        top = y0 - PAD - mh - 2
+        self.mover.geometry(f"+{x0 - PAD}+{top if top >= 0 else y1 + PAD + 2}")  # ชิดขอบบนจอ: ย้ายไปไว้ใต้กรอบ
+        self.sizer.geometry(f"+{x1 + PAD - 4}+{y1 + PAD - 4}")
+
+    def area(self) -> list[int]:
+        """พื้นที่ที่กล่องแชทต้องหลบ: กรอบ + ป้ายย้าย (ด้านบน) + ปุ่มย่อขยาย (มุมขวาล่าง)"""
+        x0, y0, x1, y1 = self.rect
+        return [x0 - PAD, max(0, y0 - PAD - 40), x1 + PAD + 40, y1 + PAD + 40]
+
+    def moved(self) -> None:
+        """ย้าย/ย่อขยายเสร็จ: ดูว่าใต้กรอบเป็นเกมไหน แล้วบอกแอปให้กล่องแชทหลบที่ใหม่"""
+        x0, y0, x1, y1 = self.rect
+        pid = window_owner((x0 + x1) // 2, (y0 + y1) // 2)
+        if pid and pid != os.getpid() and pid != os.getppid():
+            self.game = pid
+        self.reset = True  # อ่านกรอบใหม่ตั้งแต่ต้น
+        rect = self.area()
+        threading.Thread(target=lambda: _try(lambda: _post("/scope/ready", {"rect": rect}, timeout=10)),
+                         daemon=True).start()
 
     def ui(self, fn, *args) -> None:
         self.root.after(0, fn, *args)  # งานหน้าจอต้องทำในเธรดของ tk
@@ -189,7 +277,7 @@ class Scope:
         prev, done, fails, calm = "", "", 0, 0
         last_new = time.time()
         try:
-            _post("/scope/ready", {"rect": list(self.rect)}, timeout=10)  # แอปบอกในแชทว่าเล็งแล้ว + เปิดกล่องแชทข้างร่าง
+            _post("/scope/ready", {"rect": self.area()}, timeout=10)  # แอปบอกในแชทว่าเล็งแล้ว + เปิดกล่องแชทข้างร่าง
         except Exception:
             pass
         while True:
@@ -201,6 +289,8 @@ class Scope:
                 return self.quit("ปิดเกมแล้ว")
             if time.time() - last_new > IDLE_MIN * 60:
                 return self.quit(f"ไม่มีบทพูดใหม่มา {IDLE_MIN} นาทีแล้ว")
+            if self.reset:
+                self.reset, prev, done, calm = False, "", "", 0
             try:
                 text = read_text(self.rect)
             except Exception:
