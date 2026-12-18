@@ -885,6 +885,16 @@ let feat = { web: true, teach: true, eye: true, trans: true, rate: true, notes: 
 async function loadFeatures() {
   try { feat = await fetch("/features").then(r => r.json()); } catch {}
   document.querySelectorAll("[data-f]").forEach(el => { el.checked = !!feat[el.dataset.f]; });
+  // 👁️🖱️ งานดูจอ: ต้องใช้สมอง ChatGPT (Codex) / Claude (18 ธ.ค. โอม: สมองในตัวช้าเกินไป) ไม่งั้นล็อกสวิตช์ไว้
+  document.querySelectorAll('[data-f="eye"], [data-f="drive"]').forEach(el => {
+    const row = el.closest(".row"), tx = row.querySelector(".tx");
+    let n = tx.querySelector(".eyesNote");
+    if (!n) { n = document.createElement("small"); n.className = "eyesNote"; tx.appendChild(n); }
+    el.disabled = feat.eyes_ok === false;
+    row.style.opacity = el.disabled ? "0.6" : "";
+    n.hidden = !el.disabled;
+    n.textContent = "🔒 ต้องใช้สมอง ChatGPT (Codex) หรือ Claude ก่อน (สมองในตัวช้าเกินไป) · เปลี่ยนที่ปุ่ม 🧩";
+  });
   document.getElementById("brainBtn").hidden = !feat.notes;
   if (!feat.web && webMode) { webMode = false; localStorage.setItem("demak-web", "0"); }
   if (!feat.teach) teachOn = false;
@@ -1563,12 +1573,14 @@ document.getElementById("planLinkList").addEventListener("click", async e => {
   const r = await post("/brains/link", { kind: btn.dataset.link, on: !!btn.dataset.on });
   document.getElementById("planLinkMsg").textContent = r.msg || "";
   loadBrains();
+  loadFeatures();
 });
 document.getElementById("brainList").addEventListener("click", async e => {
   const el = e.target.closest(".brain");
   if (!el) return;
   await post("/brains", { id: el.dataset.id });
   loadBrains();
+  loadFeatures();  // เปลี่ยนสมองแล้ว งานดูจออาจล็อก/ปลดล็อก
   checkEngine(false);  // เลือกสมองในตัวที่ยังไม่ได้โหลด: โชว์แถบโหลด
 });
 // ----- เลือกเสียง -----

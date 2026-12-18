@@ -176,6 +176,15 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
 
     # ความสามารถเสริม (เช่น "อ่านจอ ...") : ผู้เชี่ยวชาญไปหาข้อมูล/รูปมาก่อน แล้วสมองค่อยตอบ
     sk, sk_question = (None, text) if pics or doc_names else skills.find(text, force=skill)  # แนบรูปมา = ดูรูปนั้นเลย
+    if sk and sk.key == "screen":
+        # 👁️ อ่านจอ: ต้องเปิดสวิตช์ไว้ และใช้สมองที่ดูจอได้เร็ว (18 ธ.ค. โอม: สมองในตัวช้าเกินไป)
+        why = ("ตอนนี้ปิด 👁️ อ่านจอ ไว้ในหน้า ⚙️ ค่ะ" if not load_settings().get("features", {}).get("eye", True)
+               else None if brains.fast_eyes() else "อ่านจอ" + brains.EYES_NEED + " นะคะ")
+        if why:
+            history.append({"role": "assistant", "content": why})
+            save_history(history)
+            yield why
+            return
     images: list[bytes] = list(pics or [])
     model_history = [_with_attach_note(m) for m in history if not m.get("scope")]  # 🎯 คำแปลจากสโคปไม่ต้องให้สมองอ่าน
     model_history[-1] = {"role": "user", "content": text}  # ข้อความล่าสุด: รูป/ไฟล์ส่งไปจริงแล้ว ไม่ต้องมีหมายเหตุ

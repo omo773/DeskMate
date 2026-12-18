@@ -133,9 +133,17 @@ def push_event(kind: str, text: str = "") -> None:
 FEATURES = {"drive": True, "web": True, "teach": True, "eye": True, "trans": True, "rate": True, "notes": True, "mini": True}
 
 
-def features() -> dict:
+NEEDS_EYES = ("eye", "drive")  # งานดูจอ: ต้องใช้สมองที่ดูรูปได้เร็ว (brains.fast_eyes)
+
+
+def features(effective: bool = True) -> dict:
+    """ค่าสวิตช์ · effective=True: งานดูจอถือว่าปิด ถ้าสมองตอนนี้ดูจอไม่ไหว (ค่าที่ผู้ใช้เลือกยังเก็บไว้)"""
     saved = load_settings().get("features", {})
-    return {k: bool(saved.get(k, v)) for k, v in FEATURES.items()}
+    f = {k: bool(saved.get(k, v)) for k, v in FEATURES.items()}
+    if effective and not brains.fast_eyes():
+        for k in NEEDS_EYES:
+            f[k] = False
+    return f
 
 
 # ---------- กล่องแชทแบบ Messenger ข้างร่างอวาตาร์ (demak_app ใส่ตัวควบคุมหน้าต่างไว้ให้) ----------
@@ -371,7 +379,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._send(404, b"not found", "text/plain")
         elif self.path == "/features":
-            self._json(features())
+            self._json({**features(), "eyes_ok": brains.fast_eyes()})
         elif self.path == "/scope":
             lines = scope_lines()
             self._json({"on": scope_on(), "note": SCOPE["note"], "count": len(lines),
@@ -504,16 +512,17 @@ class Handler(BaseHTTPRequestHandler):
 
         if self.path == "/features":
             # ⚙️ เปิด/ปิดฟังก์ชัน: {"web": false} แบบนี้ ส่งมาทีละตัวหรือหลายตัวก็ได้
-            f = features()
+            f = features(effective=False)
             for k, v in data.items():
                 if k in FEATURES:
                     f[k] = bool(v)
             save_setting("features", f)
+            f = features()
             if not f["teach"]:
                 save_setting("teach", False)
             if not f["mini"]:
                 show_mini(False)
-            self._json(f)
+            self._json({**f, "eyes_ok": brains.fast_eyes()})
             return
         if self.path == "/mini":
             # ร่างอวาตาร์ถูกคลิก (toggle) หรือย้ายที่ (move) / ปุ่มในกล่องแชท (show:false)

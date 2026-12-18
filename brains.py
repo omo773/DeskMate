@@ -142,6 +142,22 @@ def set_link(kind: str, on: bool) -> str:
     return ""
 
 
+# ---------- งานดูจอ (อ่านจอ / ให้ช่วยทำบนจอ) ต้องใช้สมองที่ดูรูปได้เร็ว ----------
+# 18 ธ.ค. โอม: สมองในตัวช้าเกินไปสำหรับงานดูจอ ให้เปิดได้เฉพาะตอนใช้ ChatGPT (Codex) / Claude API
+# (Claude แพ็กเกจดูรูปไม่ได้ ใช้ได้ถ้าเปิด ChatGPT (Codex) ไว้ด้วย เพราะระบบส่งงานดูรูปให้ ChatGPT เอง)
+# ChatGPT แบบเชื่อมบัญชีในแอปยังรับรูปไม่ได้ เลยไม่นับ
+EYES_NEED = "ต้องใช้สมอง ChatGPT (Codex) หรือ Claude ก่อน สมองในตัวช้าเกินไปสำหรับงานดูจอ เปลี่ยนสมองที่ปุ่ม 🧩"
+
+
+def fast_eyes(brain_id: str | None = None) -> bool:
+    kind = (brain_id or current()).partition(":")[0]
+    if kind == "codex":
+        return ready("codex")
+    if kind == "claudecode":
+        return ready("claudecode") and ready("codex")
+    return kind == "claude" and has_key()
+
+
 def local_brain() -> str:
     """สมองฟรีในเครื่องที่ใช้ได้ตอนนี้ (ไว้เป็นสมองสำรอง): สมองในตัวถ้าโหลดแล้ว ไม่งั้น qwen ใน Ollama"""
     return DEFAULT_BRAIN if engine.ready() else "ollama:qwen3.5:4b"
