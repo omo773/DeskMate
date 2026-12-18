@@ -663,7 +663,8 @@ class Handler(BaseHTTPRequestHandler):
             if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:")):
                 brains.set_current(brain_id)
                 if brain_id.startswith("builtin:"):
-                    engine.start_download()  # เลือกสมองในตัวแต่ยังไม่มี: เริ่มโหลดให้เลย
+                    engine.use(brain_id.partition(":")[2])
+                    engine.start_download(brain_id.partition(":")[2])  # เลือกสมองในตัวแต่ยังไม่มี: เริ่มโหลดให้เลย
             self._json({"current": brains.current(), "current_label": brains.label(brains.current())})
             return
         if self.path == "/brains/key":

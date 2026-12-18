@@ -11,6 +11,7 @@ import base64
 import ctypes
 import json
 import os
+import shutil
 import socket
 import subprocess
 import threading
@@ -23,16 +24,37 @@ from chip import APP_DIR
 ENGINE_DIR = APP_DIR / "engine"
 MODELS_DIR = APP_DIR / "models"
 SERVER_EXE = ENGINE_DIR / "llama-server.exe"
-HF = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/"
-MODEL = "Qwen3.5-4B-Q4_K_M.gguf"
-MMPROJ = "mmproj-F16.gguf"  # ไฟล์ที่ทำให้สมองดูภาพได้ (ใช้กับ 👁️ อ่านจอ)
-FILES = [MMPROJ, MODEL]
+# สมองในตัวมีให้เลือกหลายขนาด (18 ธ.ค. โอมขอ "ลงสมองเผื่อ" ให้เลือกได้)
+# ชื่อไฟล์ในเครื่อง -> ชื่อไฟล์บนเว็บ (ไฟล์ดูภาพของแต่ละรุ่นชื่อเหมือนกันบนเว็บ เลยตั้งชื่อในเครื่องแยกกัน)
+MODELS = {
+    "qwen3.5-4b": {
+        "label": "สมองในตัว 4B (เร็ว)", "size": "3.4 GB",
+        "hf": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/",
+        "model": "Qwen3.5-4B-Q4_K_M.gguf", "mmproj": "mmproj-F16.gguf",
+        "files": {"mmproj-F16.gguf": "mmproj-F16.gguf", "Qwen3.5-4B-Q4_K_M.gguf": "Qwen3.5-4B-Q4_K_M.gguf"},
+    },
+    "qwen3.5-9b": {
+        "label": "สมองในตัว 9B (ฉลาดกว่า ช้ากว่า)", "size": "6.6 GB",
+        "hf": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/",
+        "model": "Qwen3.5-9B-Q4_K_M.gguf", "mmproj": "mmproj-9B-F16.gguf",
+        "files": {"mmproj-9B-F16.gguf": "mmproj-F16.gguf", "Qwen3.5-9B-Q4_K_M.gguf": "Qwen3.5-9B-Q4_K_M.gguf"},
+    },
+}
+DEFAULT = "qwen3.5-4b"
 CTX = 8192  # ขนาดหน้าต่างความจำ เท่ากับตอนใช้ผ่าน Ollama
 
 _lock = threading.Lock()
 _proc: subprocess.Popen | None = None
 _port = 0
-_dl = {"running": False, "done": 0, "total": 0, "file": "", "error": ""}
+_dl = {"running": False, "done": 0, "total": 0, "file": "", "error": "", "model": ""}
+_want = DEFAULT  # สมองในตัวที่เลือกใช้อยู่ (brains.py บอกผ่าน use())
+_loaded = ""  # สมองที่ตัวรันเปิดค้างไว้ตอนนี้
+
+
+def use(name: str) -> None:
+    """เลือกสมองในตัว (ชื่อแปลก ๆ = ใช้ตัวเริ่มต้น) ถ้าไม่ตรงกับที่เปิดค้างไว้ ครั้งหน้าจะเปิดตัวใหม่เอง"""
+    global _want
+    _want = name if name in MODELS else DEFAULT
 
 
 class EngineError(Exception):
@@ -40,8 +62,13 @@ class EngineError(Exception):
 
 
 # ---------- โหลดสมองครั้งแรก ----------
-def ready() -> bool:
-    return SERVER_EXE.is_file() and all((MODELS_DIR / f).is_file() for f in FILES)
+def ready(name: str | None = None) -> bool:
+    m = MODELS.get(name or _want, MODELS[DEFAULT])
+    return SERVER_EXE.is_file() and all((MODELS_DIR / f).is_file() for f in m["files"])
+
+
+def installed() -> list[str]:
+    return [n for n in MODELS if ready(n)]
 
 
 def status() -> dict:
@@ -52,20 +79,24 @@ def status() -> dict:
         "done": _dl["done"],
         "total": _dl["total"],
         "error": _dl["error"],
+        "model": _want,
+        "downloading_model": _dl["model"],
+        "installed": installed(),
     }
 
 
-def _remote_size(name: str) -> int:
-    req = urllib.request.Request(HF + name, method="HEAD")
+def _remote_size(url: str) -> int:
+    req = urllib.request.Request(url, method="HEAD")
     with urllib.request.urlopen(req, timeout=30) as r:
         return int(r.headers.get("Content-Length") or 0)
 
 
-def _download_all() -> None:
+def _download_all(name: str) -> None:
+    m = MODELS[name]
     try:
         MODELS_DIR.mkdir(exist_ok=True)
-        todo = [f for f in FILES if not (MODELS_DIR / f).is_file()]
-        sizes = {f: _remote_size(f) for f in todo}
+        todo = [f for f in m["files"] if not (MODELS_DIR / f).is_file()]
+        sizes = {f: _remote_size(m["hf"] + m["files"][f]) for f in todo}
         _dl["total"] = sum(sizes.values())
         _dl["done"] = sum((MODELS_DIR / (f + ".part")).stat().st_size
                           for f in todo if (MODELS_DIR / (f + ".part")).is_file())
@@ -73,9 +104,24 @@ def _download_all() -> None:
             _dl["file"] = f
             part = MODELS_DIR / (f + ".part")
             have = part.stat().st_size if part.is_file() else 0
-            if have < sizes[f]:
+            if have > sizes[f]:  # ไฟล์ค้างเกินขนาดจริง = เสีย เริ่มใหม่
+                part.unlink()
+                _dl["done"] -= have
+                have = 0
+            curl = shutil.which("curl.exe")
+            if have < sizes[f] and curl:
+                # 18 ธ.ค.: โหลดไฟล์ใหญ่ด้วย urllib แล้วได้ไฟล์เกินขนาดจริง (เสีย) 2 รอบ ใช้ curl ที่มากับ Windows แทน
+                # -C - = โหลดต่อจากที่ค้างไว้ (ปิดแอปกลางคันก็ไม่ต้องเริ่มใหม่)
+                proc = subprocess.Popen([curl, "-sSL", "--fail", "--retry", "3", "-C", "-", "-o", str(part),
+                                         m["hf"] + m["files"][f]], creationflags=subprocess.CREATE_NO_WINDOW)
+                base = _dl["done"] - have
+                while proc.poll() is None:
+                    time.sleep(0.5)
+                    _dl["done"] = base + (part.stat().st_size if part.is_file() else 0)
+                _dl["done"] = base + (part.stat().st_size if part.is_file() else 0)
+            elif have < sizes[f]:
                 # โหลดต่อจากที่ค้างไว้ (ปิดเดแม็กกลางคันก็ไม่ต้องเริ่มใหม่)
-                req = urllib.request.Request(HF + f, headers={"Range": f"bytes={have}-"} if have else {})
+                req = urllib.request.Request(m["hf"] + m["files"][f], headers={"Range": f"bytes={have}-"} if have else {})
                 with urllib.request.urlopen(req, timeout=60) as r, open(part, "ab" if have else "wb") as out:
                     if have and r.status != 206:  # เซิร์ฟเวอร์ไม่ยอมโหลดต่อ: เริ่มไฟล์นี้ใหม่
                         out.truncate(0)
@@ -95,12 +141,13 @@ def _download_all() -> None:
         _dl["running"] = False
 
 
-def start_download() -> None:
+def start_download(name: str | None = None) -> None:
+    name = name if name in MODELS else _want
     with _lock:
-        if _dl["running"] or ready():
+        if _dl["running"] or ready(name):
             return
-        _dl.update(running=True, error="")
-    threading.Thread(target=_download_all, daemon=True).start()
+        _dl.update(running=True, error="", model=name)
+    threading.Thread(target=_download_all, args=(name,), daemon=True).start()
 
 
 # ---------- เปิดตัวรันสมอง ----------
@@ -146,26 +193,29 @@ def _alive() -> bool:
 
 def ensure_server() -> int:
     """เปิดตัวรันสมอง (ถ้ายังไม่เปิด) แล้วรอจนสมองโหลดเข้าแรมเสร็จ คืน port"""
-    global _proc, _port
+    global _proc, _port, _loaded
     if not ready():
         if _dl["running"] and _dl["total"]:
             raise EngineError(f"กำลังโหลดสมองอยู่ {_dl['done'] * 100 // _dl['total']}% รอสักครู่นะครับ")
         raise EngineError("ยังไม่ได้โหลดสมอง กดปุ่มโหลดสมองในหน้าแชทก่อนนะครับ")
     with _lock:
-        if _alive():
+        if _alive() and _loaded == _want:
             return _port
         if _proc and _proc.poll() is None:
-            _proc.kill()
+            _proc.kill()  # เปลี่ยนสมอง หรือตัวเดิมค้าง: ปิดแล้วเปิดตัวใหม่
+            _proc.wait(10)
+        m = MODELS[_want]
         _port = _free_port()
         threads = max(2, (os.cpu_count() or 4) - 2)  # เหลือแรงซีพียูไว้ให้เครื่องใช้งานอย่างอื่นด้วย
         _proc = subprocess.Popen(
-            [str(SERVER_EXE), "-m", str(MODELS_DIR / MODEL), "--mmproj", str(MODELS_DIR / MMPROJ),
+            [str(SERVER_EXE), "-m", str(MODELS_DIR / m["model"]), "--mmproj", str(MODELS_DIR / m["mmproj"]),
              "--host", "127.0.0.1", "--port", str(_port), "-c", str(CTX), "-t", str(threads),
              "--jinja", "--no-webui"],
             cwd=ENGINE_DIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         _kill_with_me(_proc)
+        _loaded = _want
         for _ in range(240):  # รอโหลดสมองเข้าแรม (ปกติไม่กี่วินาที เครื่องช้าอาจนานกว่า)
             if _proc.poll() is not None:
                 raise EngineError("เปิดตัวรันสมองไม่สำเร็จ (ลองปิด-เปิด DeskMate ใหม่)")

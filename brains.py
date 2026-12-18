@@ -50,7 +50,10 @@ def _write(path, data: dict) -> None:
 
 
 def current() -> str:
-    return _read(SETTINGS_FILE).get("brain", DEFAULT_BRAIN)
+    brain_id = _read(SETTINGS_FILE).get("brain", DEFAULT_BRAIN)
+    if brain_id.startswith("builtin:"):
+        engine.use(brain_id.partition(":")[2])  # บอกสมองในตัวว่าเลือกขนาดไหนไว้ (4B/9B)
+    return brain_id
 
 
 def set_current(brain_id: str) -> None:
@@ -75,7 +78,7 @@ def set_key(key: str) -> None:
 def label(brain_id: str) -> str:
     kind, _, name = brain_id.partition(":")
     if kind == "builtin":
-        return BUILTIN_LABEL
+        return engine.MODELS.get(name, engine.MODELS[engine.DEFAULT])["label"]
     if kind == "claude":
         return next((l for m, l, _ in CLAUDE_MODELS if m == name), name) + " (API)"
     if kind == "claudecode":
@@ -96,12 +99,12 @@ def local_brain() -> str:
 
 def list_brains() -> list[dict]:
     out = [{
-        "id": DEFAULT_BRAIN,
-        "label": BUILTIN_LABEL,
+        "id": f"builtin:{name}",
+        "label": m["label"],
         "kind": "local",
-        "note": "อยู่ในตัวแอป ฟรี ไม่ต้องต่อเน็ต ไม่ต้องมี Ollama · ดูภาพได้" if engine.ready()
-        else "ต้องโหลดสมองก่อน 3.4 GB (ครั้งเดียว)",
-    }]
+        "note": "อยู่ในตัวแอป ฟรี ไม่ต้องต่อเน็ต ไม่ต้องมี Ollama · ดูภาพได้" if engine.ready(name)
+        else f"กดเลือกแล้วจะโหลดสมองให้ {m['size']} (ครั้งเดียว)",
+    } for name, m in engine.MODELS.items()]
     try:
         for m in ollama.list().models:
             name = m.model
@@ -346,6 +349,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
     if kind != "builtin":
         system += context
     if kind == "builtin":
+        engine.use(name if brain_id.startswith("builtin:") else engine.DEFAULT)
         try:
             yield from engine.stream(system, history, images, context)
         except engine.EngineError as e:
