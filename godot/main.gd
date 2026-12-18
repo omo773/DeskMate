@@ -9,6 +9,7 @@ const H := 460  # สูงพอให้กรอบคำแปลเกม�
 const SPEED := 70.0  # ความเร็วเดิน (พิกเซล/วินาที)
 const GRAVITY := 2600.0
 const FRAMES := ["stand", "blink", "walk1", "walk2", "talk"]
+const PoseRigScript := preload("res://pose_rig.gd")  # ร่างแต้ม 8 ท่า (pet/taem)
 const RigScript := preload("res://rig.gd")  # ร่าง 2 มิติขยับได้ (ชิ้นส่วนใน pet/parts)
 const BODY_H := 120.0  # ความสูงของร่างขยับได้บนจอ (พิกเซล ก่อนคูณความละเอียดจอ)
 const Live2DScript := preload("res://live2d_body.gd")  # ร่าง Live2D แบบ VTuber (โมเดลใน pet/live2d)
@@ -146,7 +147,7 @@ func _load_frames() -> void:
 	# ตัวละครที่เลือกไว้ใน 🧩 (body_model): "taem" = แต้ม (pet/taem วาดโดย ChatGPT Astra 18 ธ.ค.) ไม่งั้นเหมา
 	var model := _body_model()
 	if model == "taem":
-		var taem := RigScript.new()
+		var taem := PoseRigScript.new()  # แต้ม 8 ท่า: ท่ามือเปลี่ยนตามอารมณ์ มองตามเมาส์
 		if taem.setup(app_dir.path_join("pet/taem"), LIVE2D_H):
 			rig = taem
 			sprite = taem
