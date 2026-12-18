@@ -258,6 +258,13 @@ class Handler(BaseHTTPRequestHandler):
                         "model": load_settings().get("body_model", "mao")})
         elif self.path.startswith("/theme.css"):
             self._send(200, theme.css().encode(), "text/css; charset=utf-8")
+        elif self.path.startswith("/avatar.png"):
+            # รูปหน้าตัวละครที่เลือก ไว้โชว์ในหัวแอปและข้างคำตอบ (เหมา = ไม่มีไฟล์ ใช้รูปแม่มดในหน้าแอป)
+            f = chip.APP_DIR / "pet" / str(load_settings().get("body_model", "mao")) / "avatar.png"
+            if f.is_file():
+                self._send(200, f.read_bytes(), "image/png")
+            else:
+                self._send(404, b"", "text/plain")
         elif self.path.startswith("/theme/"):
             from urllib.parse import unquote
 
