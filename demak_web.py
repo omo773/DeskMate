@@ -305,6 +305,12 @@ def toggle_scope(on: bool | None = None) -> None:
                                      creationflags=subprocess.CREATE_NO_WINDOW)
 
 
+def _brain_allowed(brain_id: str) -> bool:
+    """สมองแพ็กเกจรายเดือน (Claude Code / Codex) เลือกได้เมื่อผู้ใช้กดเปิดใช้และล็อกอินแล้วเท่านั้น"""
+    kind = brain_id.partition(":")[0]
+    return kind not in ("claudecode", "codex") or brains.ready(kind)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # ไม่ต้องพิมพ์ log ทุกครั้ง
         pass
@@ -419,6 +425,7 @@ class Handler(BaseHTTPRequestHandler):
                 "has_key": brains.has_key(),
                 "translate_brain": gametrans.brain(),
                 "pulling": brains.pulling,
+                "links": {k: brains.link_info(k) for k in ("claudecode", "codex")},
             })
         elif self.path == "/chip":
             self._json({"text": chip.read_text(), "name": chip.name(), "sees": chip.persona(),
@@ -476,6 +483,15 @@ class Handler(BaseHTTPRequestHandler):
                     self._json({"error": "ไม่รู้จัก"}, 404)
             except Exception as e:  # noqa: BLE001 — แจ้งในการ์ดให้เจ้าของเห็น
                 self._json({"error": str(e) or type(e).__name__}, 400)
+            return
+
+        if self.path == "/brains/link":
+            kind = str(data.get("kind", ""))
+            if kind not in ("claudecode", "codex"):
+                self._json({"ok": False, "msg": "ไม่รู้จักสมองนี้"}, 400)
+                return
+            msg = brains.set_link(kind, bool(data.get("on")))
+            self._json({"ok": not msg, "msg": msg})
             return
 
         if self.path == "/reset":
@@ -593,8 +609,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
             return
         if self.path == "/translate_brain":
-            if str(data.get("id", "")).startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:")):
-                gametrans.set_brain(data["id"])
+            bid = str(data.get("id", ""))
+            if bid.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:")) and _brain_allowed(bid):
+                gametrans.set_brain(bid)
             self._json({"id": gametrans.brain()})
             return
         if self.path == "/voice":
@@ -678,7 +695,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/brains":
             brain_id = str(data.get("id", ""))
-            if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:", "chatgpt:")):
+            if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:", "chatgpt:")) and _brain_allowed(brain_id):
                 brains.set_current(brain_id)
                 if brain_id.startswith("builtin:"):
                     engine.use(brain_id.partition(":")[2])

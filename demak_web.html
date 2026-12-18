@@ -725,6 +725,12 @@
       <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ดูการใช้แพ็กเกจ</a>
       <p class="muted">บัญชีที่เข้าเงื่อนไขสามารถใช้แพ็กเกจหรือเครดิต ChatGPT ของตัวเองได้ · การเชื่อมใหม่นี้รองรับข้อความ</p>
     </div>
+    <div id="planLinks" style="margin:12px 0;padding:14px;border:1px solid #ffcbad38;border-radius:14px" hidden>
+      <b>ใช้แพ็กเกจรายเดือนผ่านโปรแกรมในเครื่อง</b>
+      <p class="muted" style="margin:4px 0 8px">ต้องติดตั้งและล็อกอินโปรแกรมนั้นไว้ก่อน แล้วกดใช้ สมองจะขึ้นในรายการด้านล่าง</p>
+      <div id="planLinkList"></div>
+      <p class="muted" id="planLinkMsg"></p>
+    </div>
     <div id="brainList"></div>
 
     <h3>🔊 เสียงของ{{NAME}}</h3>
@@ -1471,6 +1477,15 @@ async function loadBrains() {
     }
     if (account.status === "connecting") setTimeout(() => { if (document.body.classList.contains("model-open")) loadBrains(); }, 3000);
   } catch { document.getElementById("chatgptStatus").textContent = "ตรวจการเชื่อมต่อไม่ได้"; }
+  // แพ็กเกจรายเดือน (Claude Code / Codex): ซ่อนจนกว่าจะกดใช้ · ไม่มีโปรแกรมในเครื่อง = ไม่โชว์ปุ่มเลย
+  const PLAN = { claudecode: "✳️ Claude (Claude Code)", codex: "☁️ ChatGPT (Codex)" };
+  const links = Object.entries(d.links || {}).filter(([, i]) => i.installed);
+  document.getElementById("planLinks").hidden = !links.length;
+  document.getElementById("planLinkList").innerHTML = links.map(([k, i]) => `
+    <div style="display:flex;align-items:center;gap:10px;margin:6px 0">
+      <span style="flex:1">${PLAN[k]}<small class="muted"> · ${i.on ? (i.logged_in ? "ใช้อยู่" : "ล็อกอินหลุด ล็อกอินใหม่ก่อน") : (i.logged_in ? "ล็อกอินแล้ว" : "ยังไม่ได้ล็อกอิน")}</small></span>
+      <button type="button" class="${i.on ? "ghost" : ""}" data-link="${k}" data-on="${i.on ? "" : "1"}">${i.on ? "เลิกใช้" : "ใช้"}</button>
+    </div>`).join("");
   document.getElementById("brainName").textContent = d.current_label;
   document.getElementById("brainName2").textContent = "ตอนนี้: " + d.current_label;
   document.getElementById("brainList").innerHTML = d.brains.map(b => `
@@ -1516,6 +1531,13 @@ document.getElementById("chatgptLogout").addEventListener("click", async () => {
   if (!confirm("ยกเลิกการเชื่อมบัญชี ChatGPT นี้ไหม?")) return;
   const result = await post("/chatgpt/logout", {});
   if (!result.ok) alert("ยกเลิกการเชื่อมไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง");
+  loadBrains();
+});
+document.getElementById("planLinkList").addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-link]");
+  if (!btn) return;
+  const r = await post("/brains/link", { kind: btn.dataset.link, on: !!btn.dataset.on });
+  document.getElementById("planLinkMsg").textContent = r.msg || "";
   loadBrains();
 });
 document.getElementById("brainList").addEventListener("click", async e => {

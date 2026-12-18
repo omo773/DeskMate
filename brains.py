@@ -95,6 +95,53 @@ def label(brain_id: str) -> str:
 pulling: dict[str, str] = {}  # โมเดลที่กำลังดาวน์โหลด -> สถานะ
 
 
+# ---------- แพ็กเกจรายเดือนผ่านโปรแกรมในเครื่อง (Claude Code / Codex) ----------
+# ซ่อนไว้ก่อนจนกว่าผู้ใช้จะกด "ใช้" ในหน้า 🧩 เอง และต้องล็อกอินโปรแกรมนั้นไว้แล้ว
+# (เก็บใน demak_settings.json ของแอปชุดนั้น ๆ: ติดตั้งชุดใหม่ = เริ่มแบบซ่อน)
+def _login_file(kind: str):
+    import os
+    from pathlib import Path
+
+    home = Path(os.environ.get("USERPROFILE", Path.home()))
+    if kind == "claudecode":
+        return Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude") / ".credentials.json"
+    return Path(os.environ.get("CODEX_HOME") or home / ".codex") / "auth.json"
+
+
+def link_info(kind: str) -> dict:
+    installed = bool(claude_code_exe() if kind == "claudecode" else codex_exe())
+    s = _read(SETTINGS_FILE)
+    on = s.get("linked", {}).get(kind)
+    if on is None:  # ยังไม่เคยกด: ถ้ากำลังใช้สมองนี้อยู่ ถือว่าเปิดไว้แล้ว (กันสมองหายกลางคัน)
+        on = s.get("brain", "").startswith(kind + ":")
+    return {"installed": installed, "logged_in": installed and _login_file(kind).is_file(), "on": bool(on)}
+
+
+def ready(kind: str) -> bool:
+    i = link_info(kind)
+    return i["installed"] and i["logged_in"] and i["on"]
+
+
+def set_link(kind: str, on: bool) -> str:
+    """เปิด/ปิดสมองแพ็กเกจรายเดือน คืนข้อความบอกผู้ใช้ถ้าเปิดไม่ได้ ("" = สำเร็จ)"""
+    app = "Claude Code" if kind == "claudecode" else "Codex"
+    if on:
+        i = link_info(kind)
+        if not i["installed"]:
+            return f"ยังไม่มีโปรแกรม {app} ในเครื่องนี้ ติดตั้งก่อนนะครับ"
+        if not i["logged_in"]:
+            return f"ยังไม่ได้ล็อกอิน {app} เปิด {app} แล้วล็อกอินก่อน แล้วค่อยกดอีกครั้งนะครับ"
+    s = _read(SETTINGS_FILE)
+    s.setdefault("linked", {})[kind] = on
+    if not on:  # เลิกใช้: สมองที่เลือกไว้เป็นของแพ็กเกจนี้ ให้กลับไปใช้สมองในตัวที่โหลดไว้แล้ว
+        free = next((f"builtin:{n}" for n in engine.installed()), local_brain())
+        for key in ("brain", "translate_brain"):
+            if s.get(key, "").startswith(kind + ":"):
+                s[key] = free
+    _write(SETTINGS_FILE, s)
+    return ""
+
+
 def local_brain() -> str:
     """สมองฟรีในเครื่องที่ใช้ได้ตอนนี้ (ไว้เป็นสมองสำรอง): สมองในตัวถ้าโหลดแล้ว ไม่งั้น qwen ใน Ollama"""
     return DEFAULT_BRAIN if engine.ready() else "ollama:qwen3.5:4b"
@@ -120,10 +167,10 @@ def list_brains() -> list[dict]:
             })
     except Exception:
         pass  # ไม่มี Ollama หรือไม่ได้เปิดไว้: ใช้สมองในตัวแทนได้
-    if claude_code_exe():
+    if ready("claudecode"):
         for alias, name, note in CLAUDE_CODE_MODELS:
             out.append({"id": f"claudecode:{alias}", "label": name, "kind": "claude", "note": note})
-    if codex_exe():
+    if ready("codex"):
         for model, name, note in CODEX_MODELS:
             out.append({"id": f"codex:{model}", "label": name, "kind": "cloud", "note": note})
     # Claude แบบคีย์ API: ซ่อนไว้ก่อน (โอมยังไม่ใช้ 18 ธ.ค.) ยกเว้นตอนที่กำลังเลือกใช้อยู่
@@ -334,7 +381,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
     # 🧩 แบ่งหน้าที่ (18 ธ.ค. โอมให้เลือก): Claude แพ็กเกจดูภาพไม่ได้ → งานดูจอ/ดูรูปส่งให้ ChatGPT เอง
     if images and kind == "claudecode":
         vision = role("vision")
-        if vision and codex_exe() and vision.partition(":")[0] not in ("claudecode", "builtin"):
+        if vision and ready("codex") and vision.partition(":")[0] not in ("claudecode", "builtin"):
             got = False
             try:
                 for piece in stream(system, history, vision, images, context):
@@ -367,7 +414,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
                 yield piece
         except BrainError as e:
             backup = role("backup")
-            if got or not codex_exe() or not backup.startswith("codex:"):
+            if got or not ready("codex") or not backup.startswith("codex:"):
                 raise
             # Claude ล่ม/โควตาเต็ม/ช้าเกิน ก่อนตอบสักคำ → ให้ ChatGPT ตอบแทน (คนคุยไม่ต้องสลับสมองเอง)
             print(f"[brains] Claude ตอบไม่ได้ ({str(e)[:80]}) ใช้ {backup} แทน")
