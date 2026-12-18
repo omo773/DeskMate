@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>หมัดหมี่ • ภาพร่างตัวละครเดแม็ก</title>
+<style>
+  * { box-sizing:border-box }
+  :root { color-scheme:dark; --cream:#fff0d8; --peach:#ffb77e; --earth:#211a1a }
+  body { margin:0; background:var(--earth); color:var(--cream);
+    font-family:"Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif }
+  svg { display:block }
+  .library,.control { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0 }
+  main { position:relative; isolation:isolate; min-height:100svh; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; padding-bottom:clamp(14px,3vh,40px);
+    background:radial-gradient(ellipse 59% 36% at 50% 87%,#39272080,transparent) }
+  header { position:absolute; inset:0 0 auto; z-index:2; display:flex; align-items:center;
+    justify-content:space-between; padding:clamp(15px,3vh,35px) clamp(18px,4vw,78px) }
+  .brand,.motion,.brand strong { display:flex; align-items:center; gap:9px }
+  .brand { gap:16px; font-size:15px; color:#dbc2b4 }
+  .brand strong { font-size:21px; color:var(--cream) }
+  .brand span { border-left:1px solid #fcd6be4a; padding-left:16px }
+  label { cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent }
+  .motion { border-radius:28px; border:1px solid #eed0b638; color:#ffe0c6;
+    background:#241b21a8; padding:8px 15px; font-size:14px; line-height:20px }
+  .motion:hover { background:#543b38 }
+  .play,#pause:checked ~ header .stop { display:none }
+  #pause:checked ~ header .play { display:block }
+  #pause:focus-visible ~ header label,.choice:focus-visible + label { outline:3px solid white; outline-offset:4px }
+  .stage { width:100%; position:relative; display:flex; justify-content:center; align-items:flex-end;
+    height:clamp(265px,54svh,790px); padding-top:max(12px,2svh); flex:auto; overflow:hidden }
+  .sky { position:absolute; inset:0; background:radial-gradient(ellipse 62% 87% at 50% 87%,#f5a374 0%,#a2605d 31%,#56374a 60%,transparent 96%),
+    linear-gradient(#211c29,#392937 50%,#724549 85%) }
+  .sky::after { content:""; position:absolute; inset:0;
+    background:linear-gradient(transparent 72%,#211a1a66 85%,var(--earth) 100%),linear-gradient(90deg,#20191d60,transparent 30% 70%,#20191d60) }
+  .land { position:absolute; width:100%; height:100%; bottom:0 }
+  .moon { position:absolute; width:min(10vw,16vh); left:22%; top:19%; filter:drop-shadow(0 0 14px #ffac63aa) }
+  .house { position:absolute; width:min(18vw,32vh); right:8%; bottom:18% }
+  .hero { position:relative; height:100%; max-width:100%; width:auto; overflow:visible;
+    --blink:blink; --speak:speak; --rest-mouth:rest-mouth }
+  @property --sway { syntax:"<number>"; inherits:false; initial-value:0 }
+  .breathing { transform-origin:250px 538px; animation:breathe 4.2s ease-in-out infinite;
+    transform:rotate(calc(var(--sway,0) * .57deg)) translateY(calc(var(--sway,0) * -4px)) }
+  @keyframes breathe { 0%,100% { --sway:-1 } 48% { --sway:1 } }
+  /* ขยับเส้น SVG โดยตรงเพื่อให้ภาพยังคมตอนโยกตัว */
+  @property --alpha { syntax:"<number>"; inherits:false; initial-value:1 }
+  @property --lip-x { syntax:"<number>"; inherits:false; initial-value:1 }
+  @property --lip-y { syntax:"<number>"; inherits:false; initial-value:1 }
+  .lids,.lip,#mouth-rest { opacity:var(--alpha,1) }
+  .lids { animation:var(--blink,none) 5.6s steps(1,end) infinite }
+  #eyes-closed { --rest:0; --shut:1; --alpha:0 }
+  @keyframes blink { 0%,41%,86.5%,93%,100% {--alpha:var(--rest,1)} 38%,84%,90% {--alpha:var(--shut,0)} }
+  .lip { animation:var(--speak,none) 3.8s ease-in-out infinite, var(--rest-mouth,none) 3.8s steps(1,end) infinite;
+    transform:scale(var(--lip-x,1),var(--lip-y,1)); transform-origin:250px 290px }
+  #mouth-rest { --alpha:0; --talking:0; --resting:1; animation:var(--rest-mouth,none) 3.8s steps(1,end) infinite }
+  @keyframes rest-mouth {
+    0%,46%,99%,100% { --alpha:var(--talking,1) }
+    37%,91% { --alpha:var(--resting,0) }
+  }
+  @keyframes speak {
+    0%,6%,18%,29%,48%,59%,74%,81%,100% { --lip-x:1; --lip-y:1 }
+    11%,24%,54%,70%,78% { --lip-x:.94; --lip-y:.32 }
+    15%,34%,63%,87% { --lip-x:1.03; --lip-y:1.15 }
+    38%,45%,92%,98% { --lip-x:.98; --lip-y:.29 }
+  }
+  #pause:checked ~ .stage .hero { --blink:none; --speak:none; --rest-mouth:none }
+  #pause:checked ~ .stage .breathing { animation:none }
+  .bio { position:relative; text-align:center; margin-top:-.5vh; padding:0 12px }
+  h1 { display:flex; align-items:center; justify-content:center; gap:16px; margin:0 0 .5vh;
+    color:var(--peach); font-size:clamp(29px,4.6svh,55px); line-height:1.32 }
+  h1 svg { width:clamp(52px,7vw,88px); height:22px }
+  h1 svg:last-child { transform:scaleX(-1) }
+  p { margin:0; color:#efd9c6; font-size:clamp(14px,1.96svh,20px); line-height:1.53 }
+  .moods { width:min(92%,1040px,106svh); margin:clamp(12px,2.4svh,34px) auto 0;
+    display:grid; grid-template-columns:repeat(5,1fr); gap:clamp(7px,1.25vw,19px) }
+  .moods label { position:relative; text-align:center; color:#e7cdbb; font-size:clamp(14px,1.9svh,19px);
+    padding:clamp(5px,1.05svh,14px) 0; line-height:1.5; border-radius:clamp(12px,2svh,22px);
+    border:1px solid #ffcbad26; background:linear-gradient(155deg,#42312f,#302526);
+    transition:background-color .15s,transform .15s,border-color .15s }
+  .moods svg { margin:0 auto .45vh; height:clamp(74px,13.9svh,170px); width:100% }
+  .choice:checked + label { border-color:var(--peach); color:#ffbf90; box-shadow:inset 0 0 0 1px var(--peach);
+    background:radial-gradient(ellipse at 50% 60%,#895137,#51342a 80%); font-weight:bold }
+  .choice:checked + label::after { content:""; width:7px; height:7px; border-radius:50%; background:var(--peach);
+    position:absolute; right:10px; top:10px; box-shadow:0 0 7px #ffa66385 }
+  @media (hover:hover) { .moods label:hover { transform:translateY(-3px); border-color:#ffc795a1 } }
+  .happy,main:has(#happy:checked) .hero { --normal:0; --happy:1 }
+  .think,main:has(#think:checked) .hero { --normal:0; --think:1 }
+  .wow,main:has(#wow:checked) .hero { --normal:0; --wow:1 }
+  .shy,main:has(#shy:checked) .hero { --normal:0; --shy:1 }
+  .normal { opacity:var(--normal,1) }
+  .joy { opacity:var(--happy,0) }
+  .ponder { opacity:var(--think,0) }
+  .surprise { opacity:var(--wow,0) }
+  .pout { opacity:var(--shy,0) }
+  @media (max-aspect-ratio: 6/5) {
+    .stage { padding-top:60px; max-height:calc(107vw + 68px) }
+    .moon { left:10%; top:21%; width:14vw }
+    .house { right:0; width:22vw }
+    .brand span { display:none }
+    .moods { width:96%; gap:5px }
+    .moods label { font-size:clamp(11px,2.9vw,16px) }
+    .moods svg { height:min(17vw,14svh) }
+    .choice:checked + label::after { width:5px; height:5px; right:5px; top:6px }
+  }
+  @media (max-width:540px) {
+    main { justify-content:flex-start }
+    .stage { flex:none }
+    .bio { margin-top:10px }
+    .moods { margin-top:24px }
+    .motion { font-size:13px; padding:6px 12px }
+    .brand strong { font-size:18px }
+    p { font-size:15px }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .hero { --blink:none; --speak:none; --rest-mouth:none }
+    .breathing { animation:none }
+    .motion,#pause { display:none }
+  }
+</style>
+<body>
+<!-- คลังชิ้นส่วนภาพใช้ร่วมกันทั้งตัวใหญ่และรูปเลือกอารมณ์ -->
+<svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+  <linearGradient id="hair" x2=".23" y2="1">
+    <stop stop-color="#493642"/><stop offset=".31" stop-color="#2a2332"/><stop offset=".76" stop-color="#211c29"/><stop offset="1" stop-color="#372334"/>
+  </linearGradient>
+  <linearGradient id="skin" x2="0" y2="1">
+    <stop stop-color="#ffbd98"/><stop offset=".44" stop-color="#ffe1bb"/><stop offset=".77" stop-color="#ffe4c5"/><stop offset="1" stop-color="#ffcfab"/>
+  </linearGradient>
+  <linearGradient id="hoodie" x1=".32" y1="0" x2=".56" y2="1">
+    <stop stop-color="#ffcc8c"/><stop offset=".43" stop-color="#ff9e61"/><stop offset="1" stop-color="#dd5e43"/>
+  </linearGradient>
+  <linearGradient id="iris" x2="0" y2="1">
+    <stop stop-color="#321c2b"/><stop offset=".44" stop-color="#78382c"/><stop offset=".8" stop-color="#e67931"/><stop offset="1" stop-color="#ffc457"/>
+  </linearGradient>
+  <linearGradient id="wrap" x2=".5" y2="1">
+    <stop stop-color="#4c414c"/><stop offset=".55" stop-color="#312835"/><stop offset="1" stop-color="#211b26"/>
+  </linearGradient>
+  <radialGradient id="rouge">
+    <stop stop-color="#ff7669" stop-opacity=".78"/><stop offset="1" stop-color="#ff8b71" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="rim" x2="0" y2="1">
+    <stop stop-color="#281b25"/><stop offset=".57" stop-color="#412432"/><stop offset="1" stop-color="#8b4436"/>
+  </linearGradient>
+  <path id="star" d="M0-19 Q2-21 4-16L9-7 20-5Q23-4 20-1L12 7 13 18Q13 21 9 19L0 14-10 19Q-14 20-13 16L-12 6-20-2Q-23-5-19-6L-8-8-3-17Q-2-19 0-19Z"/>
+  <path id="spark" d="M0-16Q1-1 11 0Q1 1 0 16Q-1 1-11 0Q-1-1 0-16"/>
+  <path id="pine" d="M0-110L-13-75-7-78-22-50-12-54-30-23-18-29-38 3H38L19-29 31-23 12-55 22-50 7-78 13-75Z"/>
+  <g id="grove">
+    <use href="#pine" transform="translate(0 2) scale(.55 .78)"/><use href="#pine" transform="translate(28 -1) scale(.33 .5)"/>
+    <use href="#pine" transform="translate(53 0) scale(.46 .92)"/><use href="#pine" transform="translate(80 0) scale(.35 .62)"/>
+    <use href="#pine" transform="translate(117 0) scale(.6 1.23)"/><use href="#pine" transform="translate(145 3) scale(.48 .75)"/>
+  </g>
+  <g id="stardust" fill="#ffdfac">
+    <circle cx="20" cy="68" r="1.3"/><circle cx="49" cy="115" r="1.9"/><circle cx="61" cy="7" r="1"/>
+    <circle cx="119" cy="34" r="1.6"/><circle cx="95" cy="78" r=".9"/><circle cx="210" cy="99" r="1.6"/>
+    <circle cx="182" cy="20" r="1"/><circle cx="202" cy="36" r="1"/><circle cx="155" cy="120" r="1.1"/>
+    <use href="#spark" transform="translate(140 69) scale(.42)"/><use href="#spark" transform="translate(21 24) scale(.23)"/>
+  </g>
+  <!-- ตัวละครอยู่ในกรอบกว้าง 500 สูง 542 จุดหมุนศีรษะอยู่ที่คอ -->
+  <g id="hair-back">
+    <path fill="url(#hair)" d="M243 44C148 28 73 101 72 201C71 238 83 278 54 309Q66 312 81 303Q79 321 67 332Q107 363 177 350L188 363Q215 350 217 329L298 331L314 352Q380 363 419 331Q433 317 437 304L423 308Q445 263 427 178C415 103 355 29 243 44Z"/>
+    <path fill="#171521" stroke="none" d="M91 208Q94 309 111 312L105 289L152 336L325 340L397 306L387 330Q406 321 416 306Q392 358 267 343Q145 355 91 327Q102 318 91 208"/>
+    <path fill="none" stroke="#b16a5a" stroke-width="4" d="M79 216Q84 279 67 302M418 186Q435 253 420 284"/>
+  </g>
+  <g id="body">
+    <path fill="url(#hoodie)" d="M118 545L124 397Q124 355 164 338L206 320L290 318Q358 330 376 375L391 545Z"/>
+    <path fill="#cb533f" stroke="none" d="M130 447L174 395Q179 467 220 482L187 478L217 527H124ZM356 384L382 517L291 519Q341 485 346 450L314 469Q350 416 356 384"/>
+    <path fill="#783432" d="M143 358Q111 297 183 303L315 299Q380 293 360 355L253 406Z"/>
+    <path fill="#ffc49b" d="M215 296L211 348Q247 381 284 344L280 297Z"/>
+    <path fill="#ca705a" stroke="none" d="M216 333L216 312H278L279 342Q249 354 216 333"/>
+    <path fill="#332432" d="M183 328Q245 385 313 323L292 388L239 408L197 376Z"/>
+    <path fill="url(#hoodie)" d="M254 396Q197 389 143 361Q111 343 128 316Q147 291 190 304L204 322Q168 318 166 330Q211 342 254 396Z"/>
+    <path fill="url(#hoodie)" d="M246 396Q260 359 323 326Q312 313 290 317L311 298Q376 290 374 333Q375 363 246 396Z"/>
+    <path fill="none" stroke="#ffdba0" stroke-width="6" d="M136 327Q139 307 168 309M358 315Q380 342 302 367"/>
+    <path fill="none" stroke="#ab4231" stroke-width="4" d="M166 330Q158 329 153 335M320 325L341 321M249 400V540M168 482L211 470M333 482L289 470"/>
+    <path stroke="#ffcc89" stroke-width="4" d="M255 401V540"/>
+    <rect x="244" y="392" width="13" height="24" rx="5" stroke-width="3.5" fill="#ffda91"/>
+    <g stroke-width="3.5">
+      <circle cx="210" cy="380" r="7" fill="#6d3b37"/><circle cx="291" cy="378" r="7" fill="#6d3b37"/>
+      <path d="M210 380Q215 401 203 439M291 378Q283 416 294 452" stroke="#512a2c" stroke-width="11" fill="none"/>
+      <path d="M210 380Q215 401 203 439M291 378Q283 416 294 452" stroke="#ffe4bc" stroke-width="5" fill="none"/>
+      <path d="M203 435L201 445M293 448L295 457" stroke="#43303a" stroke-width="9"/>
+    </g>
+    <g transform="translate(329 417) rotate(9)" stroke-width="4">
+      <circle r="25" fill="#382734"/><circle r="19.5" stroke="#ffdca0" fill="none" stroke-width="2"/>
+      <use href="#star" fill="#ffbf66" stroke="none" transform="scale(.64)"/>
+    </g>
+  </g>
+  <g id="ears" fill="#ffcfaa" stroke-width="5">
+    <path d="M119 229C83 197 70 248 102 266Q110 272 128 266M379 230C410 195 436 243 400 266Q389 271 372 264"/>
+    <path stroke="#d6745b" fill="none" stroke-width="4" d="M96 240Q100 231 112 245L106 251M403 238Q396 233 388 245L395 250"/>
+  </g>
+  <g id="blush" stroke="none">
+    <ellipse cx="152" cy="266" rx="47" ry="24" fill="url(#rouge)"/>
+    <ellipse cx="349" cy="266" rx="47" ry="24" fill="url(#rouge)"/>
+    <path stroke="#ef8a72" stroke-width="3" d="M136 265L132 273M148 267L143 277M159 268L155 275M341 269L337 276M353 267L348 277M365 265L361 273"/>
+    <path stroke="#fff1ce" stroke-width="4" d="M144 260L149 259M352 259L357 260"/>
+  </g>
+  <!-- ตาซ้ายและขวาใช้ประกายแสงในทิศเดียวกัน -->
+  <g id="eye-white">
+    <path fill="#fff9ec" stroke="none" d="M-35 7C-35-41 26-46 33-2Q39 34 1 35Q-34 35-35 7"/>
+    <path fill="#f6c7b5" stroke="none" d="M-35 9C-38-40 27-45 33-2Q9-32-25-4Z"/>
+  </g>
+  <g id="pupil">
+    <ellipse rx="25" ry="33" fill="url(#iris)" stroke="#3b1c26" stroke-width="4"/>
+    <ellipse cy="-4" rx="13" ry="22" fill="#321b28" stroke="none"/>
+    <path d="M-18 14Q-5 29 17 14Q14 29 0 29Q-12 28-18 14" fill="#ffb635" stroke="none"/>
+    <g stroke="none" fill="#fffaf0">
+      <ellipse cx="-10" cy="-15" rx="8.5" ry="9.5"/>
+      <circle cx="13" cy="-6" r="4.4"/><circle cx="-13" cy="12" r="2.8"/>
+      <use href="#spark" transform="translate(7 20) scale(.51)" fill="#fff4a8"/>
+    </g>
+  </g>
+  <g id="lash" stroke="none" fill="#301b25">
+    <path d="M-35 16Q-40 6-39-7Q-45-10-48-21Q-44-18-37-18L-41-29Q-34-24-28-26C-11-41 24-40 34-7Q31-5 27-10C11-35-32-30-35 16"/>
+    <path d="M-28 25Q-23 32-11 34Q-25 35-28 25"/>
+  </g>
+  <g id="open-pair">
+    <use href="#eye-white" x="178" y="219"/><use href="#eye-white" x="322" y="219"/>
+  </g>
+  <g id="lashes">
+    <use href="#lash" x="178" y="219"/><use href="#lash" transform="translate(322 219) scale(-1 1)"/>
+  </g>
+  <g id="eyes-open" class="lids">
+    <g class="normal">
+      <use href="#open-pair"/>
+      <use href="#pupil" x="182" y="218"/><use href="#pupil" x="318" y="218"/>
+      <use href="#lashes"/>
+    </g>
+    <g class="joy" fill="none" stroke-width="10">
+      <path d="M146 229Q173 181 208 223M292 223Q326 181 354 229"/>
+      <path stroke-width="6" d="M151 219L138 211M349 219L362 211"/>
+    </g>
+    <g class="ponder">
+      <use href="#open-pair"/>
+      <use href="#pupil" transform="translate(190 211) scale(.83)"/><use href="#pupil" transform="translate(334 211) scale(.83)"/>
+      <use href="#lashes"/>
+      <path fill="#ffddbe" stroke="none" d="M281 209L286 178L361 170L364 205Q319 195 281 209"/>
+      <path stroke-width="8" fill="none" d="M291 206Q323 194 355 201L361 196"/>
+    </g>
+    <g class="surprise">
+      <g fill="#fffaf1" stroke-width="4.5">
+        <ellipse cx="178" cy="217" rx="35" ry="40"/><ellipse cx="322" cy="217" rx="35" ry="40"/>
+      </g>
+      <use href="#pupil" transform="translate(182 217) scale(.56 .61)"/><use href="#pupil" transform="translate(318 217) scale(.56 .61)"/>
+      <path fill="none" stroke-width="6" d="M148 197L139 189M352 197L361 189"/>
+    </g>
+    <g class="pout">
+      <path fill="#fff8eb" stroke="none" d="M145 210Q144 254 180 251Q208 251 210 222ZM290 222Q292 251 324 251Q357 251 355 210Z"/>
+      <path fill="#68372f" stroke-width="4" d="M148 213Q147 249 168 248Q188 248 188 218ZM298 222Q298 249 318 248Q336 247 338 216Z"/>
+      <path stroke="#321d29" stroke-width="15" d="M165 217L166 230M315 220L315 231"/>
+      <path stroke="#fff5de" stroke-width="8" d="M175 228h1M325 228h1"/>
+      <path fill="none" stroke-width="9" d="M138 204Q144 215 210 221M290 221Q356 215 362 204"/>
+    </g>
+  </g>
+  <g id="eyes-closed" class="lids" fill="none" stroke-width="8">
+    <path d="M144 220Q175 244 207 220M293 220Q325 244 356 220"/>
+  </g>
+  <g id="brows" stroke="#4d2a2e" fill="none" stroke-width="6.5">
+    <path class="normal" d="M151 177Q171 163 198 176M302 176Q329 163 349 177"/>
+    <path class="joy" d="M150 184Q175 157 200 174M300 174Q325 157 350 184"/>
+    <path class="ponder" d="M151 178Q169 161 197 171M299 186Q325 186 348 175"/>
+    <path class="surprise" d="M152 174Q169 161 190 167M310 167Q331 161 348 174"/>
+    <path class="pout" d="M148 166Q174 168 202 188M298 188Q326 168 352 166"/>
+  </g>
+  <g id="mouths" class="lip" stroke="#662e33" stroke-width="4.8" fill="#832f39">
+    <g id="mouth-smile" class="normal">
+      <path d="M225 283Q250 291 275 281Q273 310 251 310Q232 310 225 283Z"/>
+      <path fill="#ff8875" stroke="none" d="M236 300Q251 291 267 298Q253 316 236 300"/>
+    </g>
+    <g id="mouth-laugh" class="joy">
+      <path d="M214 280Q250 286 286 280Q279 318 250 318Q221 318 214 280Z"/>
+      <path stroke="none" fill="#fff8e3" d="M218 283Q249 288 282 283L279 290Q249 295 221 290"/>
+      <path stroke="none" fill="#ff8679" d="M227 305Q248 292 273 305Q253 327 227 305"/>
+    </g>
+    <g id="mouth-think" class="ponder"><path d="M243 296Q257 281 271 292Q260 295 243 296Z"/></g>
+    <g id="mouth-oh" class="surprise"><ellipse cx="250" cy="295" rx="14" ry="18"/><path d="M240 302Q250 296 260 302Q250 319 240 302" fill="#ff8875" stroke="none"/></g>
+    <g id="mouth-pout" class="pout"><path fill="none" stroke-width="7.5" d="M227 295Q236 286 243 295T258 295T273 295"/></g>
+  </g>
+  <g id="mouth-rest" fill="none" stroke="#662e33" stroke-width="5.5">
+    <path class="normal" d="M229 287Q250 304 271 286"/>
+    <path class="joy" d="M224 284Q250 310 276 284"/>
+    <path class="ponder" d="M243 295Q253 288 271 290"/>
+    <ellipse class="surprise" cx="250" cy="294" rx="7" ry="8"/>
+    <path class="pout" d="M227 295Q236 286 243 295T258 295T273 295"/>
+  </g>
+  <g id="lens" fill="none">
+    <circle cy="4" r="62" stroke="#c86a55" stroke-opacity=".36" stroke-width="8"/>
+    <circle r="62" fill="#fff7da" fill-opacity=".04" stroke="url(#rim)" stroke-width="8.5"/>
+    <path stroke="#ffb17a" stroke-width="2.6" d="M-55 29Q-45 51-19 59"/>
+    <path stroke="white" stroke-opacity=".75" stroke-width="5" d="M-50-22Q-46-34-34-42M-51-12L-52-9"/>
+    <path stroke="#fff9e5" stroke-width="3" d="M45 29L34 40"/>
+  </g>
+  <g id="glasses" stroke="#341e29">
+    <path d="M112 211L94 204M388 211L406 204M239 215Q250 206 261 215" stroke-width="9" fill="none"/>
+    <use href="#lens" x="177" y="217"/><use href="#lens" x="323" y="217"/>
+    <path d="M103 203L113 207M397 203L387 207" stroke="#ffc18a" stroke-width="4"/>
+  </g>
+  <g id="head">
+    <use href="#ears"/>
+    <path fill="url(#skin)" d="M107 193Q107 64 251 72Q392 65 393 185L389 237C384 294 323 336 250 338C175 335 117 297 111 239Z"/>
+    <path fill="#f69e78" opacity=".54" stroke="none" d="M109 146L135 197L158 155L198 155L218 123L220 156Q264 154 282 122L279 153L343 146L369 189L390 158L370 92L169 81Z"/>
+    <use href="#blush"/>
+    <use href="#eyes-open"/><use href="#eyes-closed"/>
+    <use href="#brows"/>
+    <path stroke="#d98263" stroke-width="4" d="M247 257L250 255"/>
+    <use href="#mouths"/><use href="#mouth-rest"/>
+    <use href="#glasses"/>
+  </g>
+  <g id="hair-front">
+    <!-- ผมหน้าม้า บ๊อบข้างแก้ม และปอยผมชี้ -->
+    <path fill="url(#hair)" d="M224 48Q194 22 164 41Q174 7 225 30Q240 9 276 15Q252 22 244 42C362 26 431 106 428 212Q426 276 394 319L393 294Q382 319 352 326Q376 295 377 252L387 206Q361 180 347 120L351 147Q320 147 301 140L285 104Q289 132 282 143Q250 150 222 145L222 119L209 145Q184 150 151 146L158 116Q145 154 116 199L122 257Q119 294 144 322Q116 318 104 293L105 317Q79 294 76 242C63 146 98 65 193 47Q208 44 224 48Z"/>
+    <g stroke="none">
+      <path fill="#59414b" d="M98 149Q126 56 219 55Q140 79 120 144L119 125ZM247 50Q366 45 400 150Q383 119 355 105L363 105Q325 61 247 50"/>
+      <path fill="#735460" opacity=".7" d="M133 107Q155 83 192 81L183 89L221 81L209 96L180 103L187 95ZM226 81Q270 70 318 85L311 86L334 99L288 94L288 90L249 96L258 88L225 94Z"/>
+      <path fill="#a07572" opacity=".72" d="M147 99L165 89L159 97ZM197 89L207 86L204 91L193 94ZM263 81L287 83L292 88L260 86Z"/>
+      <path fill="#171522" d="M200 140Q215 121 225 76L221 115L210 144ZM273 140Q284 118 277 83L289 112L286 138ZM337 142Q332 104 318 88Q341 105 347 144ZM90 185Q83 252 112 280L108 234L116 260Q119 291 132 314Q102 289 90 245ZM366 314Q395 279 400 216L402 259L415 214Q412 286 366 314"/>
+      <path fill="#844c4b" d="M78 186Q83 136 114 98Q88 147 87 187L82 176L80 214ZM419 175Q413 130 378 96Q417 126 422 203Z"/>
+    </g>
+    <path fill="none" stroke="#1a1520" stroke-width="3.8" d="M120 190Q122 147 145 120M145 149Q129 184 119 195M192 139L200 113M308 140L299 112M362 128Q382 161 384 188M217 49Q229 53 236 64M249 59Q266 47 287 48"/>
+    <path fill="none" stroke="#ffb173" stroke-width="3.5" d="M88 133Q96 110 117 89M341 63Q371 76 389 104M175 31Q189 19 213 30"/>
+    <g transform="translate(368 134) rotate(13)" stroke-width="4.5">
+      <path stroke="#201823" stroke-width="13" d="M4-5L37 9M-5 8L28 24"/>
+      <path stroke="#ff9160" stroke-width="7" d="M4-5L37 9M-5 8L28 24"/>
+      <use href="#star" transform="rotate(-24) scale(1.08)" fill="#ffb842"/>
+      <path stroke="none" fill="#ffe69b" d="M-17 3L-8-4-7-16L1-9L13-11L8-4L-5 1Z"/>
+    </g>
+  </g>
+  <!-- พันผ้าถึงโคนนิ้ว ปลายนิ้วกับนิ้วโป้งยังมองเห็นได้ -->
+  <g id="fist" stroke-width="5.5">
+    <path fill="url(#skin)" d="M-46 1Q-55-23-41-31Q-39-47-23-45Q-11-58 2-48Q17-53 24-38Q39-36 38-15L35 7Z"/>
+    <path fill="none" stroke="#a95746" stroke-width="4" d="M-40-32L-36-19M-23-44L-20-26M2-46L4-29M24-37L23-22"/>
+    <path fill="url(#wrap)" d="M-47-14Q-18-23 32-19L44 6Q43 23 33 33L34 62L-31 64L-32 40Q-52 21-47-14Z"/>
+    <path fill="#1d1924" stroke="none" d="M-44 2Q-9 20 38 24L30 37L30 53L-27 59L-29 38Z"/>
+    <path fill="none" stroke="#655461" stroke-width="3" d="M-44-8Q-6 1 31 1M-44 6Q-13 18 34 23M-32 34L25 48M-29 46L15 56"/>
+    <path fill="#413742" stroke-width="3.5" d="M-42 24Q-9 16 31-11L42 5Q10 35-30 41Z"/>
+    <path fill="none" stroke="#766171" stroke-width="3" d="M-33 29Q-5 21 24 2"/>
+    <path fill="url(#skin)" d="M41 12Q51-2 42-18Q36-28 20-20L5-10Q-6-3 1 6Q7 13 22 5L24 13"/>
+    <path fill="#443641" stroke-width="4" d="M21 4Q34 6 44-4Q53 10 39 25L30 33Q25 19 14 9Z"/>
+    <path d="M25 11L43 4M30 20L42 14" stroke="#75606b" stroke-width="3"/>
+    <path d="M-30-11L-14-12" stroke="#b19b9e" stroke-width="3"/>
+    <path d="M-15-37L-9-40M10-39L14-37" stroke="#fff1c9" stroke-width="4"/>
+  </g>
+  <g id="arms">
+    <g id="arm-left">
+      <path fill="url(#hoodie)" d="M137 366Q164 366 171 401L177 435Q190 456 178 482Q180 525 125 527Q86 531 66 494Q44 484 54 453Q42 436 52 402L66 380Z"/>
+      <path fill="#ffcc95" stroke="none" d="M63 390Q44 428 65 452Q54 476 77 491Q93 514 110 513Q78 489 82 459Q63 438 76 387Z"/>
+      <path fill="#bd4b38" stroke="none" d="M73 391Q126 404 151 377L164 412Q164 460 119 486L144 480L116 516Q175 526 175 479Q184 456 171 441L165 400L146 370Z"/>
+      <path stroke="#9f392e" stroke-width="4.5" fill="none" d="M119 432Q149 419 161 399M157 441L171 433M79 466L62 451"/>
+      <path stroke="#fff1cd" stroke-width="8" fill="none" d="M68 407Q57 424 75 444M73 454Q76 475 89 481"/>
+      <g transform="translate(85 333) rotate(-13) scale(1.07)">
+        <use href="#fist"/>
+        <path fill="#382b39" d="M-34 46Q-4 54 36 43Q41 41 42 49L42 71Q4 83-40 72L-40 51Q-40 44-34 46Z"/>
+        <path d="M-36 56Q0 66 38 54" fill="none" stroke="#ff9c5b" stroke-width="6"/>
+      </g>
+    </g>
+    <g id="arm-right">
+      <path fill="url(#hoodie)" d="M360 362Q404 357 421 406L441 450Q464 492 427 515Q381 550 331 512Q300 493 324 450L347 394Z"/>
+      <path fill="#c5543e" stroke="none" d="M349 410Q342 478 380 491L354 490Q374 510 427 505Q381 541 336 512Q302 498 330 446Z"/>
+      <path fill="none" stroke="#ffdfaa" stroke-width="8" d="M402 389Q421 423 422 447L433 471"/>
+      <path fill="none" stroke="#a73e34" stroke-width="4" d="M412 442Q437 442 445 461M341 460L328 450M363 491Q385 500 397 490"/>
+      <g transform="translate(382 373) rotate(-17) scale(-1 1)">
+        <use href="#fist"/>
+        <path fill="#382b39" d="M-36 45Q-3 53 35 43Q41 42 42 50L43 71Q0 82-41 71L-41 52Q-41 44-36 45Z"/>
+        <path d="M-37 56Q0 65 38 54" fill="none" stroke="#ff9c5b" stroke-width="6"/>
+      </g>
+    </g>
+  </g>
+  <clipPath id="waist"><path d="M-15-15H515V415Q495 535 250 535Q5 535-15 415Z"/></clipPath>
+  <g id="character" stroke="#211620" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#waist)">
+    <use href="#hair-back" transform="rotate(-4 250 327)"/>
+    <use href="#body"/>
+    <g transform="rotate(-4 250 327)">
+      <use href="#head"/>
+      <use href="#hair-front"/>
+    </g>
+    <use href="#arms"/>
+  </g>
+  <g id="flourish" fill="#ffbb83">
+    <path d="M0 10L56 9L62 10L56 11Z"/><use href="#spark" transform="translate(72 10) scale(.58)"/>
+  </g>
+  <linearGradient id="fall"><stop stop-color="#ffdaa0"/><stop offset="1" stop-color="#ffa884" stop-opacity="0"/></linearGradient>
+  <g id="shooting">
+    <path d="M0 0L147-47L12-1Z" fill="url(#fall)"/><use href="#spark" fill="#ffdfaa" transform="scale(.39)"/>
+  </g>
+  <g id="windows" fill="#ffd28c">
+    <rect width="4" height="9" rx="2"/><rect x="7" width="4" height="9" rx="2"/>
+  </g>
+</defs>
+</svg>
+<main>
+  <input type="checkbox" class="control" id="pause" aria-label="หยุดการเคลื่อนไหว">
+  <header>
+    <div class="brand">
+      <strong>
+        <svg width="37" height="37" viewBox="0 0 44 44" aria-hidden="true">
+          <g transform="rotate(-19 22 22)" stroke="#ffba82" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="none">
+            <path d="M10 30Q5 22 7 13C8 4 28 3 31 12L31 18Q38 15 37 22Q36 28 29 31L29 38H10ZM10 31H29M31 18Q26 19 25 25L19 23M13 15Q13 11 19 11"/>
+          </g>
+          <use href="#spark" fill="#ffdb99" transform="translate(35 7) scale(.45)"/>
+        </svg>
+        เดแม็ก
+      </strong>
+      <span>ภาพร่างตัวละคร</span>
+    </div>
+    <label class="motion" for="pause">
+      <svg class="stop" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+        <rect x="2" y="1" width="3.5" height="12" rx="1.3"/><rect x="8.5" y="1" width="3.5" height="12" rx="1.3"/>
+      </svg>
+      <svg class="play" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M2 1L13 7L2 13Z"/></svg>
+      <span class="stop">หยุดขยับ</span><span class="play">ขยับต่อ</span>
+    </label>
+  </header>
+  <div class="stage">
+    <div class="sky" aria-hidden="true">
+      <svg class="land" viewBox="0 0 1440 520" preserveAspectRatio="none">
+        <g opacity=".81">
+          <use href="#stardust" x="8" y="73"/><use href="#stardust" x="244" y="9"/>
+          <use href="#stardust" x="502" y="52"/><use href="#stardust" x="705" y="1"/>
+          <use href="#stardust" x="899" y="44"/><use href="#stardust" x="1107" y="4"/>
+          <use href="#stardust" x="1302" y="74"/>
+          <use href="#stardust" x="68" y="202"/><use href="#stardust" x="367" y="148"/>
+          <use href="#stardust" x="896" y="172"/><use href="#stardust" x="1159" y="131"/>
+          <use href="#shooting" x="994" y="121"/><use href="#shooting" transform="translate(194 237) scale(.59)"/>
+        </g>
+        <path fill="#ffbc8e" opacity=".11" d="M0 287L272 255L186 271L454 268L0 308ZM1440 227L1215 252L1254 240L1006 267L1440 247Z"/>
+        <path fill="#75404a" d="M0 338L137 304L243 326L375 281L532 343L854 346L1037 289L1080 297L1201 262L1281 290L1440 261V520H0Z"/>
+        <path fill="#573343" d="M0 283L181 347L285 327L474 382L808 387L1020 340L1165 358L1440 295V520H0Z"/>
+        <g fill="#432939">
+          <use href="#grove" transform="translate(0 367) scale(1.3 .9)"/>
+          <use href="#grove" transform="translate(211 397) scale(1.3 .8)"/>
+          <use href="#grove" transform="translate(411 421) scale(1 .6)"/>
+          <use href="#grove" transform="translate(879 405) scale(1 .62)"/>
+          <use href="#grove" transform="translate(1046 399) scale(1.4 .83)"/>
+          <use href="#grove" transform="translate(1300 368) scale(1.2 1.05)"/>
+          <path d="M0 332Q255 363 370 390T782 424Q1089 389 1440 321V520H0Z"/>
+        </g>
+      </svg>
+      <svg class="moon" viewBox="0 0 130 120">
+        <path fill="#ffdfaa" d="M79 12A48 48 0 1 0 109 88A43 43 0 0 1 79 12Z"/>
+        <use href="#spark" transform="translate(93 54) scale(.84)" fill="#fff0bd"/>
+        <use href="#spark" transform="translate(111 35) scale(.36)" fill="#ffd296"/>
+      </svg>
+      <svg class="house" viewBox="0 0 240 210" fill="#332333">
+        <path d="M31 191L30 123L17 126Q49 96 54 68Q60 96 85 119L74 120L75 190ZM65 180L65 112L118 68L171 115V184ZM120 165V84L109 85Q135 54 142 12Q149 52 174 81L164 83V161ZM160 176V118L151 118L184 77L219 118L209 116V181Z"/>
+        <path d="M48 119L112 59L155 119L108 85Z" fill="#261c2b"/>
+        <path fill="#ffb86e" d="M133 92Q134 78 139 90V101H133ZM145 90Q149 78 151 91V101H145ZM99 117Q101 100 111 106Q118 110 117 117Z"/>
+        <g fill="#ffbf75">
+          <use href="#windows" x="47" y="130"/><use href="#windows" x="84" y="134"/>
+          <use href="#windows" x="120" y="134"/><use href="#windows" x="181" y="123"/>
+          <use href="#spark" transform="translate(142 13) scale(.51)"/>
+        </g>
+        <path d="M0 180Q152 127 240 150V210H0Z"/>
+      </svg>
+      <svg class="land" viewBox="0 0 1440 520" preserveAspectRatio="none" fill="#2a1e2a">
+        <use href="#grove" transform="translate(-8 417) scale(1.37 1.37)"/>
+        <use href="#grove" transform="translate(201 445) scale(1.16 1.04)"/>
+        <use href="#grove" transform="translate(376 480) scale(1 .75)"/>
+        <use href="#grove" transform="translate(933 467) scale(1.14 .85)"/>
+        <use href="#grove" transform="translate(1130 429) scale(1 .65)"/>
+        <use href="#grove" transform="translate(1291 400) scale(1.28 1.44)"/>
+        <path d="M0 361Q237 415 410 443T765 455Q1000 454 1160 401Q1340 382 1440 345V520H0Z"/>
+      </svg>
+    </div>
+    <svg class="hero" viewBox="0 0 500 542" role="img" aria-label="หมัดหมี่ สาวผมบ๊อบสั้นติดกิ๊บดาว สวมแว่นกลมกับเสื้อฮู้ดสีพีช ยกสองหมัดพันผ้าสีดำตั้งการ์ด">
+      <g fill="#ffda93">
+        <use href="#spark" transform="translate(21 213) scale(1.27)"/><use href="#spark" transform="translate(3 236) scale(.55)"/>
+        <use href="#spark" transform="translate(460 103) scale(1.18)"/><use href="#spark" transform="translate(480 128) scale(.47)"/>
+        <use href="#spark" transform="translate(478 317) scale(.81)"/>
+      </g>
+      <g class="breathing"><use href="#character"/></g>
+    </svg>
+  </div>
+  <section class="bio" aria-labelledby="name">
+    <h1 id="name">
+      <svg viewBox="0 0 82 20" aria-hidden="true"><use href="#flourish"/></svg>
+      หมัดหมี่
+      <svg viewBox="0 0 82 20" aria-hidden="true"><use href="#flourish"/></svg>
+    </h1>
+    <p>ชอบชวนโอมแตะหมัดก่อนเริ่มงาน<br>เจอโจทย์ยากก็ฮึบสู้ทีละยก<br>พอโดนชมจะดันแว่นกลบเขิน</p>
+  </section>
+  <div class="moods" role="radiogroup" aria-label="เลือกสีหน้าของหมัดหมี่">
+    <input class="control choice" type="radio" name="face" id="neutral" checked>
+    <label for="neutral"><svg viewBox="20 -2 440 382" aria-hidden="true"><use href="#character"/></svg>ปกติ</label>
+    <input class="control choice" type="radio" name="face" id="happy">
+    <label for="happy"><svg class="happy" viewBox="20 -2 440 382" aria-hidden="true"><use href="#character"/></svg>ยิ้ม / ดีใจ</label>
+    <input class="control choice" type="radio" name="face" id="think">
+    <label for="think"><svg class="think" viewBox="20 -2 440 382" aria-hidden="true"><use href="#character"/></svg>สงสัย / คิด</label>
+    <input class="control choice" type="radio" name="face" id="wow">
+    <label for="wow"><svg class="wow" viewBox="20 -2 440 382" aria-hidden="true"><use href="#character"/></svg>ตกใจ</label>
+    <input class="control choice" type="radio" name="face" id="shy">
+    <label for="shy"><svg class="shy" viewBox="20 -2 440 382" aria-hidden="true"><use href="#character"/></svg>งอน / เขิน</label>
+  </div>
+</main>
+</body>
+</html>
