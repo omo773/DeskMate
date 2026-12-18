@@ -28,6 +28,7 @@ models/
 # (ไฟล์ llama-b13405-bin-win-cpu-x64.zip แตกไว้ในโฟลเดอร์ engine)
 engine/
 chatgpt_login/node.exe
+engine_gpu/
 
 # ---------- ไฟล์ที่สร้างขึ้นใหม่ได้ทุกครั้ง ----------
 # แอปที่สร้างด้วย build_app.ps1 และชุดแจกจาก make_release.ps1
@@ -48,3 +49,7 @@ drafts/mao_preview.png
 drafts/voices/
 demak_log.txt
 ear/
+
+# รูปที่แนบในแชท (ส่วนตัว)
+chat_images/
+taem_train.jsonl

@@ -9,6 +9,7 @@ const H := 460  # สูงพอให้กรอบคำแปลเกม�
 const SPEED := 70.0  # ความเร็วเดิน (พิกเซล/วินาที)
 const GRAVITY := 2600.0
 const FRAMES := ["stand", "blink", "walk1", "walk2", "talk"]
+const PoseRigScript := preload("res://pose_rig.gd")  # ร่างแต้ม 8 ท่า (pet/taem)
 const RigScript := preload("res://rig.gd")  # ร่าง 2 มิติขยับได้ (ชิ้นส่วนใน pet/parts)
 const BODY_H := 120.0  # ความสูงของร่างขยับได้บนจอ (พิกเซล ก่อนคูณความละเอียดจอ)
 const Live2DScript := preload("res://live2d_body.gd")  # ร่าง Live2D แบบ VTuber (โมเดลใน pet/live2d)
@@ -122,7 +123,7 @@ func _ready() -> void:
 	_load_place()
 	if tray_menu:
 		_paint_walk()
-	say("สวัสดีครับ ผมเดแม็กร่าง Godot\nคลิกที่ตัวผมเพื่อคุย ลากไปวางตรงไหนก็ได้ คลิกขวาเพื่อเปิดเมนู", 6.0)
+	say("สวัสดี! คลิกที่ตัวเพื่อคุย\nลากไปวางตรงไหนก็ได้ · คลิกขวาเปิดเมนู", 5.0)
 	# สำหรับทดสอบอัตโนมัติ: ตั้งตัวแปร DEMAK_AUTOTEST="ข้อความ" แล้วเดแม็กจะถามสมองเองตอนเปิด
 	var auto := OS.get_environment("DEMAK_AUTOTEST")
 	if auto != "":
@@ -133,8 +134,10 @@ func _ready() -> void:
 
 ## ตัวละครที่โอมเลือก (เก็บใน demak_settings.json) ไม่มี = เหมา
 func _body_model() -> String:
-	var d = JSON.parse_string(FileAccess.get_file_as_string(app_dir.path_join("demak_settings.json")))
-	return str(d.get("body_model", "mao")) if d is Dictionary else "mao"
+	var raw := FileAccess.get_file_as_string(app_dir.path_join("demak_settings.json"))
+	var d = JSON.parse_string(raw) if raw.strip_edges() != "" else null  # เครื่องใหม่ยังไม่มีไฟล์ตั้งค่า
+	var fallback := "mao" if DirAccess.dir_exists_absolute(app_dir.path_join("pet/live2d/mao")) else "taem"  # ชุดแจกไม่มีเหมา = แต้ม
+	return str(d.get("body_model", fallback)) if d is Dictionary else fallback
 
 
 func _load_frames() -> void:
@@ -146,7 +149,7 @@ func _load_frames() -> void:
 	# ตัวละครที่เลือกไว้ใน 🧩 (body_model): "taem" = แต้ม (pet/taem วาดโดย ChatGPT Astra 18 ธ.ค.) ไม่งั้นเหมา
 	var model := _body_model()
 	if model == "taem":
-		var taem := RigScript.new()
+		var taem := PoseRigScript.new()  # แต้ม 8 ท่า: ท่ามือเปลี่ยนตามอารมณ์ มองตามเมาส์
 		if taem.setup(app_dir.path_join("pet/taem"), LIVE2D_H):
 			rig = taem
 			sprite = taem
@@ -223,7 +226,7 @@ func _build_ui() -> void:
 	box.add_child(bubble)
 
 	input = LineEdit.new()
-	input.placeholder_text = "คุยกับเดแม็ก (Enter ส่ง, Esc ปิด)"
+	input.placeholder_text = "พิมพ์ข้อความ (Enter ส่ง, Esc ปิด)"
 	input.custom_minimum_size = Vector2(W - 40, 0)
 	input.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	input.visible = false
@@ -283,7 +286,7 @@ func _build_tray() -> void:
 	if not tex.has("stand") and rig == null:
 		return
 	var menu := PopupMenu.new()
-	menu.add_item("คุยกับเดแม็ก", 0)
+	menu.add_item("💬 คุย", 0)
 	menu.add_item("แปลเกม (Ctrl+Alt+T)", 4)
 	menu.add_item("อ่านจอให้หน่อย", 3)
 	menu.add_item("เปิดหน้าต่างแชท", 1)
@@ -291,7 +294,7 @@ func _build_tray() -> void:
 	menu.add_item("⏸ หยุดเดิน (ยืนนิ่ง ๆ)", 5)
 	menu.add_item("กลับไปยืนที่ขอบล่างจอ", 6)
 	menu.add_separator()
-	menu.add_item("เก็บเดแม็ก (ปิดร่าง)", 2)
+	menu.add_item("เก็บร่าง (ซ่อนจากจอ)", 2)
 	tray_menu = menu
 	_paint_walk()
 	menu.id_pressed.connect(_on_tray_menu)
@@ -306,7 +309,7 @@ func _build_tray() -> void:
 	img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
 	var tray := StatusIndicator.new()
 	tray.icon = ImageTexture.create_from_image(img)
-	tray.tooltip = "เดแม็ก"
+	tray.tooltip = "DeskMate"
 	add_child(tray)
 	tray.menu = tray.get_path_to(menu)
 
@@ -314,7 +317,7 @@ func _build_tray() -> void:
 func _on_tray_menu(id: int) -> void:
 	match id:
 		0:
-			open_input()
+			_toggle_mini()  # คุย = กล่องแชทข้างร่าง (ช่องพิมพ์เล็กเหนือหัวเอาออกแล้ว โอมขอ 18 ธ.ค.)
 		1:
 			_wake_brain()  # เปิดแอปเดแม็ก ถ้าเปิดอยู่แล้วจะดึงหน้าต่างแชทขึ้นมาให้
 		2:
@@ -493,10 +496,15 @@ func _screen_rect() -> Array:
 
 func _mini_post(data: Dictionary) -> void:
 	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
-	if port == "" or mini_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+	if port == "":
 		if data.has("toggle"):
-			open_input()  # แอปยังไม่เปิด: ใช้ช่องพิมพ์เล็กแบบเดิม
+			_wake_brain()  # แอปยังไม่เปิด: เปิดแอปเดแม็กให้ (ไม่ใช้ช่องพิมพ์เล็กเหนือหัวแล้ว)
+			say("กำลังเปิด DeskMate รอแป๊บนะ", 3.0)
 		return
+	if mini_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		if not data.has("toggle"):
+			return  # แค่บอกตำแหน่ง: ข้ามได้
+		mini_http.cancel_request()  # คลิกที่ตัว สำคัญกว่า: ยกเลิกอันเก่าแล้วส่งอันนี้
 	data["rect"] = _screen_rect()
 	data["scale"] = dpi
 	mini_toggling = data.has("toggle")
@@ -519,7 +527,7 @@ func _on_mini(result: int, code: int, _headers: PackedStringArray, body: PackedB
 	mini_toggling = false
 	if typeof(d) != TYPE_DICTIONARY or not d.get("ok", false):
 		if was_toggle:
-			open_input()  # ปิดกล่องแชทไว้ใน ⚙️ หรือแอปไม่ตอบ: ใช้ช่องพิมพ์เล็กแบบเดิม
+			_wake_brain()  # ปิดกล่องแชทไว้ใน ⚙️ หรือแอปไม่ตอบ: เปิดหน้าต่างแอปแทน
 		return
 	mini_open = d.get("open", false)
 
@@ -544,7 +552,7 @@ func _on_submit(text: String) -> void:
 	var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
 	if port == "":
 		_wake_brain()
-		say("กำลังปลุกสมองอยู่ รอแป๊บนึงแล้วถามใหม่นะครับ", 6.0)
+		say("กำลังปลุกสมองอยู่ รอแป๊บแล้วถามใหม่นะ", 6.0)
 		timer = 2.0
 		return
 	talking = true
@@ -562,7 +570,7 @@ func _on_reply(result: int, code: int, headers: PackedStringArray, body: PackedB
 	print("[demak] reply result=", result, " code=", code, " len=", reply.length())
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_wake_brain()
-		reply = "ติดต่อสมองไม่ได้ ผมกำลังเปิดแอปเดแม็กให้ รอแป๊บแล้วถามใหม่นะครับ"
+		reply = "ติดต่อสมองไม่ได้ กำลังเปิด DeskMate ให้ รอแป๊บแล้วถามใหม่นะ"
 	reply = clean(reply)
 	_feel(emotion_of(reply), 8.0 + reply.length() * 0.06)  # ทำหน้าตามอารมณ์ของคำตอบ
 	flap_until = 0.0

@@ -8,7 +8,12 @@
 """
 
 import ctypes
+import os
 import sys
+
+# โปรแกรมที่เดแม็กเปิด (ร่าง Godot ฯลฯ) ห้ามติดค่าซ่อนของตัวแอปไป ไม่งั้นพอร่างเปิดเดแม็กใหม่ทีหลัง
+# เดแม็กตัวใหม่จะไปหาไฟล์ในโฟลเดอร์ชั่วคราวของตัวเก่าที่ถูกลบไปแล้ว -> "Failed to load Python DLL"
+os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
 import threading
 from http.server import ThreadingHTTPServer
 
@@ -82,7 +87,7 @@ def chat_main() -> None:
     threading.Thread(target=hotkey_loop, args=({"T": demak_web.start_translation, "D": toggle_body, "S": demak_web.toggle_scope},), daemon=True).start()
 
     window = webview.create_window(
-        NAME,
+        "DeskMate",
         f"http://127.0.0.1:{port}/",
         width=480,
         height=760,
@@ -91,7 +96,7 @@ def chat_main() -> None:
     )
     # 💬 กล่องแชทแบบ Messenger ข้างร่าง: ซ่อนไว้ก่อน คลิกที่ร่างแล้วค่อยโผล่ข้างตัว
     mini = webview.create_window(
-        f"{NAME} แชท",
+        f"DeskMate · {NAME}",
         f"http://127.0.0.1:{port}/?mini=1",
         width=360,
         height=480,

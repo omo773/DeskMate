@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{NAME}}</title>
+<title>DeskMate</title>
 <style>
   :root {
     /* โทนอุ่น ๆ แบบ cozy: น้ำตาลเข้ม + ส้มพีช */
@@ -201,6 +201,42 @@
   #plusMenu button.on::after { content: "✓"; margin-left: auto; color: var(--accent); }
   #plusMenu .none { color: var(--muted); font-size: 13px; padding: 8px 12px; }
   #form button:disabled { opacity: .45; cursor: default; }
+  /* 📎 แนบรูป */
+  #picBtn { flex: none; width: 48px; min-height: 48px; border-radius: 16px; background: transparent; color: var(--muted); }
+  #picBtn:hover { color: var(--text); background: color-mix(in srgb, var(--edge) 50%, transparent); }
+  #pending { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 6px 4px; }
+  #pending:empty { display: none; }
+  #pending .p { position: relative; }
+  #pending img { height: 64px; max-width: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  #pending .p button {
+    position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; min-height: 0; padding: 0;
+    border-radius: 50%; background: var(--panel); color: var(--text); border: 1px solid var(--line); font-size: 14px; line-height: 1;
+  }
+  #pending .doc, .msg .docs span {
+    display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line); font-size: 14px; max-width: 220px;
+  }
+  #pending .doc { position: relative; }
+  .msg .docs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .msg .docs span { height: 32px; color: var(--text); }
+  .msg .docs span, #pending .doc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 🖱️ การ์ดขออนุญาตทำบนจอ */
+  .drive { display: grid; gap: 8px; }
+  .drive .step { font-size: 12px; color: var(--muted); }
+  .drive .what { font-weight: 700; }
+  .drive img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  .drive .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .drive .btns button { min-height: 40px; padding: 0 16px; border-radius: 12px; font: inherit; font-weight: 700; border: 0; cursor: pointer; }
+  .drive .ok { background: var(--peach); color: var(--ink); }
+  .drive .no { background: var(--line); color: var(--text); }
+  .drive .btns button:disabled { opacity: .45; cursor: default; }
+  .msg .pics { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .msg .pics img { max-height: 180px; max-width: min(260px, 100%); border-radius: 12px; cursor: zoom-in; display: block; }
+  body.mini .msg .pics img { max-height: 110px; }
+  #lightbox { position: fixed; inset: 0; z-index: 9; background: #000c; display: none; place-items: center; cursor: zoom-out; }
+  #lightbox.on { display: grid; }
+  #lightbox img { max-width: 94vw; max-height: 94vh; border-radius: 8px; }
+  body.dragging #form .entry { border-color: var(--peach); box-shadow: 0 0 0 3px color-mix(in srgb, var(--peach) 35%, transparent); }
   .tip { display: block; margin-top: 10px; font-size: 14px; }
   .msg a { color: var(--accent); text-decoration: underline; cursor: pointer; word-break: break-all; }
   /* แชท | แปลเกม */
@@ -287,8 +323,16 @@
     transform: translateX(100%); transition: transform .2s ease;
     display: flex; flex-direction: column;
   }
-  body.brain-open #shade, body.chip-open #shade, body.set-open #shade { display: block; }
-  body.brain-open #drawer, body.chip-open #chipDrawer, body.set-open #setDrawer { transform: none; }
+  body.brain-open #shade, body.chip-open #shade, body.set-open #shade, body.train-open #shade { display: block; }
+  body.brain-open #drawer, body.chip-open #chipDrawer, body.set-open #setDrawer, body.train-open #trainDrawer { transform: none; }
+  #trainDrawer textarea { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 10px; min-height: 64px; margin-bottom: 8px; }
+  .ideas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  .ideas button, .draft { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 14px;
+    padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .draft { display: block; width: 100%; text-align: left; border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; font-size: 14px; white-space: pre-wrap; }
+  .draft:hover, .ideas button:hover { border-color: var(--accent); }
+  .trainBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  #trainCount { font-size: 28px; font-weight: 800; color: var(--accent); }
   .drawer .top { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
   .drawer .top h2 { font-size: 17px; margin: 0; flex: 1; }
   .drawer .top button { background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; }
@@ -491,6 +535,7 @@
     <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
     <symbol id="cap" viewBox="0 0 24 24"><path d="m1 9 11-5 11 5-11 5Zm5 3v5q6 4 12 0v-5m4-2v7"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="pic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
     <symbol id="plane" viewBox="0 0 24 24"><path d="M2 10 22 2l-8 20-3.2-8.8ZM11 13 21 3"/></symbol>
     <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1.2 13q.2 2 2.2 2h7.2q2 0 2.2-2L19 6m-9 4v7m4-7v7"/></symbol>
   </defs>
@@ -545,7 +590,7 @@
   </div>
   <div class="hbtns">
     <button type="button" id="brainPick" class="full-only" title="เปลี่ยนสมอง"><svg class="icon" aria-hidden="true"><use href="#spark"/></svg><span id="brainName">…</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
-    <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่เดแม็กจำไว้" aria-label="สมุดโน้ต"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></button>
+    <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่{{NAME}}จำไว้" aria-label="สมุดโน้ต"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></button>
     <button id="setBtn" class="full-only" title="ตั้งค่า: เปิด/ปิดทุกอย่าง" aria-label="ตั้งค่า"><svg class="icon" aria-hidden="true"><use href="#gear"/></svg></button>
     <button id="scopeMini" class="mini-only" title="เปิดหรือปิดสโคปแปลเกม" aria-label="สโคปแปลเกม"><svg class="icon" aria-hidden="true"><use href="#target"/></svg></button>
     <button id="voiceMini" class="mini-only" title="เปิด/ปิดเสียงพูด">🔊</button>
@@ -569,11 +614,11 @@
   <div class="body">
     <h3>ร่างกาย</h3>
     <div class="group">
-      <label class="row"><span class="ic">🧍</span><span class="tx">ร่างบนจอ<small>ตัวเดแม็กบนหน้าจอ · Ctrl+Alt+D</small></span>
+      <label class="row"><span class="ic">🧍</span><span class="tx">ร่างบนจอ<small>ตัว{{NAME}}บนหน้าจอ · Ctrl+Alt+D</small></span>
         <span class="sw"><input type="checkbox" id="petSw"><span></span></span></label>
       <label class="row"><span class="ic">💬</span><span class="tx">กล่องแชทข้างร่าง<small>คลิกที่ร่าง แล้วแชทแบบ Messenger เด้งออกมา</small></span>
         <span class="sw"><input type="checkbox" data-f="mini"><span></span></span></label>
-      <label class="row"><span class="ic">🔊</span><span class="tx">เสียงพูด<small>เดแม็กอ่านคำตอบออกเสียง</small></span>
+      <label class="row"><span class="ic">🔊</span><span class="tx">เสียงพูด<small>{{NAME}}อ่านคำตอบออกเสียง</small></span>
         <span class="sw"><input type="checkbox" id="voiceSw"><span></span></span></label>
     </div>
     <h3>ความสามารถ <span class="muted">(ปิดแล้วจะหายจากปุ่ม ＋)</span></h3>
@@ -581,13 +626,15 @@
       <label class="row"><span class="ic">🌐</span><span class="tx">ค้นเน็ต</span><span class="sw"><input type="checkbox" data-f="web"><span></span></span></label>
       <label class="row"><span class="ic">🎓</span><span class="tx">โหมดครูทำเกม<small>ใบ้และสอน ไม่เขียนโค้ดให้หมด</small></span><span class="sw"><input type="checkbox" data-f="teach"><span></span></span></label>
       <label class="row"><span class="ic">👁️</span><span class="tx">อ่านจอ</span><span class="sw"><input type="checkbox" data-f="eye"><span></span></span></label>
+      <label class="row"><span class="ic">🖱️</span><span class="tx">ให้ช่วยทำบนจอ<small>คลิก/พิมพ์แทน ต้องกดอนุญาตทุกครั้ง</small></span><span class="sw"><input type="checkbox" data-f="drive"><span></span></span></label>
       <label class="row"><span class="ic">🎮</span><span class="tx">แปลเกม<small>Ctrl+Alt+T แปลทั้งจอ · Ctrl+Alt+S 🎯 สโคป: เล็งกรอบ แปลเองอัตโนมัติ</small></span><span class="sw"><input type="checkbox" data-f="trans"><span></span></span></label>
-      <label class="row"><span class="ic">👍</span><span class="tx">ให้คะแนนคำตอบ<small>ปุ่ม 👍👎 ใต้คำตอบ เดแม็กเรียนรู้จากคะแนน</small></span><span class="sw"><input type="checkbox" data-f="rate"><span></span></span></label>
+      <label class="row"><span class="ic">👍</span><span class="tx">ให้คะแนนคำตอบ<small>ปุ่ม 👍👎 ใต้คำตอบ {{NAME}}เรียนรู้จากคะแนน</small></span><span class="sw"><input type="checkbox" data-f="rate"><span></span></span></label>
       <label class="row"><span class="ic">📒</span><span class="tx">สมุดโน้ต<small>ปุ่ม 📒 บนหัวแอป</small></span><span class="sw"><input type="checkbox" data-f="notes"><span></span></span></label>
     </div>
     <h3>ลึกขึ้นอีกนิด</h3>
     <div class="group">
       <div class="row" id="goModel"><span class="ic">🧩</span><span class="tx">สมอง เสียง และร่าง<small id="brainName2">…</small></span><span class="go">›</span></div>
+      <div class="row" id="trainBtn"><span class="ic">🎓</span><span class="tx">สมุดฝึก{{NAME}}<small>เก็บบทคุยไว้ฝึกสมองของ{{NAME}}เอง</small></span><span class="go">›</span></div>
       <div class="row" id="chipBtn"><span class="ic">🔌</span><span class="tx">ชิปตัวตน<small>ชื่อ นิสัย กฎ · คะแนน · สำรองชิป</small></span><span class="go">›</span></div>
       <div class="row" id="reset"><span class="ic">🗑️</span><span class="tx">ล้างแชท<small>โน้ตในสมุดไม่หาย</small></span><span class="go">›</span></div>
     </div>
@@ -609,8 +656,30 @@
 
     <h3>ไฟล์บทเรียน (.txt / .md / .pdf)</h3>
     <div id="filesList"></div>
-    <p class="muted">วางไฟล์สรุปไว้ในโฟลเดอร์ notes แล้วถามเดแม็กได้เลย</p>
+    <p class="muted">วางไฟล์สรุปไว้ในโฟลเดอร์ notes แล้วถาม{{NAME}}ได้เลย</p>
     <button class="ghost" id="openFolder">📂 เปิดโฟลเดอร์ notes</button>
+  </div>
+</aside>
+
+<aside id="trainDrawer" class="drawer" aria-label="สมุดฝึก">
+  <div class="top"><h2>🎓 สมุดฝึก{{NAME}}</h2><button id="closeTrain" title="ปิด">×</button></div>
+  <div class="body">
+    <p class="muted" style="margin-top:0">เก็บตัวอย่าง "เราพูด → {{NAME}}ตอบ" ไว้ฝึกสมองเล็กของ{{NAME}}เอง
+      ยิ่งเยอะ ยิ่งเป็นตัวเอง (เป้าหมาย 300 คู่ขึ้นไป)</p>
+    <div><span id="trainCount">0</span> <span class="muted">คู่ที่เก็บแล้ว</span></div>
+    <h3>1) เราพูดว่า</h3>
+    <div class="ideas" id="trainIdeas"></div>
+    <textarea id="trainUser" placeholder="เช่น แพ้บอสอีกแล้ว"></textarea>
+    <h3>2) {{NAME}}ตอบว่า</h3>
+    <div class="trainBtns"><button class="ghost" id="trainDraft">💡 ให้สมองในเครื่องเสนอ 3 แบบ</button></div>
+    <div id="trainDrafts"></div>
+    <textarea id="trainTaem" placeholder="เขียนเอง หรือกดเลือกแบบที่เสนอ แล้วแก้ให้เป็น{{NAME}}ที่สุด"></textarea>
+    <div class="trainBtns"><button class="ghost" id="trainSave">✅ เก็บคู่นี้</button></div>
+    <p class="muted" id="trainStatus"></p>
+    <p class="muted">⚠️ ใช้ได้แค่บทที่เราเขียนเอง หรือที่สมองในเครื่องเสนอ ห้ามก๊อปคำตอบเก่าในแชทมาใส่
+      เพราะคำตอบในแชทมาจาก Claude/ChatGPT ซึ่งกฎเขาห้ามเอาไปฝึก AI ตัวอื่น</p>
+    <h3>ที่เก็บไว้</h3>
+    <div id="trainList"></div>
   </div>
 </aside>
 
@@ -638,7 +707,7 @@
 
     <h3>สำรองชิป</h3>
     <p class="muted">เก็บชิป ความจำ โน้ต ไฟล์บทเรียน และรูปตัวเดิน ไว้ในไฟล์ .zip ไฟล์เดียว
-      แล้วก๊อปไปเก็บใน OneDrive หรือแฟลชไดรฟ์ ถ้าเครื่องพัง เดแม็กก็ไม่หาย</p>
+      แล้วก๊อปไปเก็บใน OneDrive หรือแฟลชไดรฟ์ ถ้าเครื่องพัง {{NAME}}ก็ไม่หาย</p>
     <button class="ghost" id="backupBtn">📦 สำรองชิปตอนนี้</button>
     <p class="muted" id="backupStatus"></p>
   </div>
@@ -666,7 +735,7 @@
     <details id="elevenBox" style="margin:10px 0 4px">
       <summary style="cursor:pointer">🎙️ ตั้งค่าเสียง ElevenLabs <span class="muted" id="elevenState"></span></summary>
       <p class="muted">ใช้เสียงที่ชอบจาก ElevenLabs (เช่นใน Voice Library) ต้องสมัครแพ็กเกจเสียเงิน
-        คิดเครดิตตามจำนวนตัวอักษรที่พูด ถ้ารหัสผิด เครดิตหมด หรือเน็ตหลุด เดแม็กจะใช้เสียงเปรมวดีน่ารัก/นิวัฒน์แทนให้เอง</p>
+        คิดเครดิตตามจำนวนตัวอักษรที่พูด ถ้ารหัสผิด เครดิตหมด หรือเน็ตหลุด {{NAME}}จะใช้เสียงเปรมวดีน่ารัก/นิวัฒน์แทนให้เอง</p>
       <p class="muted">1) รหัส API: elevenlabs.io → Developers → API Keys → สร้างรหัส แล้ววางในช่องนี้
         (รหัสเก็บไว้ในเครื่องนี้เท่านั้น ห้ามวางในแชทหรือให้ใครเห็น)</p>
       <div class="addnote"><input id="elevenKey" type="password" placeholder="รหัส API ของ ElevenLabs" autocomplete="off"></div>
@@ -689,19 +758,19 @@
 
     <h3>ร่างของ{{NAME}}บนหน้าจอ</h3>
     <div id="bodyList"></div>
-    <h3>ตัวละคร (ร่าง Godot)</h3>
+    <h3>ตัวละคร</h3>
     <div id="modelList"></div>
 
-    <!-- รหัส API ของ Claude: ซ่อนไว้ก่อน (โอมยังไม่ใช้ 18 ธ.ค.) โค้ดยังอยู่ เอา hidden ออกก็กลับมา -->
-    <div id="keyBox" hidden>
-    <h3>รหัส Claude (สำหรับสมอง Claude)</h3>
-    <p class="muted">สมัครและเติมเครดิตที่ console.anthropic.com (คนละบัญชีกับแพ็กเกจ Claude รายเดือน)
-      แล้วสร้าง API key มาใส่ตรงนี้ รหัสเก็บไว้ในเครื่องนี้เท่านั้น ห้ามให้ใครเห็น</p>
+    <!-- 🔑 กุญแจ API (18 ธ.ค. โอม: ทำแค่ช่องใส่กุญแจ ยังไม่บอกว่าใช้กับสมองไหน เดี๋ยวงง ค่อยต่อทีหลัง)
+         ตอนนี้เก็บเป็นกุญแจของ Anthropic (brains.set_key → demak_secrets.json ไม่เข้า git ไม่เข้าชุดแจก) -->
+    <div id="keyBox">
+    <h3>🔑 กุญแจ API</h3>
+    <p class="muted">ใส่กุญแจ API ของคุณเอง เก็บไว้ในเครื่องนี้เท่านั้น ห้ามให้ใครเห็น</p>
     <div class="addnote">
-      <input id="keyInput" type="password" placeholder="sk-ant-..." autocomplete="off">
+      <input id="keyInput" type="password" placeholder="วางกุญแจ API ตรงนี้" autocomplete="off" spellcheck="false">
       <button id="saveKey">บันทึก</button>
     </div>
-    <p class="muted" id="keyStatus"></p>
+    <p class="muted"><span id="keyStatus"></span> <button class="ghost" id="delKey" hidden>ลบกุญแจ</button></p>
     </div>
 
     <h3>เพิ่มสมองจาก Ollama</h3>
@@ -732,14 +801,18 @@
 <form id="form">
   <div class="wrap">
     <div id="chips"></div>
+    <div id="pending"></div>
     <div class="entry">
       <button type="button" id="plusBtn" class="full-only" title="เครื่องมือ" aria-label="เครื่องมือ"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg></button>
+      <button type="button" id="picBtn" title="แนบรูปหรือไฟล์ (หรือลากมาวาง / Ctrl+V)" aria-label="แนบรูปหรือไฟล์"><svg class="icon" aria-hidden="true"><use href="#pic"/></svg></button>
+      <input type="file" id="picFile" accept="image/*,.pdf,.txt,.md,.csv,.json,.log,.py,.gd,.js,.ts,.html,.css,.cs,.lua,.cpp,.c,.h,.java,.xml,.yaml,.yml,.ini,.srt" multiple hidden>
       <textarea id="input" rows="1" placeholder="พิมพ์ข้อความถึง{{NAME}}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" autofocus></textarea>
       <button id="send" title="ส่ง">ส่ง<svg class="icon" aria-hidden="true"><use href="#plane"/></svg></button>
     </div>
   </div>
 </form>
 <div id="plusMenu"></div>
+<div id="lightbox"><img alt=""></div>
 
 <script>
 const msgs = document.getElementById("msgs");
@@ -819,6 +892,8 @@ document.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change"
 // ----- ＋ เครื่องมือ: 🌐 ค้นเน็ต / 🎓 ครู (เปิดค้างไว้ โชว์เป็นป้ายเหนือช่องพิมพ์) · 👁️ อ่านจอ / 🎮 แปลเกม (กดแล้วทำเลย) -----
 let webMode = localStorage.getItem("demak-web") === "1";
 let teachOn = false;
+let autoDrive = false;  // ⏩ ทำเองจนเสร็จ (เฉพาะเรื่องนี้ จบแล้วกลับมาขออนุญาตเหมือนเดิม)
+let driveMode = false;  // 🖱️ ให้ช่วยทำบนจอ (ไม่จำข้ามการเปิดแอป ปลอดภัยกว่า)
 let scopeOn = false;  // 🎯 สโคปแปลเกม (รันแยกโปรแกรม เช็กสถานะกับแอปเป็นระยะ)
 async function setScope(on) {
   try { await post("/scope", { on }); } catch {}
@@ -891,6 +966,7 @@ document.getElementById("tabs").addEventListener("click", e => {
 const plusMenu = document.getElementById("plusMenu");
 function paintTools() {
   const tools = [];
+  if (feat.drive) tools.push(`<button type="button" data-t="drive" class="${driveMode ? "on" : ""}">🖱️ ให้ช่วยทำบนจอ</button>`);
   if (feat.web) tools.push(`<button type="button" data-t="web" class="${webMode ? "on" : ""}">🌐 ค้นเน็ต</button>`);
   if (feat.teach) tools.push(`<button type="button" data-t="teach" class="${teachOn ? "on" : ""}">🎓 โหมดครู</button>`);
   if (feat.eye) tools.push(`<button type="button" data-t="eye">👁️ อ่านจอแล้วตอบ</button>`);
@@ -898,6 +974,7 @@ function paintTools() {
   if (feat.trans) tools.push(`<button type="button" data-t="scope" class="${scopeOn ? "on" : ""}">🎯 สโคปแปลเกม</button>`);
   plusMenu.innerHTML = tools.join("") || `<div class="none">ปิดเครื่องมือหมดแล้ว เปิดได้ที่ ⚙️</div>`;
   const chips = [];
+  if (driveMode) chips.push(`<span class="chip">🖱️ ช่วยทำบนจอ<button type="button" data-off="drive" title="ปิด" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
   if (webMode) chips.push(`<span class="chip">🌐 ค้นเน็ต<button type="button" data-off="web" title="ปิด" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
   if (teachOn) chips.push(`<span class="chip"><svg class="icon" aria-hidden="true"><use href="#cap"/></svg>โหมดครู<button type="button" data-off="teach" title="ปิด" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
   if (scopeOn) chips.push(`<span class="chip">🎯 สโคปเปิดอยู่<button type="button" data-off="scope" title="ปิดสโคป" aria-label="ปิดสโคป"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
@@ -906,9 +983,12 @@ function paintTools() {
   document.getElementById("tabs").hidden = !feat.trans;
   if (!feat.trans && tab === "scope") setTab("chat");
   document.getElementById("chips").innerHTML = MINI ? "" : chips.join("");
-  input.placeholder = webMode ? "🌐 ถามอะไรก็ได้ เดี๋ยวค้นเน็ตให้…" : `พิมพ์ข้อความถึง${NAME}…`;
+  if (!feat.drive) driveMode = false;
+  input.placeholder = driveMode ? "🖱️ บอกว่าจะให้ทำอะไรบนจอ เช่น เปิดเครื่องคิดเลขแล้วกด 12+30" :
+    webMode ? "🌐 ถามอะไรก็ได้ เดี๋ยวค้นเน็ตให้…" : `พิมพ์ข้อความถึง${NAME}…`;
 }
 async function setTool(t, on) {
+  if (t === "drive") driveMode = on;
   if (t === "web") { webMode = on; localStorage.setItem("demak-web", on ? "1" : "0"); }
   if (t === "teach") { teachOn = on; await post("/teach", { on }); }
   paintTools();
@@ -920,7 +1000,8 @@ plusMenu.addEventListener("click", async e => {
   if (!b) return;
   document.body.classList.remove("plus-open");
   const t = b.dataset.t;
-  if (t === "web") await setTool("web", !webMode);
+  if (t === "drive") await setTool("drive", !driveMode);
+  else if (t === "web") await setTool("web", !webMode);
   else if (t === "teach") await setTool("teach", !teachOn);
   else if (t === "scope") { await setScope(!scopeOn); return; }
   else if (t === "eye") {
@@ -928,7 +1009,7 @@ plusMenu.addEventListener("click", async e => {
     input.value = ("อ่านจอ " + input.value).trim();  // ขึ้นต้นด้วย "อ่านจอ" = ให้เดแม็กดูหน้าจอก่อนตอบ
     sendMessage();
     return;
-  } else if (t === "trans") { post("/translate_game"); statusEl.textContent = "🎮 กำลังแปลจอ ดูที่ร่างเดแม็กนะ"; setTimeout(() => statusEl.textContent = "พร้อมคุย", 5000); }
+  } else if (t === "trans") { post("/translate_game"); statusEl.textContent = `🎮 กำลังแปลจอ ดูที่ร่าง${NAME}นะ`; setTimeout(() => statusEl.textContent = "พร้อมคุย", 5000); }
   input.focus();
 });
 document.getElementById("chips").addEventListener("click", e => {
@@ -966,11 +1047,28 @@ async function askOwner() {
   f.querySelector("input").focus();
 }
 
-function add(role, text) {
+function add(role, text, pics, docs) {
   msgs.querySelector(".empty")?.remove();
   const div = document.createElement("div");
   div.className = "msg " + (role === "user" ? "me" : "bot");
   div.innerHTML = render(text);
+  if (pics && pics.length) {  // 📎 รูปที่แนบมา (ชื่อไฟล์จากความจำ หรือ data URL ตอนเพิ่งส่ง)
+    const box = document.createElement("div");
+    box.className = "pics";
+    pics.forEach(p => {
+      const img = document.createElement("img");
+      img.src = p.startsWith("data:") ? p : "/chat_image/" + encodeURIComponent(p);
+      img.alt = "รูปที่แนบ";
+      box.appendChild(img);
+    });
+    div.prepend(box);
+  }
+  if (docs && docs.length) {  // 📄 ไฟล์ที่แนบมา (โชว์แค่ชื่อ)
+    const box = document.createElement("div");
+    box.className = "docs";
+    docs.forEach(n => { const s = document.createElement("span"); s.textContent = "📄 " + n; s.title = n; box.appendChild(s); });
+    div.prepend(box);
+  }
   msgs.appendChild(div);
   log.scrollTop = log.scrollHeight;
   return div;
@@ -987,7 +1085,7 @@ async function showHistory(h) {
   if (!h.length) return showEmpty();
   let q = "";
   h.forEach(m => {
-    const div = add(m.role, m.content);
+    const div = add(m.role, m.content, m.pics, m.docs);
     if (m.role === "user") q = m.content;
     else if (!m.scope) attachRate(div, q, m.content);  // 🎯 ข้อความจากสโคป ไม่ต้องให้คะแนน
   });
@@ -1064,11 +1162,132 @@ async function syncHistory() {
   syncing = false;
 }
 
+// ----- 📎 แนบรูป: ปุ่ม / ลากมาวาง / Ctrl+V (สูงสุด 4 รูปต่อข้อความ) -----
+let pending = [];  // data URL ของรูปที่รอส่ง
+let pendingDocs = [];  // ไฟล์เอกสารที่รอส่ง {name, data}
+const DOC_RE = /\.(pdf|txt|md|csv|json|log|py|gd|js|ts|html|css|cs|lua|cpp|c|h|java|xml|ya?ml|ini|srt)$/i;
+const pendingEl = document.getElementById("pending");
+const picFile = document.getElementById("picFile");
+function drawPending() {
+  pendingEl.innerHTML = "";
+  pending.forEach((u, i) => {
+    const d = document.createElement("div");
+    d.className = "p";
+    d.innerHTML = `<img alt="รูปที่จะส่ง"><button type="button" title="เอารูปนี้ออก" aria-label="เอารูปนี้ออก">×</button>`;
+    d.querySelector("img").src = u;
+    d.querySelector("button").onclick = () => { pending.splice(i, 1); drawPending(); };
+    pendingEl.appendChild(d);
+  });
+  pendingDocs.forEach((f, i) => {
+    const d = document.createElement("div");
+    d.className = "doc"; d.title = f.name;
+    d.innerHTML = `<span></span><button type="button" title="เอาไฟล์นี้ออก" aria-label="เอาไฟล์นี้ออก">×</button>`;
+    d.querySelector("span").textContent = "📄 " + f.name;
+    d.querySelector("button").onclick = () => { pendingDocs.splice(i, 1); drawPending(); };
+    pendingEl.appendChild(d);
+  });
+}
+function addPics(files) {
+  [...files].filter(f => !f.type.startsWith("image/") && DOC_RE.test(f.name)).slice(0, 3 - pendingDocs.length).forEach(f => {
+    if (f.size > 20e6) { statusEl.textContent = "ไฟล์ใหญ่เกินไป (เกิน 20 MB)"; return; }
+    const r = new FileReader();
+    r.onload = () => { if (pendingDocs.length < 3) { pendingDocs.push({ name: f.name, data: r.result }); drawPending(); } };
+    r.readAsDataURL(f);
+  });
+  [...files].filter(f => f.type.startsWith("image/")).slice(0, 4 - pending.length).forEach(f => {
+    if (f.size > 25e6) { statusEl.textContent = "รูปใหญ่เกินไป (เกิน 25 MB)"; return; }
+    const r = new FileReader();
+    r.onload = () => { if (pending.length < 4) { pending.push(r.result); drawPending(); } };
+    r.readAsDataURL(f);
+  });
+  input.focus();
+}
+document.getElementById("picBtn").addEventListener("click", () => picFile.click());
+picFile.addEventListener("change", () => { addPics(picFile.files); picFile.value = ""; });
+document.addEventListener("paste", e => {
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.type.startsWith("image/")).map(i => i.getAsFile());
+  if (files.length) { e.preventDefault(); addPics(files); }
+});
+let dragDepth = 0;
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
+document.addEventListener("dragenter", e => { if (hasFiles(e)) { dragDepth++; document.body.classList.add("dragging"); } });
+document.addEventListener("dragleave", e => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+document.addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener("drop", e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  addPics(e.dataTransfer.files);
+});
+const lightbox = document.getElementById("lightbox");
+msgs.addEventListener("click", e => {
+  if (e.target.matches(".pics img")) { lightbox.querySelector("img").src = e.target.src; lightbox.classList.add("on"); }
+});
+lightbox.addEventListener("click", () => lightbox.classList.remove("on"));
+
+// ----- 🖱️ ให้ช่วยทำบนจอ: แต้มเสนอทีละท่า โชว์จุดที่จะกด เจ้าของกด ✅ ถึงจะทำ -----
+function driveCard(r) {
+  const bot = add("assistant", "");
+  bot.classList.add("drive");
+  if (r.error) { bot.innerHTML = render("🖱️ " + r.error); return bot; }
+  const done = r.action === "done";
+  bot.innerHTML = `<div class="step"></div><div class="what"></div><div class="say"></div>`
+    + (r.preview ? `<img alt="จุดที่จะทำ">` : "")
+    + (done ? "" : `<div class="step">${autoDrive ? "⏩ ทำเองอยู่ · หยุดฉุกเฉิน: กด Esc หรือเอาเมาส์ไปมุมซ้ายบนสุดของจอ" : "ดูวงแดง/ท่าทางให้ถูกก่อนกด ถ้าไม่ตรง กด ⏹ หยุด"}</div>`)
+    + (done ? "" : `<div class="btns"><button type="button" class="ok">✅ ทำเลย</button>`
+      + (autoDrive ? "" : `<button type="button" class="auto" title="ทำต่อเองทุกท่าจนเสร็จ ไม่ต้องกดอนุญาต">⏩ ทำเองจนเสร็จ</button>`)
+      + `<button type="button" class="no">⏹ หยุด</button></div>`);
+  bot.querySelector(".step").textContent = done ? "🖱️ จบแล้ว" : `🖱️ ท่าที่ ${r.step}`;
+  bot.querySelector(".what").textContent = done ? "" : r.label;
+  bot.querySelector(".say").textContent = r.say || "";
+  if (r.preview) bot.querySelector("img").src = r.preview;
+  if (done) { autoDrive = false; send.disabled = false; statusEl.textContent = "พร้อมคุย"; histKey = ""; return bot; }
+  const ok = bot.querySelector(".ok"), no = bot.querySelector(".no"), auto = bot.querySelector(".auto");
+  if (auto) auto.onclick = () => { autoDrive = true; ok.click(); };
+  ok.onclick = async () => {
+    if (ok.disabled) return;
+    ok.disabled = no.disabled = true; if (auto) auto.disabled = true; ok.textContent = "กำลังทำ…";
+    statusEl.textContent = "🖱️ กำลังทำบนจอ…";
+    let nx;
+    try { nx = await fetch("/drive/go", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, auto: autoDrive }) }).then(x => x.json()); }
+    catch { nx = { error: "เชื่อมต่อ DeskMate ไม่ได้" }; }
+    ok.textContent = "✓ ทำแล้ว";
+    driveCard(nx);
+    if (nx.error) { autoDrive = false; send.disabled = false; statusEl.textContent = "พร้อมคุย"; }
+  };
+  no.onclick = async () => {
+    autoDrive = false;
+    ok.disabled = no.disabled = true; if (auto) auto.disabled = true; no.textContent = "หยุดแล้ว";
+    await post("/drive/stop", {}).catch(() => {});
+    send.disabled = false; statusEl.textContent = "พร้อมคุย"; histKey = "";
+  };
+  log.scrollTop = log.scrollHeight;
+  if (autoDrive) setTimeout(() => { if (autoDrive && !ok.disabled) ok.click(); }, 1200);  // ⏩ ทำท่าต่อไปเอง
+  return bot;
+}
+async function startDrive(goal) {
+  autoDrive = false;
+  input.value = ""; autosize();
+  add("user", "🖱️ " + goal);
+  const wait = add("assistant", "กำลังดูจอ…");
+  wait.classList.add("thinking");
+  send.disabled = true;
+  statusEl.textContent = "🖱️ กำลังดูจอ…";
+  let r;
+  try { r = await fetch("/drive/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ goal }) }).then(x => x.json()); }
+  catch { r = { error: "เชื่อมต่อ DeskMate ไม่ได้" }; }
+  wait.remove();
+  driveCard(r);
+  if (r.error) { send.disabled = false; statusEl.textContent = "พร้อมคุย"; }
+}
+
 async function sendMessage() {
   const text = input.value.trim();
-  if (!text || send.disabled) return;
+  if (driveMode && text && !pending.length && !pendingDocs.length) { if (!send.disabled) startDrive(text); return; }
+  const images = pending, files = pendingDocs;
+  if ((!text && !images.length && !files.length) || send.disabled) return;
   input.value = ""; autosize();
-  add("user", text);
+  pending = []; pendingDocs = []; drawPending();
+  add("user", text || (images.length ? "ช่วยดูรูปนี้ให้หน่อย" : "ช่วยสรุปไฟล์นี้ให้หน่อย"), images, files.map(f => f.name));
   const bot = add("assistant", "กำลังคิด…");
   bot.classList.add("thinking");
   send.disabled = true;
@@ -1080,7 +1299,7 @@ async function sendMessage() {
     const res = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, web: webMode && feat.web && !MINI, short: MINI }),
+      body: JSON.stringify({ text, images, files, web: webMode && feat.web && !MINI, short: MINI }),
     });
     // 🔊 สายพาน: เดแม็กเริ่มทำเสียงประโยคแรกระหว่างที่ยังคิดอยู่ ขอเสียงได้เลยไม่ต้องรอคำตอบจบ
     sid = res.headers.get("X-Speech-Id");
@@ -1101,12 +1320,12 @@ async function sendMessage() {
       log.scrollTop = log.scrollHeight;
     }
   } catch (e) {
-    reply += "\n[เชื่อมต่อเดแม็กไม่ได้ — ยังเปิด demak_web.py อยู่ไหม?]";
+    reply += "\n[เชื่อมต่อ DeskMate ไม่ได้ — ลองปิดแล้วเปิดแอปใหม่]";
     bot.innerHTML = render(reply);
   }
   send.disabled = false;
   statusEl.textContent = "พร้อมคุย";
-  if (!/^\[/.test(reply.trim()) && !reply.includes("[เชื่อมต่อเดแม็กไม่ได้")) attachRate(bot, text, reply);
+  if (!/^\[/.test(reply.trim()) && !reply.includes("[เชื่อมต่อ DeskMate ไม่ได้")) attachRate(bot, text, reply);
   fetch("/history").then(r => r.json()).then(h => { histKey = keyOf(h); }).catch(() => {});  // จำว่าเห็นข้อความนี้แล้ว
   const said = reply.replace(/^🔎[^\n]*\n+/, "");  // พูดคำตอบ (ข้ามบรรทัด "ค้นเน็ต: ...")
   // กล่องแชทข้างร่าง: ให้ร่างเป็นคนพูด ปากกับสีหน้าจะได้ขยับตาม
@@ -1198,14 +1417,28 @@ async function speak(text) {
 const petSw = document.getElementById("petSw");
 let petOn = false;
 async function syncPet() {
-  try { petOn = (await fetch("/pet").then(r => r.json())).running; petSw.checked = petOn; } catch {}
+  try { const p = await fetch("/pet").then(r => r.json()); petOn = p.running; petSw.checked = petOn; setAvatar(p.model); } catch {}
+}
+// รูปหน้าในหัวแอปและข้างคำตอบ ให้ตรงกับตัวละครที่เลือก (แต้ม = รูปจาก /avatar.png, เหมา = แม่มดเดิม)
+const witchSym = document.getElementById("witch"), witchOrig = witchSym.innerHTML;
+let avatarNow = "mao";
+function setAvatar(model) {
+  model = model || "mao";
+  if (model === avatarNow) return;
+  avatarNow = model;
+  witchSym.innerHTML = model === "mao" ? witchOrig
+    : `<image href="/avatar.png?m=${encodeURIComponent(model)}" x="0" y="0" width="96" height="96"/>`;
 }
 petSw.addEventListener("change", async () => {
   petOn = petSw.checked;
   await post("/pet", { on: petOn });
   setTimeout(syncPet, 2500);
 });
-if (!MINI) { syncPet(); setInterval(syncPet, 4000); }  // เผื่อเก็บร่างจากเมนูของมันเอง สวิตช์จะได้อัปเดตตาม
+if (!MINI) { syncPet(); setInterval(syncPet, 4000); }
+else {  // กล่องแชทข้างร่าง: คอยเช็กว่าโอมเปลี่ยนตัวละครไหม รูปหน้าจะได้ตรงกับร่างบนจอ
+  const syncFace = () => fetch("/pet").then(r => r.json()).then(p => setAvatar(p.model)).catch(() => {});
+  syncFace(); setInterval(syncFace, 4000);
+}  // เผื่อเก็บร่างจากเมนูของมันเอง สวิตช์จะได้อัปเดตตาม
 
 // ----- 🧩 เลือกสมอง -----
 const ICON = { local: "💻", cloud: "☁️", claude: "✳️" };
@@ -1245,12 +1478,13 @@ async function loadBrains() {
       <span class="tag">${ICON[b.kind] || "🧠"}</span>
       <span><b>${esc(b.label)}</b><small>${esc(b.note)}${b.id.startsWith("claude:") && !d.has_key ? " · ต้องใส่รหัสก่อน" : ""}</small></span>
     </div>`).join("");
-  document.getElementById("keyStatus").textContent = d.has_key ? "✅ มีรหัสแล้ว (ใส่ใหม่เพื่อเปลี่ยน, ปล่อยว่างแล้วกดบันทึกเพื่อลบ)" : "ยังไม่มีรหัส";
+  document.getElementById("keyStatus").textContent = d.has_key ? "✅ ใส่กุญแจแล้ว (วางอันใหม่แล้วกดบันทึกเพื่อเปลี่ยน)" : "ยังไม่ได้ใส่กุญแจ";
+  document.getElementById("delKey").hidden = !d.has_key;
   document.getElementById("transBrain").innerHTML = d.brains.filter(b => !b.id.startsWith("chatgpt:")).map(b =>
     `<option value="${esc(b.id)}" ${b.id === d.translate_brain ? "selected" : ""}>${ICON[b.kind] || ""} ${esc(b.label)}</option>`).join("");
   const pet = await fetch("/pet").then(r => r.json());
   const bodies = [
-    { id: "godot", icon: "🎮", label: "ร่าง Godot", note: pet.godot ? "ฟิสิกส์ ลากแล้วโยนได้ (แนะนำ)" : "ไม่เจอโปรแกรม Godot ในเครื่อง" },
+    { id: "godot", icon: "🎮", label: "ร่างขยับได้", note: pet.godot ? "ลาก โยน ทำท่าตามอารมณ์ (แนะนำ)" : "ต้องมีโปรแกรม Godot 4 ในเครื่อง" },
     { id: "python", icon: "🐍", label: "ตัวเดินแบบเดิม", note: "เบาที่สุด" },
   ];
   document.getElementById("bodyList").innerHTML = bodies.map(b => `
@@ -1259,8 +1493,8 @@ async function loadBrains() {
     </div>`).join("");
   // ตัวละครของร่าง Godot (18 ธ.ค.): เหมา / แต้ม
   const models = [
-    { id: "mao", icon: "🧙", label: "เหมา", note: "แม่มดผมส้ม (Live2D) ขยับนุ่ม" },
-    { id: "taem", icon: "🎨", label: "แต้ม", note: "เด็กศิลป์ แว่นดำ เสื้อคอเต่า · ChatGPT Astra วาด เป็นของโอมเอง" },
+    { id: "mao", icon: "🧙", label: "เหมา", note: "แม่มดผมส้ม ขยับนุ่ม (ใช้ได้เฉพาะเครื่องนี้)" },
+    { id: "taem", icon: "🎨", label: "แต้ม", note: "เด็กศิลป์ แว่นดำ เสื้อคอเต่า · ทำท่าตามอารมณ์ มองตามเมาส์" },
   ];
   document.getElementById("modelList").innerHTML = models.map(m => `
     <div class="brain model ${m.id === (pet.model || "mao") ? "on" : ""}" data-model="${m.id}">
@@ -1317,7 +1551,7 @@ async function testVoice() {
     const used = r.headers.get("X-Voice-Used") || pick.value;
     const usedName = ([...pick.options].find(o => o.value === used)?.text || used).split(" (")[0];
     status.textContent = used !== pick.value
-      ? `⚠️ เสียง${name}ใช้ไม่ได้ตอนนี้ (บริการไม่ตอบ) เลยใช้เสียง${usedName}แทนไปก่อน เดแม็กจะลองเสียง${name}ใหม่ทุกครั้งที่พูด`
+      ? `⚠️ เสียง${name}ใช้ไม่ได้ตอนนี้ (บริการไม่ตอบ) เลยใช้เสียง${usedName}แทนไปก่อน ${NAME}จะลองเสียง${name}ใหม่ทุกครั้งที่พูด`
       : `✅ ตอนนี้ใช้เสียง${name}`;
     if (audio) audio.pause();
     audio = new Audio(URL.createObjectURL(await r.blob()));
@@ -1358,8 +1592,14 @@ document.getElementById("modelList").addEventListener("click", async e => {
 });
 document.getElementById("saveKey").addEventListener("click", async () => {
   const box = document.getElementById("keyInput");
+  if (!box.value.trim()) { document.getElementById("keyStatus").textContent = "วางกุญแจก่อนแล้วค่อยกดบันทึก"; return; }
   await post("/brains/key", { key: box.value });
-  box.value = "";
+  box.value = "";  // ไม่โชว์กุญแจค้างไว้บนจอ
+  loadBrains();
+});
+document.getElementById("delKey").addEventListener("click", async () => {
+  if (!confirm("ลบกุญแจ API ออกจากเครื่องนี้ไหม?")) return;
+  await post("/brains/key", { key: "" });
   loadBrains();
 });
 document.getElementById("pullBtn").addEventListener("click", async () => {
@@ -1389,7 +1629,7 @@ async function checkEngine(start) {
   }
   if (!s.engine) {  // ตัวรันสมองหายไป (ไม่ได้มากับชุดแจก) โหลดไฟล์สมองไปก็ใช้ไม่ได้
     engineBar.hidden = false;
-    document.getElementById("engineText").textContent = "ไม่เจอโฟลเดอร์ engine ข้าง Demak.exe ลองโหลดเดแม็กชุดใหม่";
+    document.getElementById("engineText").textContent = "ไม่เจอโฟลเดอร์ engine ข้าง Demak.exe ลองติดตั้ง DeskMate ใหม่";
     return;
   }
   if (start && !s.downloading && !s.error) { s = await post("/engine/download"); }
@@ -1479,7 +1719,65 @@ function openSet() { document.body.classList.add("set-open"); loadFeatures(); sy
 function closeSet() { document.body.classList.remove("set-open"); }
 document.getElementById("setBtn").addEventListener("click", openSet);
 document.getElementById("closeSet").addEventListener("click", () => { closeSet(); input.focus(); });
-const closeAll = () => { closeBrain(); closeChip(); closeModel(); closeSet(); document.body.classList.remove("plus-open"); };
+// 🎓 สมุดฝึก: บทคุยไว้ฝึกสมองเล็กของตัวละคร (ร่างจากสมองในเครื่องเท่านั้น)
+const trainUser = document.getElementById("trainUser"), trainTaem = document.getElementById("trainTaem");
+const trainStatus = document.getElementById("trainStatus");
+let trainFrom = "owner", trainPicked = "";
+async function loadTrain() {
+  const d = await fetch("/train").then(r => r.json());
+  document.getElementById("trainCount").textContent = d.items.length;
+  document.getElementById("trainIdeas").innerHTML = d.ideas.map(s => `<button type="button">${esc(s)}</button>`).join("");
+  const box = document.getElementById("trainList");
+  box.innerHTML = d.items.length
+    ? d.items.map((it, i) => ({ it, i })).reverse().map(({ it, i }) => `<div class="note">🗣️ ${esc(it.user)}\n💬 ${esc(it.taem)}`
+      + `<small>${it.from === "local" ? "สมองในเครื่องเสนอ" : "เขียนเอง"} · ${esc(it.at)}</small>`
+      + `<button type="button" data-i="${i}" title="ลบคู่นี้">×</button></div>`).join("")
+    : `<p class="muted">ยังไม่มี ลองพิมพ์คู่แรกดู</p>`;
+}
+function openTrain() { closeSet(); document.body.classList.add("train-open"); trainStatus.textContent = ""; loadTrain(); }
+function closeTrain() { document.body.classList.remove("train-open"); }
+document.getElementById("trainBtn").addEventListener("click", openTrain);
+document.getElementById("closeTrain").addEventListener("click", closeTrain);
+document.getElementById("trainIdeas").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (b) { trainUser.value = b.textContent; trainTaem.focus(); }
+});
+document.getElementById("trainDraft").addEventListener("click", async () => {
+  const user = trainUser.value.trim();
+  if (!user) { trainStatus.textContent = "พิมพ์ข้อ 1 ก่อนนะ"; return; }
+  const btn = document.getElementById("trainDraft"); btn.disabled = true;
+  trainStatus.textContent = "💡 สมองในเครื่องกำลังคิด… (ไม่ใช้ Claude/ChatGPT)";
+  try {
+    const r = await fetch("/train/drafts", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user }) }).then(r => r.json());
+    if (r.error) throw new Error(r.error);
+    document.getElementById("trainDrafts").innerHTML = r.drafts.map(d => `<button type="button" class="draft">${esc(d)}</button>`).join("");
+    trainStatus.textContent = "กดเลือกแบบที่ชอบ แล้วแก้ได้ตามใจ";
+  } catch (e) { trainStatus.textContent = "⚠️ " + e.message; }
+  btn.disabled = false;
+});
+document.getElementById("trainDrafts").addEventListener("click", e => {
+  const b = e.target.closest(".draft"); if (!b) return;
+  trainTaem.value = trainPicked = b.textContent; trainFrom = "local"; trainTaem.focus();
+});
+document.getElementById("trainSave").addEventListener("click", async () => {
+  const user = trainUser.value.trim(), taem = trainTaem.value.trim();
+  if (!user || !taem) { trainStatus.textContent = "ต้องมีทั้งข้อ 1 และข้อ 2"; return; }
+  // เลือกจากที่สมองเสนอแล้วแก้ = นับว่าเขียนเอง
+  const from = trainFrom === "local" && taem === trainPicked ? "local" : "owner";
+  const r = await fetch("/train/add", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user, taem, from }) }).then(r => r.json());
+  if (r.error) { trainStatus.textContent = "⚠️ " + r.error; return; }
+  trainUser.value = trainTaem.value = ""; trainFrom = "owner"; trainPicked = "";
+  document.getElementById("trainDrafts").innerHTML = "";
+  trainStatus.textContent = `✅ เก็บแล้ว (${r.count} คู่)`; loadTrain(); trainUser.focus();
+});
+document.getElementById("trainList").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  await fetch("/train/delete", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ index: +b.dataset.i }) });
+  loadTrain();
+});
+const closeAll = () => { closeTrain(); closeBrain(); closeChip(); closeModel(); closeSet(); document.body.classList.remove("plus-open"); };
 document.getElementById("shade").addEventListener("click", closeAll);
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;

@@ -42,13 +42,95 @@ events_lock = threading.Lock()
 translating = threading.Event()
 
 
+def default_model() -> str:
+    """ตัวละครเริ่มต้น: มีเหมา (Live2D ในเครื่องนี้) ใช้เหมา ไม่มี (ชุดแจก) ใช้แต้ม"""
+    return "mao" if (chip.APP_DIR / "pet" / "live2d" / "mao").is_dir() else "taem"
+
+
+PIC_DIR = chip.APP_DIR / "chat_images"  # รูปที่แนบในแชท (ข้อมูลส่วนตัว ไม่ใส่ชุดแจก)
+
+
+def save_pics(urls: list) -> tuple[list[bytes], list[str]]:
+    """รูปจากหน้าแชท (data URL) -> ย่อไม่เกิน 1600px เก็บเป็น PNG ใน chat_images คืน (ข้อมูลรูป, ชื่อไฟล์)"""
+    import base64, io, time
+    from PIL import Image
+    PIC_DIR.mkdir(exist_ok=True)
+    datas, names = [], []
+    for i, u in enumerate(urls[:4]):  # ครั้งละไม่เกิน 4 รูป
+        try:
+            im = Image.open(io.BytesIO(base64.b64decode(str(u).split(",", 1)[-1])))
+            im.load()
+        except Exception:
+            continue
+        im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
+        im.thumbnail((1600, 1600))
+        buf = io.BytesIO()
+        im.save(buf, "PNG")
+        name = f"{time.strftime('%Y%m%d-%H%M%S')}-{i}.png"
+        (PIC_DIR / name).write_bytes(buf.getvalue())
+        datas.append(buf.getvalue())
+        names.append(name)
+    return datas, names
+
+
+DOC_LIMIT = 30000  # ตัวอักษรสูงสุดต่อไฟล์ที่แนบ (ยาวกว่านี้ตัดท้าย สมองจะได้ไม่อืด)
+
+
+def read_docs(files: list) -> tuple[str, list[str]]:
+    """ไฟล์เอกสารที่แนบในแชท (PDF / ข้อความ / โค้ด) -> (ข้อความให้สมองอ่าน, ชื่อไฟล์) ไม่เก็บไฟล์ไว้"""
+    import base64, io
+    blocks, names = [], []
+    for f in files[:3]:  # ครั้งละไม่เกิน 3 ไฟล์
+        name = Path(str(f.get("name", "ไฟล์"))).name[:80]
+        try:
+            raw = base64.b64decode(str(f.get("data", "")).split(",", 1)[-1])
+        except Exception:
+            continue
+        if name.lower().endswith(".pdf"):
+            try:
+                from pypdf import PdfReader
+                pages = PdfReader(io.BytesIO(raw)).pages
+                text = "\n".join(f"(หน้า {i}) {(p.extract_text() or '').strip()}" for i, p in enumerate(pages, 1))
+            except Exception:
+                text = ""
+            if not text.replace("(หน้า", "").strip(" 0123456789)\n"):
+                text = "(PDF นี้อ่านตัวหนังสือไม่ได้ อาจเป็นรูปสแกน)"
+        else:
+            text = next((raw.decode(enc) for enc in ("utf-8-sig", "cp874") if _decodes(raw, enc)), "")
+            if not text or "\x00" in text[:2000]:
+                text = "(ไฟล์นี้ไม่ใช่ไฟล์ข้อความ อ่านไม่ได้)"
+        cut = len(text) > DOC_LIMIT
+        blocks.append(f"\n\n=== ไฟล์ที่ผู้ใช้แนบมา: {name} ===\n{text[:DOC_LIMIT]}"
+                      + ("\n(…ไฟล์ยาวมาก ตัดส่วนท้ายออก)" if cut else "") + f"\n=== จบไฟล์ {name} ===")
+        names.append(name)
+    return "".join(blocks), names
+
+
+def _decodes(raw: bytes, enc: str) -> bool:
+    try:
+        raw.decode(enc)
+        return True
+    except UnicodeDecodeError:
+        return False
+
+
+def _drive_note(goal: str, log: list[str], end: str) -> None:
+    """จดเรื่องที่แต้มขับจอลงแชท จะได้คุยต่อได้ว่าทำอะไรไปแล้ว"""
+    steps = "\n".join(f"{i}. {s}" for i, s in enumerate(log, 1)) or "(ยังไม่ได้ทำอะไร)"
+    with lock:
+        h = load_history()
+        h.append({"role": "user", "content": f"🖱️ ช่วยทำบนจอให้หน่อย: {goal}"})
+        h.append({"role": "assistant", "content": f"🖱️ {end}\n\nสิ่งที่ทำไป:\n{steps}"})
+        save_history(h)
+
+
 def push_event(kind: str, text: str = "") -> None:
     with events_lock:
         events.append({"type": kind, "text": text})
 
 
 # ---------- สวิตช์เปิด/ปิดแต่ละฟังก์ชัน (หน้า ⚙️ ตั้งค่า) ----------
-FEATURES = {"web": True, "teach": True, "eye": True, "trans": True, "rate": True, "notes": True, "mini": True}
+FEATURES = {"drive": True, "web": True, "teach": True, "eye": True, "trans": True, "rate": True, "notes": True, "mini": True}
 
 
 def features() -> dict:
@@ -256,9 +338,23 @@ class Handler(BaseHTTPRequestHandler):
             self._json(feedback.load())
         elif self.path == "/pet":
             self._json({"running": petctl.is_running(), "body": petctl.body(), "godot": petctl.godot_exe() is not None,
-                        "model": load_settings().get("body_model", "mao")})
+                        "model": load_settings().get("body_model", default_model())})
         elif self.path.startswith("/theme.css"):
             self._send(200, theme.css().encode(), "text/css; charset=utf-8")
+        elif self.path.startswith("/chat_image/"):
+            name = Path(self.path.split("/chat_image/", 1)[1].split("?")[0]).name  # กันชื่อไฟล์แบบ ../
+            f = PIC_DIR / name
+            if name.endswith(".png") and f.is_file():
+                self._send(200, f.read_bytes(), "image/png", {"Cache-Control": "max-age=86400"})
+            else:
+                self._send(404, b"", "text/plain")
+        elif self.path.startswith("/avatar.png"):
+            # รูปหน้าตัวละครที่เลือก ไว้โชว์ในหัวแอปและข้างคำตอบ (เหมา = ไม่มีไฟล์ ใช้รูปแม่มดในหน้าแอป)
+            f = chip.APP_DIR / "pet" / str(load_settings().get("body_model", default_model())) / "avatar.png"
+            if f.is_file():
+                self._send(200, f.read_bytes(), "image/png")
+            else:
+                self._send(404, b"", "text/plain")
         elif self.path.startswith("/theme/"):
             from urllib.parse import unquote
 
@@ -327,6 +423,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/chip":
             self._json({"text": chip.read_text(), "name": chip.name(), "sees": chip.persona(),
                         "owner_known": chip.owner_known()})
+        elif self.path == "/train":
+            import train  # 🎓 สมุดฝึกแต้ม
+            self._json({"items": train.load(), "ideas": train.IDEAS})
         elif self.path == "/notes":
             self._json({**BRAIN.stats(), "items": list(reversed(BRAIN.notes))})
         else:
@@ -346,6 +445,37 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": chatgpt_account.start_login()})
             else:
                 self._json({"ok": chatgpt_account.disconnect()})
+            return
+
+        if self.path.startswith("/drive/"):
+            # 🖱️ แต้มขับจอ: เสนอทีละท่า เจ้าของกด ✅ ถึงจะทำ (ดู driver.py)
+            import driver
+            try:
+                if self.path == "/drive/start":
+                    if not features().get("drive"):
+                        raise ValueError("ปิดความสามารถนี้ไว้ใน ⚙️")
+                    goal = str(data.get("goal", "")).strip()
+                    if not goal:
+                        raise ValueError("บอกก่อนว่าจะให้ทำอะไร")
+                    res = driver.start(goal)
+                    if res["action"] == "done":  # ทำไม่ได้ตั้งแต่แรก (เช่น ขอให้จ่ายเงิน)
+                        _drive_note(goal, driver.stop(), res["say"])
+                    self._json(res)
+                elif self.path == "/drive/go":
+                    res = driver.go(str(data.get("id", "")), auto=bool(data.get("auto")))
+                    if res["action"] == "done":
+                        _drive_note(driver.SESSION.get("goal", ""), driver.stop(), res["say"])
+                    self._json(res)
+                elif self.path == "/drive/stop":
+                    goal = driver.SESSION.get("goal", "")
+                    log = driver.stop()
+                    if goal:
+                        _drive_note(goal, log, "เจ้าของกดหยุด")
+                    self._json({"ok": True})
+                else:
+                    self._json({"error": "ไม่รู้จัก"}, 404)
+            except Exception as e:  # noqa: BLE001 — แจ้งในการ์ดให้เจ้าของเห็น
+                self._json({"error": str(e) or type(e).__name__}, 400)
             return
 
         if self.path == "/reset":
@@ -537,7 +667,7 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("model") in ("mao", "taem"):
                 save_setting("body_model", data["model"])
                 petctl.restart()
-            self._json({"model": load_settings().get("body_model", "mao"), "running": petctl.is_running()})
+            self._json({"model": load_settings().get("body_model", default_model()), "running": petctl.is_running()})
             return
         if self.path == "/pet":
             # ปุ่ม 🤖: เรียกตัวเดินออกมา / เก็บกลับ และจำไว้สำหรับครั้งหน้า
@@ -551,7 +681,8 @@ class Handler(BaseHTTPRequestHandler):
             if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:", "chatgpt:")):
                 brains.set_current(brain_id)
                 if brain_id.startswith("builtin:"):
-                    engine.start_download()  # เลือกสมองในตัวแต่ยังไม่มี: เริ่มโหลดให้เลย
+                    engine.use(brain_id.partition(":")[2])
+                    engine.start_download(brain_id.partition(":")[2])  # เลือกสมองในตัวแต่ยังไม่มี: เริ่มโหลดให้เลย
             self._json({"current": brains.current(), "current_label": brains.label(brains.current())})
             return
         if self.path == "/brains/key":
@@ -591,6 +722,21 @@ class Handler(BaseHTTPRequestHandler):
                 webbrowser.open(url)
             self._json({"ok": ok})
             return
+        if self.path.startswith("/train/"):
+            import train  # 🎓 สมุดฝึกแต้ม: ร่างจากสมองในตัวเท่านั้น (ห้ามเอาคำตอบ Claude/ChatGPT ไปฝึก)
+            try:
+                if self.path == "/train/drafts":
+                    self._json({"drafts": train.drafts(str(data.get("user", "")))})
+                elif self.path == "/train/add":
+                    self._json({"count": train.add(str(data.get("user", "")), str(data.get("taem", "")),
+                                                   str(data.get("from", "owner")))})
+                elif self.path == "/train/delete":
+                    self._json({"count": train.delete(int(data.get("index", -1)))})
+                else:
+                    self._send(404, b"not found", "text/plain")
+            except Exception as e:
+                self._json({"error": str(e)}, 400)
+            return
         if self.path == "/notes/open-folder":
             os.startfile(BRAIN.folder)  # เปิดโฟลเดอร์ notes ใน File Explorer
             self._json({"ok": True})
@@ -601,6 +747,12 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         text = str(data.get("text", "")).strip()
+        pics, pic_names = save_pics(data.get("images") or []) if data.get("images") else ([], [])
+        docs, doc_names = read_docs(data.get("files") or []) if data.get("files") else ("", [])
+        if not text and pics:
+            text = "ช่วยดูรูปนี้ให้หน่อย"
+        if not text and doc_names:
+            text = "ช่วยสรุปไฟล์นี้ให้หน่อย"
         if not text:
             self._json({"error": "ข้อความว่าง"}, 400)
             return
@@ -609,12 +761,12 @@ class Handler(BaseHTTPRequestHandler):
         if data.get("whole"):
             # ร่างที่อ่านคำตอบแบบไหลไม่ได้ (เช่น Godot): รอให้ตอบจบ แล้วส่งทีเดียวพร้อมบอกความยาว
             # (เสียงเริ่มทำระหว่างคิดแล้ว ร่างขอเสียงจาก X-Speech-Id ได้เลย)
-            extra = PET_STYLE if data.get("short") else ""
+            extra = (PET_STYLE if data.get("short") else "") + docs
             with lock:
                 history[:] = load_history()
                 reply = ""
                 try:
-                    for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill")):
+                    for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names, doc_names=doc_names):
                         reply += piece
                         if live:
                             live.feed(reply)
@@ -638,9 +790,9 @@ class Handler(BaseHTTPRequestHandler):
             # อ่านความจำล่าสุดจากไฟล์ก่อน เผื่อเดแม็กตัวเดินเพิ่งคุยไป จะได้ไม่ทับกัน
             history[:] = load_history()
             try:
-                extra = PET_STYLE if data.get("short") else ""  # ร่างเล็ก (เช่น Godot) ขอคำตอบสั้น
+                extra = (PET_STYLE if data.get("short") else "") + docs  # ร่างเล็ก (เช่น Godot) ขอคำตอบสั้น
                 reply = ""
-                for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill")):
+                for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names, doc_names=doc_names):
                     reply += piece
                     if live:
                         live.feed(reply)

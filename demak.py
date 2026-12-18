@@ -154,15 +154,18 @@ def web_block(results: list[dict]) -> str:
     )
 
 
-def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = "", skill: str | None = None):
+def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = "", skill: str | None = None,
+                pics: list[bytes] | None = None, pic_names: list[str] | None = None, doc_names: list[str] | None = None):
     """ส่งข้อความให้เดแม็ก แล้วส่งคำตอบออกมาทีละชิ้น (ใช้ได้ทั้ง terminal และหน้าเว็บ)
     web=True หรือขึ้นต้นด้วย "ค้นเน็ต ..." = ค้นอินเทอร์เน็ตก่อนตอบ
+    pics = รูปที่ผู้ใช้แนบมา (PNG) · pic_names = ชื่อไฟล์ใน chat_images ไว้โชว์ในแชทย้อนหลัง
     พอตอบจบ จะบันทึกลงความจำให้เอง"""
-    history.append({"role": "user", "content": text})
+    history.append({"role": "user", "content": text, **({"pics": pic_names} if pic_names else {}),
+                    **({"docs": doc_names} if doc_names else {})})
     history[:] = history[-MAX_TURNS * 2 :]
 
     # "จำไว้ว่า ..." -> จดลงสมองที่ 2 ทันที ไม่ต้องรอโมเดล
-    body = Brain.note_command(text)
+    body = None if pics or doc_names else Brain.note_command(text)
     if body:
         BRAIN.add(body)
         reply = f"📝 จดลงสมองที่ 2 แล้วครับ: {body}"
@@ -172,9 +175,10 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
         return
 
     # ความสามารถเสริม (เช่น "อ่านจอ ...") : ผู้เชี่ยวชาญไปหาข้อมูล/รูปมาก่อน แล้วสมองค่อยตอบ
-    sk, sk_question = skills.find(text, force=skill)
-    images: list[bytes] = []
-    model_history = [m for m in history if not m.get("scope")]  # 🎯 คำแปลจากสโคปไม่ต้องให้สมองอ่าน
+    sk, sk_question = (None, text) if pics or doc_names else skills.find(text, force=skill)  # แนบรูปมา = ดูรูปนั้นเลย
+    images: list[bytes] = list(pics or [])
+    model_history = [_with_attach_note(m) for m in history if not m.get("scope")]  # 🎯 คำแปลจากสโคปไม่ต้องให้สมองอ่าน
+    model_history[-1] = {"role": "user", "content": text}  # ข้อความล่าสุด: รูป/ไฟล์ส่งไปจริงแล้ว ไม่ต้องมีหมายเหตุ
     prefix = ""
     if sk:
         yield (prefix := f"{sk.name}…\n\n")
@@ -185,7 +189,7 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
             history.pop()
             save_history(history)
             return
-        images = res.images
+        images += res.images
         extra += res.context
         model_history = model_history[:-1] + [{"role": "user", "content": res.question}]
 
@@ -233,6 +237,15 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
         else:
             history.pop()  # ตอบไม่สำเร็จ ไม่ต้องจำคำถามค้างไว้
         save_history(history)
+
+
+def _with_attach_note(m: dict) -> dict:
+    """ข้อความเก่าที่เคยแนบรูป/ไฟล์: บอกสมองว่าตอนนั้นแนบอะไร (ตัวรูป/เนื้อไฟล์ไม่ส่งซ้ำ) จะได้ไม่งงว่าคำตอบเก่ามาจากไหน"""
+    if m.get("role") != "user" or not (m.get("pics") or m.get("docs")):
+        return m
+    what = [f"รูป {len(m['pics'])} รูป"] if m.get("pics") else []
+    what += [f"ไฟล์ {n}" for n in m.get("docs") or []]
+    return {"role": "user", "content": m["content"] + f"\n(ข้อความนี้แนบ {', '.join(what)} มาด้วย ตอนนั้นได้ดู/อ่านแล้ว ตอนนี้ไม่มีให้ดูซ้ำ)"}
 
 
 def fix_foreign(text: str) -> str:

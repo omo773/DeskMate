@@ -56,6 +56,9 @@ def godot_exe() -> Path | None:
     saved = _settings().get("godot_exe")
     if saved and Path(saved).is_file():
         return Path(saved)
+    bundled = APP_DIR / "godot_engine" / "Godot.exe"  # ชุดแจก/ตัวติดตั้ง: Godot มากับเดแม็กเลย ไม่ต้องลงเอง
+    if bundled.is_file():
+        return bundled
     home = Path(os.environ.get("USERPROFILE", ""))
     for root in (home / "Downloads", home / "Desktop", home / "OneDrive" / "Desktop", home / "Documents"):
         for pattern in ("Godot_v4*_win64.exe", "Godot_v4*/Godot_v4*_win64.exe"):

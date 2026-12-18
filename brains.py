@@ -51,7 +51,10 @@ def _write(path, data: dict) -> None:
 
 
 def current() -> str:
-    return _read(SETTINGS_FILE).get("brain", DEFAULT_BRAIN)
+    brain_id = _read(SETTINGS_FILE).get("brain", DEFAULT_BRAIN)
+    if brain_id.startswith("builtin:"):
+        engine.use(brain_id.partition(":")[2])  # บอกสมองในตัวว่าเลือกขนาดไหนไว้ (4B/9B)
+    return brain_id
 
 
 def set_current(brain_id: str) -> None:
@@ -76,7 +79,7 @@ def set_key(key: str) -> None:
 def label(brain_id: str) -> str:
     kind, _, name = brain_id.partition(":")
     if kind == "builtin":
-        return BUILTIN_LABEL
+        return engine.MODELS.get(name, engine.MODELS[engine.DEFAULT])["label"]
     if kind == "claude":
         return next((l for m, l, _ in CLAUDE_MODELS if m == name), name) + " (API)"
     if kind == "claudecode":
@@ -99,12 +102,12 @@ def local_brain() -> str:
 
 def list_brains() -> list[dict]:
     out = [{
-        "id": DEFAULT_BRAIN,
-        "label": BUILTIN_LABEL,
+        "id": f"builtin:{name}",
+        "label": m["label"],
         "kind": "local",
-        "note": "อยู่ในตัวเดแม็ก ฟรี ไม่ต้องต่อเน็ต ไม่ต้องมี Ollama · ดูภาพได้" if engine.ready()
-        else "ต้องโหลดสมองก่อน 3.4 GB (ครั้งเดียว)",
-    }]
+        "note": "อยู่ในตัวแอป ฟรี ไม่ต้องต่อเน็ต ไม่ต้องมี Ollama · ดูภาพได้" if engine.ready(name)
+        else f"กดเลือกแล้วจะโหลดสมองให้ {m['size']} (ครั้งเดียว)",
+    } for name, m in engine.MODELS.items()]
     try:
         for m in ollama.list().models:
             name = m.model
@@ -162,7 +165,7 @@ def _claude_code(system, history, model, images=None):
         raise BrainError("สมอง Claude แบบแพ็กเกจรายเดือนยังดูภาพไม่ได้ ใช้ qwen หรือ Claude (API) สำหรับอ่านจอ")
     # ประวัติแชทล่าสุดเขียนเป็นบทสนทนา แล้วต่อด้วยคำถามล่าสุด
     turns = history[-8:]
-    convo = "\n\n".join(("เจ้าของ: " if m["role"] == "user" else "คุณ (เดแม็ก): ") + m["content"] for m in turns[:-1])
+    convo = "\n\n".join(("เจ้าของ: " if m["role"] == "user" else "คุณ: ") + m["content"] for m in turns[:-1])
     prompt = (f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "") + (turns[-1]["content"] if turns else "")
     # ส่งคำตอบมาทีละคำ (stream-json) ได้คำแรกก็ส่งต่อเลย เดแม็กจะเริ่มพูดได้ก่อนคิดจบ
     args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
@@ -265,7 +268,7 @@ def _codex(system, history, model="", images=None):
     if not exe:
         raise BrainError("ยังไม่ได้ติดตั้ง Codex (ตัวเชื่อม ChatGPT)")
     turns = history[-8:]
-    convo = "\n\n".join(("เจ้าของ: " if m["role"] == "user" else "คุณ (เดแม็ก): ") + m["content"] for m in turns[:-1])
+    convo = "\n\n".join(("เจ้าของ: " if m["role"] == "user" else "คุณ: ") + m["content"] for m in turns[:-1])
     prompt = (f"<คำสั่งของคุณ>\n{system}\n\nตอบเป็นข้อความคุยกันเท่านั้น ไม่ต้องใช้เครื่องมือ ไม่ต้องรันคำสั่ง ไม่ต้องอ่านไฟล์\n</คำสั่งของคุณ>\n\n"
               + (f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "")
               + "ข้อความล่าสุดของเจ้าของ:\n" + (turns[-1]["content"] if turns else ""))
@@ -349,6 +352,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
     if kind != "builtin":
         system += context
     if kind == "builtin":
+        engine.use(name if brain_id.startswith("builtin:") else engine.DEFAULT)
         try:
             yield from engine.stream(system, history, images, context)
         except engine.EngineError as e:
