@@ -1,4 +1,4 @@
-﻿# ทำ "ชุดแจก" เดแม็ก: เดแม็กตัวใหม่เอี่ยม ไม่มีชิป ความจำ โน้ต หรือการตั้งค่าของเจ้าของเครื่องนี้
+﻿# ทำ "ชุดแจก" DeskMate: DeskMate ตัวใหม่เอี่ยม ไม่มีชิป ความจำ โน้ต หรือการตั้งค่าของเจ้าของเครื่องนี้
 # รัน:  powershell -ExecutionPolicy Bypass -File .\make_release.ps1
 # ได้ไฟล์ release\Demak.zip เอาไปแจกได้เลย (ต้องสร้างแอปด้วย build_app.ps1 ก่อน)
 # หมายเหตุ: ไฟล์นี้ต้องบันทึกแบบ UTF-8 with BOM ไม่งั้น PowerShell อ่านภาษาไทยไม่ออก
@@ -9,11 +9,11 @@ $out = Join-Path $PSScriptRoot "release\Demak"
 if (Test-Path "release") { cmd /c rmdir /s /q "release" }
 New-Item -ItemType Directory -Force $out, "$out\godot", "$out\pet", "$out\notes", "$out\theme" | Out-Null
 
-# 1) ตัวโปรแกรม + ตัวรันสมอง (ไฟล์สมองไม่ใส่ เพราะใหญ่ 3.4 GB เดแม็กจะโหลดเองตอนเปิดครั้งแรก)
+# 1) ตัวโปรแกรม + ตัวรันสมอง (ไฟล์สมองไม่ใส่ เพราะใหญ่ 3.4 GB DeskMate จะโหลดเองตอนเปิดครั้งแรก)
 Copy-Item dist\Demak.exe $out
 if (-not (Test-Path "engine\llama-server.exe")) { Write-Host "หยุด: ไม่มีโฟลเดอร์ engine (ตัวรันสมอง)"; exit 1 }
 Copy-Item engine "$out\engine" -Recurse
-# 1.5) โค้ดเดแม็ก (Demak.exe อ่านโค้ดจากโฟลเดอร์ app ทุกครั้งที่เปิด คนที่ได้ไปแก้เองได้ ไม่ต้องสร้างแอปใหม่)
+# 1.5) โค้ด DeskMate (Demak.exe อ่านโค้ดจากโฟลเดอร์ app ทุกครั้งที่เปิด คนที่ได้ไปแก้เองได้ ไม่ต้องสร้างแอปใหม่)
 New-Item -ItemType Directory -Force "$out\app" | Out-Null
 Get-ChildItem *.py -Exclude "make_*.py", "launcher.py", "installer.py" | Copy-Item -Destination "$out\app"
 Copy-Item demak_web.html "$out\app"
@@ -21,7 +21,7 @@ if (-not (Test-Path "$out\app\demak_app.py")) { Write-Host "หยุด: ก๊
 # 2) ร่าง Godot (ไม่เอาตำแหน่งที่วางไว้ของเครื่องนี้)
 foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd", "live2d_body.gd", "pose_rig.gd") { Copy-Item "godot\$f" "$out\godot" }
 foreach ($f in "rig.gd.uid", "live2d_body.gd.uid", "pose_rig.gd.uid") { if (Test-Path "godot\$f") { Copy-Item "godot\$f" "$out\godot" } }
-# 2.5) โปรแกรม Godot (MIT แจกต่อได้) มากับเดแม็กเลย คนที่ได้ไปไม่ต้องลงเอง จะได้ร่างแต้มทันที
+# 2.5) โปรแกรม Godot (MIT แจกต่อได้) มากับ DeskMate เลย คนที่ได้ไปไม่ต้องลงเอง จะได้ร่างแต้มทันที
 $godot = Get-ChildItem "$env:USERPROFILE\Downloads\Godot_v4*_win64.exe", "$env:USERPROFILE\Downloads\Godot_v4*\Godot_v4*_win64.exe" -ErrorAction SilentlyContinue |
   Where-Object { -not $_.PSIsContainer -and $_.Name -notlike "*console*" } | Sort-Object Name -Descending | Select-Object -First 1
 if (-not $godot) { Write-Host "หยุด: ไม่เจอโปรแกรม Godot 4 ในโฟลเดอร์ Downloads"; exit 1 }
@@ -39,39 +39,39 @@ if (-not (Test-Path "$out\pet\taem\normal_under.png")) { Write-Host "หยุ�
 Copy-Item theme\อ่านก่อน.txt "$out\theme"
 # 5) พจนานุกรมเกมแบบตัวอย่าง
 @"
-# พจนานุกรมเกมของเดแม็ก — บรรทัดละคำ:  คำอังกฤษ = คำไทยที่อยากให้แปล
-# บรรทัดที่ขึ้นต้นด้วย # คือคำอธิบาย เดแม็กไม่อ่าน
+# พจนานุกรมเกมของ DeskMate — บรรทัดละคำ:  คำอังกฤษ = คำไทยที่อยากให้แปล
+# บรรทัดที่ขึ้นต้นด้วย # คือคำอธิบาย DeskMate ไม่อ่าน
 Health Potion = ยาเพิ่มเลือด
 Mana Potion = ยาเพิ่มมานา
 Quest = เควสต์
 "@ | Out-File "$out\game_dictionary.txt" -Encoding utf8
 # 6) คำแนะนำสำหรับคนที่ได้รับ
 @"
-เดแม็ก — ผู้ช่วย AI ส่วนตัว (แจกฟรี)
+DeskMate — ผู้ช่วย AI ส่วนตัว (แจกฟรี)
 =====================================
 
 วิธีเริ่ม
 1) แตกไฟล์ zip ไว้ที่ไหนก็ได้ (เช่น เอกสาร\Demak) อย่าเปิดจากในไฟล์ zip ตรง ๆ
 2) ดับเบิลคลิก Demak.exe
-3) เดแม็กจะถามชื่อเล่นของคุณ แล้วเริ่มคุยได้เลย
+3) DeskMate จะถามชื่อเล่นของคุณ แล้วเริ่มคุยได้เลย
 
-ความจำ โน้ต และตัวตนของเดแม็ก เก็บอยู่ในโฟลเดอร์นี้ทั้งหมด ไม่ส่งไปไหน
+ความจำ โน้ต และตัวตนของ DeskMate เก็บอยู่ในโฟลเดอร์นี้ทั้งหมด ไม่ส่งไปไหน
 อยากย้ายเครื่อง: กดปุ่ม 🔌 แล้วกด 📦 สำรองชิป
 
 สมอง (ตัวคิด)
-- เปิดครั้งแรก เดแม็กจะโหลดสมองเอง ประมาณ 3.4 GB (ต้องต่อเน็ตครั้งนี้ครั้งเดียว)
+- เปิดครั้งแรก DeskMate จะโหลดสมองเอง ประมาณ 3.4 GB (ต้องต่อเน็ตครั้งนี้ครั้งเดียว)
   ปิดแอประหว่างโหลดได้ เปิดใหม่จะโหลดต่อจากเดิม
 - โหลดเสร็จแล้ว ใช้ได้เลยโดยไม่ต้องต่อเน็ต ไม่ต้องติดตั้งอะไรเพิ่ม
 - เครื่องควรมีแรม 8 GB ขึ้นไป (สมองใช้แรมประมาณ 4 GB)
 - มีบัญชี Claude ของตัวเอง ก็เลือกใช้ Claude ได้ในหน้า 🧩
 
-ของที่ใช้ทำเดแม็ก (แจกต่อได้ฟรี)
+ของที่ใช้ทำ DeskMate (แจกต่อได้ฟรี)
 - สมอง: Qwen3.5 4B ของ Qwen (สัญญาอนุญาต Apache 2.0)
 - ตัวรันสมอง: llama.cpp (สัญญาอนุญาต MIT ดูไฟล์ใน engine)
 
-อยากแก้หรือเพิ่มความสามารถเอง: โค้ดของเดแม็กอยู่ในโฟลเดอร์ app แก้แล้วปิด-เปิดเดแม็กใหม่ได้เลย
+อยากแก้หรือเพิ่มความสามารถเอง: โค้ดของ DeskMate อยู่ในโฟลเดอร์ app แก้แล้วปิด-เปิด DeskMate ใหม่ได้เลย
 
-ร่างบนจอ: ตัวละคร "แต้ม" ขยับได้ ทำท่าตามอารมณ์ มองตามเมาส์ (ใช้โปรแกรม Godot ที่มากับเดแม็กแล้ว ไม่ต้องลงเพิ่ม)
+ร่างบนจอ: ตัวละคร "แต้ม" ขยับได้ ทำท่าตามอารมณ์ มองตามเมาส์ (ใช้โปรแกรม Godot ที่มากับ DeskMate แล้ว ไม่ต้องลงเพิ่ม)
 - Godot: ของ Godot Engine (สัญญาอนุญาต MIT) อยู่ในโฟลเดอร์ godot_engine
 "@ | Out-File "$out\อ่านก่อน.txt" -Encoding utf8
 

@@ -168,7 +168,7 @@ def ensure_server() -> int:
         _kill_with_me(_proc)
         for _ in range(240):  # รอโหลดสมองเข้าแรม (ปกติไม่กี่วินาที เครื่องช้าอาจนานกว่า)
             if _proc.poll() is not None:
-                raise EngineError("เปิดตัวรันสมองไม่สำเร็จ (ลองปิด-เปิดเดแม็กใหม่)")
+                raise EngineError("เปิดตัวรันสมองไม่สำเร็จ (ลองปิด-เปิด DeskMate ใหม่)")
             if _alive():
                 return _port
             time.sleep(0.5)

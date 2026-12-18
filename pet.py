@@ -153,7 +153,7 @@ def clean(text: str) -> str:
     text = text.split("**แหล่งที่มา**")[0]
     text = re.sub(r"^#+\s*", "", text, flags=re.M).replace("**", "")
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
-    return text if len(text) <= 420 else text[:420].rstrip() + "…\n(อ่านต่อในแอปเดแม็ก)"
+    return text if len(text) <= 420 else text[:420].rstrip() + "…\n(อ่านต่อในแอป DeskMate)"
 
 
 class Pet:
@@ -201,11 +201,11 @@ class Pet:
         self._make_bubble()
         self.chatbox = None
         self.menu = tk.Menu(root, tearoff=0, font=("Leelawadee UI", 10))
-        self.menu.add_command(label="💬 คุยกับเดแม็ก", command=self.open_chat)
+        self.menu.add_command(label="💬 คุย", command=self.open_chat)
         self.menu.add_command(label="🪟 เปิดหน้าต่างแชทใหญ่", command=self.open_app)
         self.menu.add_command(label="⏸ ให้ยืนเฉย ๆ", command=self.toggle_pause)
         self.menu.add_separator()
-        self.menu.add_command(label="✖ เก็บเดแม็กตัวเดิน", command=self.close)
+        self.menu.add_command(label="✖ เก็บตัวเดิน", command=self.close)
 
         c = self.canvas
         c.bind("<ButtonPress-1>", self.on_press)

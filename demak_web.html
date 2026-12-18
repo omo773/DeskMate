@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{NAME}}</title>
+<title>DeskMate</title>
 <style>
   :root {
     /* โทนอุ่น ๆ แบบ cozy: น้ำตาลเข้ม + ส้มพีช */
@@ -582,7 +582,7 @@
   </div>
   <div class="hbtns">
     <button type="button" id="brainPick" class="full-only" title="เปลี่ยนสมอง"><svg class="icon" aria-hidden="true"><use href="#spark"/></svg><span id="brainName">…</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
-    <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่เดแม็กจำไว้" aria-label="สมุดโน้ต"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></button>
+    <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่{{NAME}}จำไว้" aria-label="สมุดโน้ต"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></button>
     <button id="setBtn" class="full-only" title="ตั้งค่า: เปิด/ปิดทุกอย่าง" aria-label="ตั้งค่า"><svg class="icon" aria-hidden="true"><use href="#gear"/></svg></button>
     <button id="scopeMini" class="mini-only" title="เปิดหรือปิดสโคปแปลเกม" aria-label="สโคปแปลเกม"><svg class="icon" aria-hidden="true"><use href="#target"/></svg></button>
     <button id="voiceMini" class="mini-only" title="เปิด/ปิดเสียงพูด">🔊</button>
@@ -606,11 +606,11 @@
   <div class="body">
     <h3>ร่างกาย</h3>
     <div class="group">
-      <label class="row"><span class="ic">🧍</span><span class="tx">ร่างบนจอ<small>ตัวเดแม็กบนหน้าจอ · Ctrl+Alt+D</small></span>
+      <label class="row"><span class="ic">🧍</span><span class="tx">ร่างบนจอ<small>ตัว{{NAME}}บนหน้าจอ · Ctrl+Alt+D</small></span>
         <span class="sw"><input type="checkbox" id="petSw"><span></span></span></label>
       <label class="row"><span class="ic">💬</span><span class="tx">กล่องแชทข้างร่าง<small>คลิกที่ร่าง แล้วแชทแบบ Messenger เด้งออกมา</small></span>
         <span class="sw"><input type="checkbox" data-f="mini"><span></span></span></label>
-      <label class="row"><span class="ic">🔊</span><span class="tx">เสียงพูด<small>เดแม็กอ่านคำตอบออกเสียง</small></span>
+      <label class="row"><span class="ic">🔊</span><span class="tx">เสียงพูด<small>{{NAME}}อ่านคำตอบออกเสียง</small></span>
         <span class="sw"><input type="checkbox" id="voiceSw"><span></span></span></label>
     </div>
     <h3>ความสามารถ <span class="muted">(ปิดแล้วจะหายจากปุ่ม ＋)</span></h3>
@@ -620,7 +620,7 @@
       <label class="row"><span class="ic">👁️</span><span class="tx">อ่านจอ</span><span class="sw"><input type="checkbox" data-f="eye"><span></span></span></label>
       <label class="row"><span class="ic">🖱️</span><span class="tx">ให้ช่วยทำบนจอ<small>คลิก/พิมพ์แทน ต้องกดอนุญาตทุกครั้ง</small></span><span class="sw"><input type="checkbox" data-f="drive"><span></span></span></label>
       <label class="row"><span class="ic">🎮</span><span class="tx">แปลเกม<small>Ctrl+Alt+T แปลทั้งจอ · Ctrl+Alt+S 🎯 สโคป: เล็งกรอบ แปลเองอัตโนมัติ</small></span><span class="sw"><input type="checkbox" data-f="trans"><span></span></span></label>
-      <label class="row"><span class="ic">👍</span><span class="tx">ให้คะแนนคำตอบ<small>ปุ่ม 👍👎 ใต้คำตอบ เดแม็กเรียนรู้จากคะแนน</small></span><span class="sw"><input type="checkbox" data-f="rate"><span></span></span></label>
+      <label class="row"><span class="ic">👍</span><span class="tx">ให้คะแนนคำตอบ<small>ปุ่ม 👍👎 ใต้คำตอบ {{NAME}}เรียนรู้จากคะแนน</small></span><span class="sw"><input type="checkbox" data-f="rate"><span></span></span></label>
       <label class="row"><span class="ic">📒</span><span class="tx">สมุดโน้ต<small>ปุ่ม 📒 บนหัวแอป</small></span><span class="sw"><input type="checkbox" data-f="notes"><span></span></span></label>
     </div>
     <h3>ลึกขึ้นอีกนิด</h3>
@@ -647,7 +647,7 @@
 
     <h3>ไฟล์บทเรียน (.txt / .md / .pdf)</h3>
     <div id="filesList"></div>
-    <p class="muted">วางไฟล์สรุปไว้ในโฟลเดอร์ notes แล้วถามเดแม็กได้เลย</p>
+    <p class="muted">วางไฟล์สรุปไว้ในโฟลเดอร์ notes แล้วถาม{{NAME}}ได้เลย</p>
     <button class="ghost" id="openFolder">📂 เปิดโฟลเดอร์ notes</button>
   </div>
 </aside>
@@ -676,7 +676,7 @@
 
     <h3>สำรองชิป</h3>
     <p class="muted">เก็บชิป ความจำ โน้ต ไฟล์บทเรียน และรูปตัวเดิน ไว้ในไฟล์ .zip ไฟล์เดียว
-      แล้วก๊อปไปเก็บใน OneDrive หรือแฟลชไดรฟ์ ถ้าเครื่องพัง เดแม็กก็ไม่หาย</p>
+      แล้วก๊อปไปเก็บใน OneDrive หรือแฟลชไดรฟ์ ถ้าเครื่องพัง {{NAME}}ก็ไม่หาย</p>
     <button class="ghost" id="backupBtn">📦 สำรองชิปตอนนี้</button>
     <p class="muted" id="backupStatus"></p>
   </div>
@@ -696,7 +696,7 @@
     <details id="elevenBox" style="margin:10px 0 4px">
       <summary style="cursor:pointer">🎙️ ตั้งค่าเสียง ElevenLabs <span class="muted" id="elevenState"></span></summary>
       <p class="muted">ใช้เสียงที่ชอบจาก ElevenLabs (เช่นใน Voice Library) ต้องสมัครแพ็กเกจเสียเงิน
-        คิดเครดิตตามจำนวนตัวอักษรที่พูด ถ้ารหัสผิด เครดิตหมด หรือเน็ตหลุด เดแม็กจะใช้เสียงเปรมวดีน่ารัก/นิวัฒน์แทนให้เอง</p>
+        คิดเครดิตตามจำนวนตัวอักษรที่พูด ถ้ารหัสผิด เครดิตหมด หรือเน็ตหลุด {{NAME}}จะใช้เสียงเปรมวดีน่ารัก/นิวัฒน์แทนให้เอง</p>
       <p class="muted">1) รหัส API: elevenlabs.io → Developers → API Keys → สร้างรหัส แล้ววางในช่องนี้
         (รหัสเก็บไว้ในเครื่องนี้เท่านั้น ห้ามวางในแชทหรือให้ใครเห็น)</p>
       <div class="addnote"><input id="elevenKey" type="password" placeholder="รหัส API ของ ElevenLabs" autocomplete="off"></div>
@@ -970,7 +970,7 @@ plusMenu.addEventListener("click", async e => {
     input.value = ("อ่านจอ " + input.value).trim();  // ขึ้นต้นด้วย "อ่านจอ" = ให้เดแม็กดูหน้าจอก่อนตอบ
     sendMessage();
     return;
-  } else if (t === "trans") { post("/translate_game"); statusEl.textContent = "🎮 กำลังแปลจอ ดูที่ร่างเดแม็กนะ"; setTimeout(() => statusEl.textContent = "พร้อมคุย", 5000); }
+  } else if (t === "trans") { post("/translate_game"); statusEl.textContent = `🎮 กำลังแปลจอ ดูที่ร่าง${NAME}นะ`; setTimeout(() => statusEl.textContent = "พร้อมคุย", 5000); }
   input.focus();
 });
 document.getElementById("chips").addEventListener("click", e => {
@@ -1210,7 +1210,7 @@ function driveCard(r) {
     statusEl.textContent = "🖱️ กำลังทำบนจอ…";
     let nx;
     try { nx = await fetch("/drive/go", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, auto: autoDrive }) }).then(x => x.json()); }
-    catch { nx = { error: "เชื่อมต่อเดแม็กไม่ได้" }; }
+    catch { nx = { error: "เชื่อมต่อ DeskMate ไม่ได้" }; }
     ok.textContent = "✓ ทำแล้ว";
     driveCard(nx);
     if (nx.error) { autoDrive = false; send.disabled = false; statusEl.textContent = "พร้อมคุย"; }
@@ -1235,7 +1235,7 @@ async function startDrive(goal) {
   statusEl.textContent = "🖱️ กำลังดูจอ…";
   let r;
   try { r = await fetch("/drive/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ goal }) }).then(x => x.json()); }
-  catch { r = { error: "เชื่อมต่อเดแม็กไม่ได้" }; }
+  catch { r = { error: "เชื่อมต่อ DeskMate ไม่ได้" }; }
   wait.remove();
   driveCard(r);
   if (r.error) { send.disabled = false; statusEl.textContent = "พร้อมคุย"; }
@@ -1281,12 +1281,12 @@ async function sendMessage() {
       log.scrollTop = log.scrollHeight;
     }
   } catch (e) {
-    reply += "\n[เชื่อมต่อเดแม็กไม่ได้ — ยังเปิด demak_web.py อยู่ไหม?]";
+    reply += "\n[เชื่อมต่อ DeskMate ไม่ได้ — ลองปิดแล้วเปิดแอปใหม่]";
     bot.innerHTML = render(reply);
   }
   send.disabled = false;
   statusEl.textContent = "พร้อมคุย";
-  if (!/^\[/.test(reply.trim()) && !reply.includes("[เชื่อมต่อเดแม็กไม่ได้")) attachRate(bot, text, reply);
+  if (!/^\[/.test(reply.trim()) && !reply.includes("[เชื่อมต่อ DeskMate ไม่ได้")) attachRate(bot, text, reply);
   fetch("/history").then(r => r.json()).then(h => { histKey = keyOf(h); }).catch(() => {});  // จำว่าเห็นข้อความนี้แล้ว
   const said = reply.replace(/^🔎[^\n]*\n+/, "");  // พูดคำตอบ (ข้ามบรรทัด "ค้นเน็ต: ...")
   // กล่องแชทข้างร่าง: ให้ร่างเป็นคนพูด ปากกับสีหน้าจะได้ขยับตาม
@@ -1478,7 +1478,7 @@ async function testVoice() {
     const used = r.headers.get("X-Voice-Used") || pick.value;
     const usedName = ([...pick.options].find(o => o.value === used)?.text || used).split(" (")[0];
     status.textContent = used !== pick.value
-      ? `⚠️ เสียง${name}ใช้ไม่ได้ตอนนี้ (บริการไม่ตอบ) เลยใช้เสียง${usedName}แทนไปก่อน เดแม็กจะลองเสียง${name}ใหม่ทุกครั้งที่พูด`
+      ? `⚠️ เสียง${name}ใช้ไม่ได้ตอนนี้ (บริการไม่ตอบ) เลยใช้เสียง${usedName}แทนไปก่อน ${NAME}จะลองเสียง${name}ใหม่ทุกครั้งที่พูด`
       : `✅ ตอนนี้ใช้เสียง${name}`;
     if (audio) audio.pause();
     audio = new Audio(URL.createObjectURL(await r.blob()));
@@ -1550,7 +1550,7 @@ async function checkEngine(start) {
   }
   if (!s.engine) {  // ตัวรันสมองหายไป (ไม่ได้มากับชุดแจก) โหลดไฟล์สมองไปก็ใช้ไม่ได้
     engineBar.hidden = false;
-    document.getElementById("engineText").textContent = "ไม่เจอโฟลเดอร์ engine ข้าง Demak.exe ลองโหลดเดแม็กชุดใหม่";
+    document.getElementById("engineText").textContent = "ไม่เจอโฟลเดอร์ engine ข้าง Demak.exe ลองติดตั้ง DeskMate ใหม่";
     return;
   }
   if (start && !s.downloading && !s.error) { s = await post("/engine/download"); }

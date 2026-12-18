@@ -1,11 +1,11 @@
-"""ตัวติดตั้งเดแม็ก — ไฟล์เดียว ดับเบิลคลิกแล้วได้ทุกอย่าง (แอป + ตัวรันสมอง + Godot + ร่างแต้ม)
+"""ตัวติดตั้ง DeskMate — ไฟล์เดียว ดับเบิลคลิกแล้วได้ทุกอย่าง (แอป + ตัวรันสมอง + Godot + ร่างแต้ม)
 
 สร้างด้วย make_installer.ps1 (ใส่ release\\Demak.zip ไว้ข้างในไฟล์นี้)
 ติดตั้งไปที่ %LOCALAPPDATA%\\Programs\\Demak (ไม่ต้องใช้สิทธิ์ผู้ดูแลเครื่อง)
 ทำทางลัดบนเดสก์ท็อปและเมนู Start · ลงทะเบียนใน "แอป > แอปที่ติดตั้ง" ให้ถอนการติดตั้งได้
 ติดตั้งทับของเดิม = อัปเดต: ความจำ โน้ต ตัวตน การตั้งค่า และสมองที่โหลดไว้ ไม่หาย
 
-ใช้ทดสอบ:  ติดตั้งเดแม็ก.exe --dir <โฟลเดอร์> --links <โฟลเดอร์ทางลัด> --quiet --no-register --no-run
+ใช้ทดสอบ:  ติดตั้ง DeskMate.exe --dir <โฟลเดอร์> --links <โฟลเดอร์ทางลัด> --quiet --no-register --no-run
 """
 import argparse
 import os
@@ -15,29 +15,30 @@ import threading
 import zipfile
 from pathlib import Path
 
-APP = "เดแม็ก"
+APP = "DeskMate"
 VERSION = "1.0"
 REG_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Demak"
 # ไฟล์ในชุดแจกที่ผู้ใช้อาจแก้เองแล้ว: ถ้ามีอยู่แล้วไม่ทับ
 KEEP_IF_EXISTS = {"game_dictionary.txt"}
 KEEP_DIRS = ("notes/",)
 
-UNINSTALL_PS1 = r'''# ถอนการติดตั้งเดแม็ก (ตัวติดตั้งสร้างไฟล์นี้ให้)
+UNINSTALL_PS1 = r'''# ถอนการติดตั้ง DeskMate (ตัวติดตั้งสร้างไฟล์นี้ให้)
 Add-Type -AssemblyName System.Windows.Forms
 $dir = $PSScriptRoot
 $ans = [System.Windows.Forms.MessageBox]::Show(
-  "ถอนการติดตั้งเดแม็กไหม?`n`nความจำ โน้ต และสมองที่โหลดไว้ จะถูกลบด้วย (กู้คืนไม่ได้)`nถ้าอยากเก็บไว้ ให้กด 📦 สำรองชิป ในแอปก่อน",
-  "ถอนการติดตั้งเดแม็ก", "YesNo", "Warning")
+  "ถอนการติดตั้ง DeskMate ไหม?`n`nความจำ โน้ต และสมองที่โหลดไว้ จะถูกลบด้วย (กู้คืนไม่ได้)`nถ้าอยากเก็บไว้ ให้กด 📦 สำรองชิป ในแอปก่อน",
+  "ถอนการติดตั้ง DeskMate", "YesNo", "Warning")
 if ($ans -ne "Yes") { exit 0 }
 Get-Process Demak, Godot*, llama-server -ErrorAction SilentlyContinue |
   Where-Object { $_.Path -like "$dir\*" } | Stop-Process -Force
 Start-Sleep 1
-foreach ($l in "$([Environment]::GetFolderPath('Desktop'))\เดแม็ก.lnk", "$([Environment]::GetFolderPath('Programs'))\เดแม็ก.lnk") {
+$d = [Environment]::GetFolderPath('Desktop'); $p = [Environment]::GetFolderPath('Programs')
+foreach ($l in "$d\DeskMate.lnk", "$p\DeskMate.lnk", "$d\เดแม็ก.lnk", "$p\เดแม็ก.lnk") {
   Remove-Item $l -ErrorAction SilentlyContinue }
 Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Demak" -Recurse -ErrorAction SilentlyContinue
 Set-Location $env:TEMP
 cmd /c start "" /min cmd /c "timeout /t 2 >nul & rmdir /s /q `"$dir`""
-[System.Windows.Forms.MessageBox]::Show("ถอนการติดตั้งเดแม็กเรียบร้อยแล้ว", "เดแม็ก") | Out-Null
+[System.Windows.Forms.MessageBox]::Show("ถอนการติดตั้ง DeskMate เรียบร้อยแล้ว", "DeskMate") | Out-Null
 '''
 
 
@@ -86,7 +87,7 @@ def shortcut(link: Path, exe: Path) -> None:
     tmp = link.with_name("Demak-setup-tmp.lnk")  # ตัวทำทางลัดของ Windows ตั้งชื่อไทยไม่ได้ ทำชื่ออังกฤษแล้วค่อยเปลี่ยนชื่อ
     ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{tmp}');"
           f"$s.TargetPath='{exe}';$s.WorkingDirectory='{exe.parent}';"
-          f"$s.IconLocation='{exe},0';$s.Description='เดแม็ก ผู้ช่วย AI ส่วนตัว';$s.Save()")
+          f"$s.IconLocation='{exe},0';$s.Description='DeskMate เพื่อนบนจอ ผู้ช่วย AI ส่วนตัว';$s.Save()")
     import base64  # ส่งแบบเข้ารหัส ภาษาไทยในชื่อไฟล์จะไม่เพี้ยน
     enc = base64.b64encode(ps.encode("utf-16-le")).decode()
     subprocess.run(["powershell", "-NoProfile", "-EncodedCommand", enc], check=True,
@@ -100,7 +101,7 @@ def register(target: Path) -> None:
     size_kb = sum(f.stat().st_size for f in target.rglob("*") if f.is_file()) // 1024
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, REG_KEY) as k:
         for name, val in {
-            "DisplayName": APP, "DisplayVersion": VERSION, "Publisher": "เดแม็ก",
+            "DisplayName": APP, "DisplayVersion": VERSION, "Publisher": "DeskMate",
             "DisplayIcon": str(exe), "InstallLocation": str(target),
             "UninstallString": f'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{target / "uninstall.ps1"}"',
         }.items():
@@ -126,6 +127,7 @@ def run_all(args, progress) -> Path:
     install(target, progress)
     progress(1.0, "กำลังทำทางลัด…")
     for d in link_dirs(args):
+        (d / "เดแม็ก.lnk").unlink(missing_ok=True)  # ทางลัดชื่อเก่า (ก่อนเปลี่ยนชื่อแอปเป็น DeskMate)
         shortcut(d / f"{APP}.lnk", target / "Demak.exe")
     if not args.no_register:
         register(target)
@@ -136,7 +138,7 @@ def gui(args) -> None:
     import tkinter as tk
     from tkinter import ttk
     root = tk.Tk()
-    root.title("ติดตั้งเดแม็ก")
+    root.title("ติดตั้ง DeskMate")
     root.resizable(False, False)
     try:
         root.iconbitmap(str(Path(getattr(sys, "_MEIPASS", ".")) / "demak.ico"))
@@ -145,7 +147,7 @@ def gui(args) -> None:
     bg, fg, accent = "#1f1a24", "#f3ece4", "#ffb77e"
     root.configure(bg=bg, padx=28, pady=22)
     font = ("Leelawadee UI", 11)
-    tk.Label(root, text="เดแม็ก", font=("Leelawadee UI", 22, "bold"), bg=bg, fg=accent).pack(anchor="w")
+    tk.Label(root, text="DeskMate", font=("Leelawadee UI", 22, "bold"), bg=bg, fg=accent).pack(anchor="w")
     tk.Label(root, text="ผู้ช่วย AI ส่วนตัว พร้อมตัวละคร \"แต้ม\" บนหน้าจอ", font=font, bg=bg, fg=fg).pack(anchor="w")
     target = Path(args.dir) if args.dir else default_dir()
     tk.Label(root, text=f"\nจะติดตั้งไว้ที่:\n{target}\n\nใช้พื้นที่ประมาณ 400 MB (สมองโหลดทีหลังอีก 3.4 GB ถ้าเลือกใช้)",
@@ -173,8 +175,8 @@ def gui(args) -> None:
             return
 
         def finished():
-            status.configure(text="ติดตั้งเสร็จแล้ว! มีทางลัด \"เดแม็ก\" บนเดสก์ท็อปและเมนู Start", fg=accent)
-            btn.configure(text="เปิดเดแม็ก", state="normal", command=lambda: (open_app(t), root.destroy()))
+            status.configure(text="ติดตั้งเสร็จแล้ว! มีทางลัด \"DeskMate\" บนเดสก์ท็อปและเมนู Start", fg=accent)
+            btn.configure(text="เปิด DeskMate", state="normal", command=lambda: (open_app(t), root.destroy()))
         ui(finished)
 
     def start():

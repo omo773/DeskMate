@@ -226,7 +226,7 @@ func _build_ui() -> void:
 	box.add_child(bubble)
 
 	input = LineEdit.new()
-	input.placeholder_text = "คุยกับเดแม็ก (Enter ส่ง, Esc ปิด)"
+	input.placeholder_text = "พิมพ์ข้อความ (Enter ส่ง, Esc ปิด)"
 	input.custom_minimum_size = Vector2(W - 40, 0)
 	input.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	input.visible = false
@@ -286,7 +286,7 @@ func _build_tray() -> void:
 	if not tex.has("stand") and rig == null:
 		return
 	var menu := PopupMenu.new()
-	menu.add_item("คุยกับเดแม็ก", 0)
+	menu.add_item("💬 คุย", 0)
 	menu.add_item("แปลเกม (Ctrl+Alt+T)", 4)
 	menu.add_item("อ่านจอให้หน่อย", 3)
 	menu.add_item("เปิดหน้าต่างแชท", 1)
@@ -309,7 +309,7 @@ func _build_tray() -> void:
 	img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
 	var tray := StatusIndicator.new()
 	tray.icon = ImageTexture.create_from_image(img)
-	tray.tooltip = "เดแม็ก"
+	tray.tooltip = "DeskMate"
 	add_child(tray)
 	tray.menu = tray.get_path_to(menu)
 
@@ -499,7 +499,7 @@ func _mini_post(data: Dictionary) -> void:
 	if port == "":
 		if data.has("toggle"):
 			_wake_brain()  # แอปยังไม่เปิด: เปิดแอปเดแม็กให้ (ไม่ใช้ช่องพิมพ์เล็กเหนือหัวแล้ว)
-			say("กำลังเปิดเดแม็ก รอแป๊บนะ", 3.0)
+			say("กำลังเปิด DeskMate รอแป๊บนะ", 3.0)
 		return
 	if mini_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		if not data.has("toggle"):
@@ -570,7 +570,7 @@ func _on_reply(result: int, code: int, headers: PackedStringArray, body: PackedB
 	print("[demak] reply result=", result, " code=", code, " len=", reply.length())
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_wake_brain()
-		reply = "ติดต่อสมองไม่ได้ กำลังเปิดเดแม็กให้ รอแป๊บแล้วถามใหม่นะ"
+		reply = "ติดต่อสมองไม่ได้ กำลังเปิด DeskMate ให้ รอแป๊บแล้วถามใหม่นะ"
 	reply = clean(reply)
 	_feel(emotion_of(reply), 8.0 + reply.length() * 0.06)  # ทำหน้าตามอารมณ์ของคำตอบ
 	flap_until = 0.0
