@@ -87,3 +87,15 @@
   #side .codebox { margin: 0; }
   #side .codebox pre { max-height: 46vh; }
   #side img { width: 100%; border-radius: var(--r); border: 1px solid var(--line); cursor: zoom-in; }
+  #sideBar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  #sideBar[hidden] { display: none; }
+  #sideBar button {
+    flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 190px;
+    padding: 6px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--soft); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+  }
+  #sideBar button b { color: var(--text); font-weight: 600; }
+  #sideBar button i { font-style: normal; color: var(--accent); font-size: 11px; }
+  #sideBar button small { font: 12px Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  #sideBar button.on { border-color: var(--accent); background: var(--tint); }
+  #sideBar button:hover { color: var(--text); }

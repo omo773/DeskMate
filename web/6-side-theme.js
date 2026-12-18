@@ -27,21 +27,54 @@
   const sideBody = side.querySelector("#sideBody");
   const empty = `<p class="muted">เวลา{{NAME}}ตอบเป็นโค้ด หรือมีรูปในแชท จะขึ้นตรงนี้ให้ดูข้าง ๆ แชท</p>`;
   const msgsEl = document.getElementById("msgs");
-  let last = null;
+  // แถบบนสุด (19 ธ.ค. โอมขอ): เลือกได้ว่าจะดูโค้ดชิ้นไหนในแชท เรียงใหม่สุดก่อน + รูปล่าสุด
+  const bar = document.createElement("div");
+  bar.id = "sideBar";
+  bar.setAttribute("role", "tablist");
+  sideBody.before(bar);
+  let items = [], pick = null, newest = null, last = null;
+  const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function collect() {
+    const codes = [...msgsEl.querySelectorAll(".msg.bot .codebox")].reverse().slice(0, 12);
+    const picMsg = [...msgsEl.querySelectorAll(".msg")].reverse().find(m => m.querySelector(".pics img"));
+    const out = codes.map((c, i) => {
+      const code = c.querySelector("code")?.textContent || "";
+      const lang = [...c.querySelector(".lang")?.childNodes || []].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim() || "โค้ด";
+      const line = (code.split("\n").find(l => l.trim()) || "").trim();
+      return { key: "c" + code, label: lang, hint: line.length > 22 ? line.slice(0, 21) + "…" : line, node: c, newest: i === 0 };
+    });
+    if (picMsg) {
+      const pics = [...picMsg.querySelectorAll(".pics img")];
+      out.unshift({ key: "p" + pics.map(p => p.src).join("|"), label: "รูปล่าสุด", hint: pics.length > 1 ? pics.length + " รูป" : "", pics });
+    }
+    return out;
+  }
+  function paint() {
+    const cur = items.find(it => it.key === pick) || items.find(it => it.node) || items[0];
+    bar.hidden = items.length < 2;
+    bar.innerHTML = items.map((it, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${it === cur}" class="${it === cur ? "on" : ""}">`
+      + `<b>${esc(it.label)}${it.newest ? ' <i>ใหม่สุด</i>' : ""}</b>${it.hint ? `<small>${esc(it.hint)}</small>` : ""}</button>`).join("");
+    sideBody.innerHTML = "";
+    if (!cur) { sideBody.innerHTML = empty; return; }
+    if (cur.pics) cur.pics.forEach(p => { const im = document.createElement("img"); im.src = p.src; im.alt = "รูปล่าสุดในแชท"; sideBody.append(im); });
+    else sideBody.append(cur.node.cloneNode(true));
+  }
   function updateSide() {
-    const all = [...msgsEl.querySelectorAll(".msg")].reverse();
-    const bot = all.find(m => m.classList.contains("bot") && m.querySelector(".codebox"));
-    const picMsg = all.find(m => m.querySelector(".pics img"));
-    const codes = bot ? [...bot.querySelectorAll(".codebox")] : [];
-    const pics = picMsg ? [...picMsg.querySelectorAll(".pics img")] : [];
-    const key = codes.map(c => c.textContent).join("|") + "#" + pics.map(p => p.src).join("|");
+    const next = collect();
+    const key = next.map(it => it.key).join("\u0000");
     if (key === last) return;
     last = key;
-    sideBody.innerHTML = "";
-    if (!codes.length && !pics.length) { sideBody.innerHTML = empty; return; }
-    pics.forEach(p => { const i = document.createElement("img"); i.src = p.src; i.alt = "รูปล่าสุดในแชท"; sideBody.append(i); });
-    codes.forEach(c => sideBody.append(c.cloneNode(true)));
+    const top = next.find(it => it.node)?.key || null;
+    if (top !== newest) { newest = top; pick = top; }  // มีโค้ดใหม่เข้ามา: เด้งไปดูอันใหม่สุด
+    items = next;
+    paint();
   }
+  bar.addEventListener("click", e => {
+    const b = e.target.closest("button[data-i]");
+    if (!b) return;
+    pick = items[+b.dataset.i].key;
+    paint();
+  });
   let timer = 0;
   new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(updateSide, 250); })
     .observe(msgsEl, { childList: true, subtree: true, characterData: true });
