@@ -12,39 +12,98 @@
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
+  /* ใช้สีจาก /theme.css เป็นฐาน แล้วปรับเฉดให้เข้ากับฉากกลางคืน */
   body {
-    background: var(--bg); color: var(--text);
-    font: 16px/1.6 "Leelawadee UI", "Segoe UI", Tahoma, sans-serif;
+    --night: color-mix(in srgb, var(--bg) 91%, #624665);
+    --surface: color-mix(in srgb, var(--panel) 90%, #88616e);
+    --edge: color-mix(in srgb, var(--line) 89%, #b9809e);
+    --soft: color-mix(in srgb, var(--muted) 65%, var(--text));
+    --peach: color-mix(in srgb, var(--accent) 89%, #ffdcc8);
+    --warm: color-mix(in srgb, var(--peach) 58%, var(--text));
+    --tint: color-mix(in srgb, var(--surface) 82%, var(--accent));
+    --rim: color-mix(in srgb, var(--line) 60%, var(--accent));
+    --mint: #98dfb8;
+    --gutter: clamp(12px, 3.25vw, 29px);
+    --face: 44px;
+    --gap: 10px;
     display: flex; flex-direction: column;
+    background: var(--night); color: var(--text);
+    font: 16px/1.5 "Leelawadee UI", "Segoe UI", Tahoma, sans-serif;
+    overflow: hidden;
   }
+  button { touch-action: manipulation; }
+  button:focus-visible, .sw input:focus-visible + span { outline: 2px solid var(--peach); outline-offset: -2px; }
+  .library { position: absolute; width: 0; height: 0; overflow: hidden; }
+  svg { display: block; flex: none; pointer-events: none; }
+  .icon {
+    width: 23px; height: 23px; stroke: currentColor; fill: none;
+    stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round;
+  }
+  header, #tabs, #form { flex: none; }
   header {
-    display: flex; align-items: center; gap: 12px;
-    padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel);
+    position: relative; isolation: isolate; display: flex; align-items: center;
+    padding: 0 22px 0 16px; min-height: 78px; gap: 10px;
+    background: linear-gradient(105deg, color-mix(in srgb, var(--surface) 80%, #843f29),
+      color-mix(in srgb, var(--surface) 83%, #663e5b) 46%, var(--surface));
   }
-  .avatar {
-    width: 38px; height: 38px; border-radius: 50%;
-    background: linear-gradient(135deg, var(--accent), #e98a8a);
-    display: grid; place-items: center; font-weight: 700; color: var(--ink);
+  .landscape {
+    position: absolute; z-index: -1; bottom: 0; left: 18%; width: min(48%, 470px); height: 100%;
+    mask-image: linear-gradient(90deg, transparent, black 22% 76%, transparent);
   }
-  header h1 { font-size: 18px; margin: 0; }
-  header .status { font-size: 13px; color: var(--muted); }
-  .hbtns { margin-left: auto; display: flex; gap: 4px; }
-  header button {
-    background: none; color: var(--muted); border: 0; border-radius: 12px;
-    width: 40px; height: 40px; font: inherit; font-size: 19px; cursor: pointer;
+  .avatar { position: relative; width: 66px; height: 66px; flex: none; border-radius: 50%; }
+  .avatar svg { width: 100%; height: 100%; }
+  /* รูป avatar ที่โอมใส่ในโฟลเดอร์ theme ทับรูปแม่มดได้ */
+  .avatar::after { content: ""; position: absolute; inset: 0; background: inherit; border-radius: inherit; }
+  .identity { min-width: 0; text-shadow: 0 1px 4px #23151e; }
+  header h1 { margin: 0; font-size: 24px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .status { font-size: 15px; margin-top: 2px; overflow-wrap: anywhere; }
+  header .status::before, .scopebar:has(.on) #scopeNote::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 8px; vertical-align: .08em; background: var(--mint); box-shadow: 0 0 0 3px #98dfb81a;
   }
-  header button:hover { background: var(--line); color: var(--text); }
+  .hbtns { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  header button, #tabs button, #form button, .rate button, .sbtn, .sline .x, .copy {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+    min-width: 44px; min-height: 44px; border: 0; border-radius: 14px;
+    padding: 0; background: transparent; color: inherit; font: inherit;
+  }
+  header button { flex: none; background: #ffffff0a; border: 1px solid #ffdfc51e; }
+  #brainPick {
+    font: 600 16px "Segoe UI", sans-serif; padding: 0 14px; gap: 10px; margin-right: 7px;
+    background: color-mix(in srgb, var(--night) 88%, transparent);
+    flex: 0 1 auto; max-width: clamp(180px, 28vw, 350px);
+  }
+  #brainName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #brainPick .icon:first-child { color: var(--peach); width: 20px; }
+  #brainPick .icon:last-child { width: 17px; color: var(--soft); }
+  header button:hover, #brainPick:hover, .rate button:hover, .sline .x:hover, .copy:hover, .sbtn:hover {
+    background-color: var(--edge); color: var(--text);
+  }
 
-  #log { flex: 1; overflow-y: auto; padding: 24px 16px; }
-  .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-  .msg { max-width: 85%; padding: 10px 15px; border-radius: 20px; white-space: pre-wrap; word-wrap: break-word; line-height: 1.6; }
-  .me  { align-self: flex-end; background: var(--accent); color: var(--ink); border-bottom-right-radius: 6px; }
-  .me a { color: var(--ink); }
-  .bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
-  .bot.thinking { color: var(--muted); }
+  #log, #scopeLog { flex: 1; min-height: 0; overflow-y: auto; }
+  #log { padding: 14px calc(var(--gutter) + 5px) 5px; }
+  .wrap { max-width: 842px; margin: 0 auto; display: flex; flex-direction: column; }
+  #msgs { max-width: 832px; gap: 9px; font-size: 1.125em; }
+  .msg { max-width: 90%; overflow-wrap: anywhere; }
+  .bubble { min-width: 0; padding: 8px 17px; border-radius: 19px; white-space: pre-wrap; }
+  .me { align-self: flex-end; color: var(--ink); }
+  .me .bubble {
+    border-bottom-right-radius: 5px;
+    background: linear-gradient(115deg, color-mix(in srgb, var(--peach) 64%, #fff3dd),
+      color-mix(in srgb, var(--peach) 97%, var(--me)));
+  }
+  .me .face { display: none; }
+  .bot {
+    display: grid; grid-template-columns: var(--face) minmax(0, 1fr); column-gap: var(--gap);
+    align-self: flex-start; max-width: 100%;
+  }
+  .face { width: var(--face); height: var(--face); }
+  .bot .bubble { background: var(--surface); border: 1px solid var(--edge); border-top-left-radius: 5px; }
+  .bot.thinking { color: var(--soft); }
   .empty { text-align: center; color: var(--muted); margin-top: 18vh; }
   .empty b { color: var(--text); font-size: 22px; display: block; margin-bottom: 4px; }
   .hello { margin-top: 22px; color: var(--text); }
+  .msg.me a, .me code:not(.long) { color: var(--ink); }
   /* ----- แถบโหลดสมองครั้งแรก ----- */
   #engineBar { background: var(--panel); border-bottom: 1px solid var(--line); padding: 12px 16px; }
   #engineBar .wrap { max-width: 820px; margin: 0 auto; }
@@ -63,7 +122,7 @@
     background: var(--accent); color: var(--ink); border: 0; border-radius: 10px;
     padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer;
   }
-  code { background: #ffffff14; color: var(--accent); padding: 1px 5px; border-radius: 5px; font-family: Consolas, monospace;
+  code { color: var(--warm); border-radius: 5px; font-family: Consolas, monospace;
     font-size: .9em; box-decoration-break: clone; -webkit-box-decoration-break: clone; overflow-wrap: anywhere; }
   /* แถบเลื่อนบาง ๆ สีเข้ม (แถบขาวของ Windows ตัดกับธีมมืด) */
   ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -74,47 +133,69 @@
   /* โค้ดยาวในประโยค: แยกเป็นบรรทัดของมันเอง ไม่หักเป็นท่อน ๆ */
   code.long { display: block; margin: 6px 0; padding: 7px 10px; background: #0b0d11; color: var(--text);
     border-radius: 8px; white-space: pre-wrap; line-height: 1.5; }
-  /* กล่องโค้ดตัวอย่าง (```...```) */
-  .codebox { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: #0b0d11; overflow: hidden; }
+  /* หัวกล่องโค้ดและปุ่มคัดลอก */
+  .codebox {
+    background: color-mix(in srgb, var(--night) 76%, #0b0d1e);
+    border: 1px solid var(--edge); border-radius: 12px; margin: 9px -4px 5px; overflow: hidden;
+  }
   .codebox .lang {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 3px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 7px; padding-left: 14px; white-space: normal;
+    color: var(--soft); background: var(--night); font: 600 14px "Segoe UI", sans-serif;
+    box-shadow: inset 0 -1px #ffffff0d;
   }
-  .codebox .lang button {
-    background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer;
+  .lang .icon { width: 18px; color: var(--peach); }
+  .copy { margin-left: auto; flex: none; padding: 0 12px; gap: 6px; font: 15px "Leelawadee UI", sans-serif; }
+  /* ปุ่มที่เปลี่ยนข้อความระหว่างทำงาน ใช้ไอคอนแยกจากข้อความ */
+  .copy::before, #voiceMini::before {
+    content: ""; width: 17px; height: 17px; background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2213%22%20height%3D%2213%22%20rx%3D%223%22/%3E%3Cpath%20d%3D%22M15.8%205V4a2%202%200%200%200-2-2H5a3%203%200%200%200-3%203v9q0%202%203%202%22/%3E%3C/svg%3E") center / contain no-repeat;
   }
-  .codebox .lang button:hover { color: var(--accent); }
-  .codebox pre { margin: 0; padding: 10px 12px; overflow-x: auto; white-space: pre; }
-  .codebox code { background: none; color: var(--text); padding: 0; font-size: 14px; line-height: 1.5; }
+  .codebox pre {
+    margin: 0; padding: 7px 15px 8px; overflow: auto; white-space: pre;
+    font: 16px/1.45 Consolas, "Courier New", monospace;
+  }
+  .codebox code { background: none; color: var(--text); padding: 0; font: inherit; }
 
-  #form { padding: 6px 14px 14px; }
-  #form .wrap { flex-direction: row; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
-  #chips { flex-basis: 100%; display: flex; gap: 6px; flex-wrap: wrap; }
+  #form { padding: 0 var(--gutter) 16px; }
+  #chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 3px 3px; }
   #chips:empty { display: none; }
   .chip {
-    background: #3a2c20; border: 1px solid var(--accent); color: var(--text); border-radius: 999px;
-    padding: 1px 6px 1px 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 4px;
+    display: inline-flex; align-items: center; gap: 8px; padding-left: 13px;
+    background: var(--tint); color: var(--warm); border-radius: 24px; box-shadow: inset 0 0 0 1px var(--rim);
   }
-  #form .chip button { width: auto; height: auto; border-radius: 0; font-weight: 400; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; padding: 0 2px; }
+  .chip button { margin-left: -5px; }
+  .chip button:hover { color: var(--text); }
+  .chip button .icon { width: 17px; }
+  .entry {
+    display: flex; align-items: flex-end; gap: 14px; padding: 7px; border-radius: 22px;
+    background: color-mix(in srgb, var(--surface) 78%, var(--me));
+    border: 1px solid color-mix(in srgb, var(--edge) 84%, var(--text));
+  }
+  .entry:focus-within { border-color: color-mix(in srgb, var(--edge) 68%, var(--peach)); }
   textarea {
-    flex: 1; resize: none; max-height: 160px; min-height: 46px;
-    background: var(--panel); color: var(--text); border: 1px solid var(--line);
-    border-radius: 23px; padding: 10px 16px; font: inherit; outline: none;
+    resize: none; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 16px; font: inherit; outline: none;
   }
   textarea:focus { border-color: var(--accent); }
-  #form button {
-    background: var(--accent); color: var(--ink); border: 0; border-radius: 50%;
-    width: 46px; height: 46px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; flex: none;
+  #input {
+    flex: 1; min-width: 0; max-height: min(160px, 30vh); min-height: 48px;
+    background: transparent; border: 0; padding: 10px 0; font-size: 1.125em;
   }
-  #form #plusBtn { background: var(--panel); border: 1px solid var(--line); color: var(--text); font-size: 24px; font-weight: 400; }
+  #input::placeholder { color: var(--soft); }
+  #plusBtn, #send { flex: none; min-height: 48px; border-radius: 16px; }
+  #plusBtn { width: 48px; background: color-mix(in srgb, var(--edge) 65%, var(--me)); color: var(--text); }
+  #send { padding: 0 20px; font-size: 18px; font-weight: 700; color: var(--ink); background: var(--peach); }
+  #send .icon { width: 21px; }
+  #send:hover, #plusBtn:hover, body.plus-open #plusBtn { filter: brightness(1.12); }
   #plusMenu {
-    position: fixed; bottom: 72px; left: 14px; background: var(--panel); border: 1px solid var(--line);
+    position: fixed; z-index: 2; bottom: 78px; left: max(var(--gutter), (100vw - 842px) / 2);
+    max-height: calc(100vh - 90px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line);
     border-radius: 16px; padding: 6px; box-shadow: 0 10px 30px #0008; display: none; min-width: 210px;
   }
   body.plus-open #plusMenu { display: block; }
   #plusMenu button {
     display: flex; gap: 10px; align-items: center; width: 100%; background: none; border: 0; color: var(--text);
-    padding: 9px 12px; border-radius: 10px; font: inherit; font-size: 15px; cursor: pointer; text-align: left;
+    min-height: 44px; padding: 9px 12px; border-radius: 10px; font: inherit; font-size: 15px; cursor: pointer; text-align: left;
   }
   #plusMenu button:hover { background: var(--line); }
   #plusMenu button.on::after { content: "✓"; margin-left: auto; color: var(--accent); }
@@ -122,44 +203,81 @@
   #form button:disabled { opacity: .45; cursor: default; }
   .tip { display: block; margin-top: 10px; font-size: 14px; }
   .msg a { color: var(--accent); text-decoration: underline; cursor: pointer; word-break: break-all; }
-  /* ----- 👍👎 ใต้คำตอบ ----- */
-  /* 💬 แชท | 🎯 แปลเกม */
-  #tabs { display: flex; flex-direction: row; gap: 6px; padding: 8px 16px 0; box-sizing: border-box; width: 100%; }
-  #scopeLog .wrap { gap: 0; }
-  #tabs[hidden] { display: none; }
-  #tabs button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 16px;
-    padding: 4px 14px; font: inherit; font-size: 13px; cursor: pointer; }
-  #tabs button.on { background: var(--accent); border-color: var(--accent); color: var(--ink); font-weight: 600; }
-  body.tab-scope #log, body.tab-scope #form, body.tab-scope #plusMenu { display: none; }
-  #scopeLog { flex: 1; overflow-y: auto; padding: 12px 16px 16px; display: none; }
-  body.tab-scope #scopeLog { display: block; }
-  .scopebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--muted); font-size: 13px; }
-  .scopebar span { flex: 1; min-width: 140px; }
-  .sbtn { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 14px;
-    padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-  .sbtn:hover { border-color: var(--accent); }
-  .sbtn.on { background: var(--accent); color: var(--ink); border-color: var(--accent); }
-  .sline { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px; position: relative; }
-  .sline .en { white-space: pre-wrap; padding-right: 22px; }
-  .sline .t { color: var(--muted); font-size: 11px; }
-  .sline .th { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); white-space: pre-wrap; }
-  .sline .x { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; }
-  .sline .x:hover { color: var(--text); }
-  .sempty { color: var(--muted); text-align: center; margin-top: 10vh; line-height: 1.7; }
-  .rate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
-  .rate button {
-    background: none; border: 1px solid var(--line); border-radius: 8px; padding: 1px 8px;
-    font-size: 14px; cursor: pointer; filter: grayscale(1); opacity: .5;
+  /* แชท | แปลเกม */
+  #tabs {
+    flex-direction: row; gap: 10px; padding: 0 max(24px, (100vw - 852px) / 2); min-height: 51px;
+    max-width: none; width: 100%; background: color-mix(in srgb, var(--surface) 76%, var(--night));
+    box-shadow: inset 0 -1px var(--edge);
   }
-  .rate button:hover { opacity: .9; }
-  .rate button.on { filter: none; opacity: 1; border-color: var(--accent); }
+  #tabs[hidden], header button[hidden] { display: none; }
+  #tabs button {
+    position: relative; padding: 0 23px; font-size: 17px; font-weight: 600; gap: 10px; color: var(--soft);
+  }
+  #tabs button:hover { color: var(--text); }
+  #tabs button.on { color: var(--peach); }
+  #tabs button.on::after {
+    content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+    border-radius: 4px 4px 0 0; background: var(--peach);
+  }
+  #tabs .icon { width: 22px; height: 22px; }
+  #scopeCount {
+    background: var(--tint); color: var(--warm); border-radius: 9px; min-width: 23px;
+    padding: 0 5px; font: 700 14px/23px "Segoe UI", sans-serif;
+  }
+  #scopeCount:empty { display: none; }
+  body.tab-scope #log, body.tab-scope #form, body.tab-scope #plusMenu { display: none; }
+  #scopeLog { display: none; padding: 0 var(--gutter) 16px; }
+  body.tab-scope #scopeLog { display: block; }
+  .scopebar {
+    display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 4px;
+    font-size: 15px; color: var(--soft);
+  }
+  #scopeNote { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .scopebar:has(.on) #scopeNote { color: var(--mint); }
+  .sbtn { flex: none; color: var(--soft); gap: 6px; }
+  .sbtn .icon { width: 18px; }
+  #scopeToggle { background: var(--surface); padding: 0 12px; color: var(--warm); }
+  #scopeToggle.on { background: var(--tint); }
+  #scopeToggle:hover, .tr:hover { filter: brightness(1.15); }
+  #scopeList { display: grid; gap: 12px; }
+  .sline {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; position: relative;
+    background: var(--surface); border: 1px solid var(--edge); border-radius: 18px;
+    padding: 15px 16px 10px; overflow-wrap: anywhere;
+  }
+  .sline .x { position: absolute; right: 4px; top: 4px; color: var(--soft); }
+  .sline .x .icon { width: 19px; }
+  .sline .en, .sline .th { grid-column: 1 / -1; white-space: pre-wrap; }
+  .sline .en {
+    font: 1.125em/1.4 "Segoe UI", sans-serif; text-wrap: balance; padding-right: 28px;
+    color: color-mix(in srgb, var(--text) 74%, var(--muted));
+  }
+  .sline .th { font-size: 1.1875em; color: var(--warm); padding-left: 12px; border-left: 3px solid var(--peach); }
+  .sline .t { grid-column: 1; grid-row: 3; align-self: center; color: var(--soft); font: 14px "Segoe UI", sans-serif; }
+  .sline .th:has(.tr) { grid-column: 2; grid-row: 3; padding: 0; border: 0; }
+  .sline:has(.tr) { row-gap: 5px; }
+  .tr {
+    padding: 0 16px; border: 1px solid var(--rim); background: var(--tint); color: var(--warm);
+    font-size: 17px; font-weight: 600; border-radius: 13px;
+  }
+  .tr:not(:disabled)::before {
+    content: ""; width: 22px; height: 15px; border-radius: 3px; box-shadow: 0 0 0 1px #ffffff20;
+    background: linear-gradient(#c7374a 17%, #fff7ed 17% 33%, #363873 33% 67%, #fff7ed 67% 83%, #c7374a 83%);
+  }
+  .sempty { color: var(--soft); text-align: center; margin-top: 10vh; line-height: 1.7; }
+
+  /* คะแนนอยู่ใต้ฟองคำตอบ */
+  .rate { grid-column: 2; display: flex; flex-wrap: wrap; gap: 2px; color: var(--soft); }
+  .rate .icon { width: 20px; height: 20px; }
+  .rate .down .icon { transform: rotate(180deg); }
+  .rate button.on { color: var(--peach); background: var(--tint); }
   .rate .why { display: flex; gap: 6px; flex-basis: 100%; }
   .rate .why input {
-    flex: 1; background: var(--bg); color: inherit; border: 1px solid var(--line);
-    border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 14px;
+    flex: 1; min-width: 0; background: var(--panel); color: var(--text); border: 1px solid var(--edge);
+    border-radius: 10px; padding: 4px 8px; font: inherit; font-size: 14px;
   }
-  .rate .why button { filter: none; opacity: 1; color: var(--accent); }
-  .rate .thanks { color: var(--muted); font-size: 13px; align-self: center; }
+  .rate .why button { color: var(--peach); }
+  .rate .thanks { font-size: 14px; align-self: center; }
 
   /* ----- แผงสมองที่ 2 ----- */
   #shade { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; }
@@ -205,7 +323,6 @@
     width: 100%; min-height: 46vh; max-height: none; resize: vertical;
     font: 14px/1.55 "Leelawadee UI", Consolas, monospace; padding: 12px;
   }
-  #brainPick { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
   .brain {
     display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px;
     background: var(--bg); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
@@ -245,45 +362,195 @@
   .sw input:checked + span { background: var(--accent); }
   .sw input:checked + span::before { transform: translateX(18px); }
 
-  /* ----- 💬 กล่องแชทข้างร่าง (หน้าต่างเล็ก ?mini=1) ----- */
-  .mini-only { display: none; }
-  body.mini .mini-only { display: inline-block; }
-  body.mini .full-only, body.mini .rate, body.mini #engineBar { display: none !important; }
-  body.mini { font-size: 15px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-  body.mini #tabs { padding: 6px 10px 0; }
-  body.mini #tabs button { padding: 2px 12px; font-size: 12px; }
-  body.mini header { padding: 8px 10px; gap: 8px; }
-  body.mini header h1 { font-size: 15px; }
-  body.mini .avatar { width: 30px; height: 30px; font-size: 14px; }
-  body.mini header button { width: 32px; height: 32px; font-size: 15px; }
-  body.mini #log { padding: 12px 10px; }
-  body.mini .wrap { gap: 8px; }
-  body.mini .msg { padding: 8px 12px; max-width: 92%; }
-  body.mini #form { padding: 4px 8px 8px; }
-  body.mini textarea { min-height: 38px; padding: 7px 13px; border-radius: 19px; }
-  body.mini #form button { width: 38px; height: 38px; font-size: 15px; }
+  #shade { z-index: 3; }
+  .drawer { z-index: 4; }
+  .drawer button, .drawer .row, .drawer .pick, .hello button, #engineRetry { min-height: 44px; }
+  .drawer button { min-width: 44px; }
+  .drawer .top { padding-block: 8px; }
+  .addnote input { min-width: 0; }
+  .note { padding-right: 46px; overflow-wrap: anywhere; }
+  .note button { top: 0; right: 0; }
+  #engineBar { max-height: 32vh; overflow-y: auto; }
+  #engineBar .wrap { gap: 4px; }
+
+  /* กล่องแชทข้างร่าง */
+  .mini-only, body.mini .full-only, body.mini #form .full-only, body.mini .rate, body.mini #engineBar { display: none; }
+  body.mini { --gutter: 14px; border: 1px solid var(--edge); border-radius: 22px; }
+  body.mini header { min-height: 69px; padding: 0 11px; gap: 7px; }
+  body.mini .avatar { width: 49px; height: 49px; }
+  body.mini h1 { font-size: 21px; }
+  body.mini .hbtns { gap: 2px; flex: none; }
+  body.mini .mini-only:not([hidden]) { display: inline-flex; background: none; border: 0; }
+  body.mini header button:hover { background: #ffffff0a; }
+  body.mini #scopeMini.on { background: var(--peach); color: var(--ink); }
+  #voiceMini { font-size: 0; gap: 0; position: relative; }
+  #voiceMini::before { width: 23px; height: 23px; mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%209h4l5-5v16l-5-5H3Zm13-.7q3.5%203.7%200%207.4m3-10.5q6.4%206.8%200%2013.6%22/%3E%3C/svg%3E"); }
+  #voiceMini.off { color: var(--soft); }
+  #voiceMini.off::after {
+    content: ""; position: absolute; width: 28px; height: 2px; background: currentColor;
+    transform: rotate(-45deg); box-shadow: 0 2px var(--surface);
+  }
   body.mini .empty { margin-top: 8vh; }
-  body.mini .empty b { font-size: 17px; }
-  #scopeMini.on { background: var(--accent); color: #2a1a10; border-radius: 50%; }
-  body.mini #voiceMini.off { opacity: .45; }
+  body.mini .empty b { font-size: 18px; }
+  body.mini #form { padding: 0 9px 9px; }
+  body.mini #input { padding-left: 7px; }
+  @media (max-width: 760px) {
+    body { --face: 36px; --gap: 6px; }
+    header { padding: 0 13px; gap: 6px; min-height: 68px; }
+    header h1 { font-size: 21px; }
+    .avatar { width: 53px; height: 53px; }
+    .hbtns { gap: 5px; }
+    #brainPick { padding: 0 9px; margin-right: 0; gap: 6px; }
+    #tabs { padding: 0 15px; gap: 4px; }
+    #tabs button { flex: 1; padding: 0; gap: 8px; }
+    #log { padding: 12px var(--gutter) 6px; }
+    #msgs { font-size: 1.0625em; }
+    .bubble { padding: 9px 12px; }
+    #form { padding-bottom: 12px; }
+    .entry { gap: 10px; }
+    #send { padding: 0 13px; }
+    #input { font-size: 1em; padding-block: 12px; }
+    .codebox pre { padding-inline: 10px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .codebox .lang { padding-left: 9px; gap: 4px; }
+    .copy { padding-inline: 7px; }
+  }
+  @media (max-width: 520px) {
+    body:not(.mini) header { flex-wrap: wrap; padding-block: 7px 9px; }
+    body:not(.mini) .hbtns { width: 100%; gap: 8px; }
+    #brainPick { margin-right: auto; max-width: calc(100% - 104px); }
+    .landscape { height: 64px; width: 64%; inset: 0 0 auto auto; }
+    .scopebar { gap: 6px; font-size: 14px; }
+    #scopeToggle { padding-inline: 7px; }
+    .scopebar #scopeClear { gap: 3px; }
+    #send .icon { display: none; }
+    .entry { padding: 5px; gap: 7px; }
+    #plusBtn, #send { min-height: 44px; }
+    #plusBtn { width: 44px; }
+    #input { min-height: 44px; padding-block: 10px; }
+  }
+  @media (max-width: 359px) {
+    body.mini header { padding: 0 6px; gap: 3px; }
+    body.mini .avatar { width: 38px; height: 38px; }
+    body.mini .hbtns { gap: 0; }
+    #tabs { padding-inline: 6px; }
+    #tabs button { gap: 4px; font-size: 16px; }
+    .scopebar { flex-wrap: wrap; justify-content: space-between; }
+    #scopeNote { flex-basis: 100%; }
+  }
+  /* กล่องเล็กอาจถูกย่อเพื่อหลบกรอบอ่านบทพูด */
+  @media (max-height: 440px) {
+    body.mini header { min-height: 48px; }
+    body.mini .avatar { width: 41px; height: 41px; }
+    #tabs { min-height: 44px; }
+    body.mini #form { padding-bottom: 4px; }
+    .empty, body.mini .empty { margin-top: 0; }
+  }
 </style>
 <!-- ธีมที่ผู้ใช้แต่งเอง (โฟลเดอร์ theme) มาทีหลังสุด จึงทับสีเดิมได้ -->
 <link rel="stylesheet" href="/theme.css">
 </head>
 <body>
+<svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="hair" x2=".15" y2="1">
+      <stop stop-color="#ffcf73"/><stop offset=".52" stop-color="#ff9749"/><stop offset="1" stop-color="#e96332"/>
+    </linearGradient>
+    <linearGradient id="hat" x2=".7" y2="1">
+      <stop stop-color="#765477"/><stop offset="1" stop-color="#392c48"/>
+    </linearGradient>
+    <path id="shine" d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8Z"/>
+    <symbol id="witch" viewBox="0 0 96 96">
+      <g stroke="#372333" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path fill="url(#hair)" d="M18 47Q27 23 60 32Q82 37 81 60Q80 73 89 76Q84 82 77 79L80 86Q64 91 54 83L34 85Q20 91 10 82L16 78Q10 77 7 71Q17 72 18 47Z"/>
+        <path fill="#ffdfbc" d="M22 53Q19 80 48 82Q77 82 74 51Q46 33 22 53Z"/>
+        <path fill="url(#hair)" d="M21 42L70 38Q83 54 74 74Q71 63 65 58Q59 54 58 49Q55 56 45 59L46 52Q39 61 29 61Q22 64 23 72Q14 60 21 42Z"/>
+        <path fill="none" stroke="#ffe09a" stroke-width="3" d="M31 55L35 53M64 49L68 53"/>
+        <path stroke-width="3.8" d="M33 64V68M62 63V67"/>
+        <path fill="#a54446" stroke-width="1.9" d="M43 70Q48 72 53 69Q49 80 43 70Z"/>
+        <path stroke="#fa9481" stroke-width="4" d="M27 71L30 71M65 70L68 70"/>
+        <g transform="rotate(-8 48 40)">
+          <path fill="url(#hat)" d="M19 41Q24 24 39 10Q47 2 59 7L78 17L62 18L71 40Z"/>
+          <path fill="#d96754" d="M25 29Q44 24 66 29L70 39L20 39Z"/>
+          <path fill="url(#hat)" d="M4 46C4 34 68 26 90 42Q96 49 80 49Q47 43 20 51Q3 54 4 46Z"/>
+          <path fill="none" stroke="#a27aa1" stroke-width="2.3" d="M12 44Q19 40 33 39M37 20L43 14"/>
+          <path fill="#ffcf69" stroke-width="2" d="M68 21L72 28L80 30L74 36L75 44L67 40L60 43L61 35L56 29L64 28Z"/>
+        </g>
+      </g>
+      <use href="#shine" x="11" y="24" fill="#ffdc86"/><use href="#shine" x="88" y="58" fill="#ffdb8c"/>
+    </symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M10 4q1.5 7 8 8.5Q11.5 14 10 21q-1.5-7-8-8.5Q8.5 11 10 4ZM19 2v6m-3-3h6"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2.5"/><path d="M3 7h4m-4 5h4m-4 5h4m5-14v8l2.5-2 2.5 2V3"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><path d="m9.5 4.1.6-2.1h3.8l.6 2.1 2 .9 2-.9 2.6 2.7-1 2 .9 2 2 .6v3.3l-2 .6-.9 2 .8 1.8-2.5 2.4-2-.9-2 .8-.6 1.6h-3.6l-.6-1.6-2-.8-2 .9-2.5-2.4.8-1.8-.9-2-2-.6v-3.3l2-.6.9-2-1-2 2.6-2.7 2 .9Z" transform="translate(1 .5) scale(.92)"/><circle cx="12" cy="12" r="3.6"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="bubble" viewBox="0 0 24 24"><path d="M12 3C6 3 2 6.7 2 11.5c0 2.5 1.1 4.5 3 6L4 21l5-1.4c7.3 1.8 13-2.7 13-8.1C22 6.7 18 3 12 3Z"/><path stroke-width="2.6" d="M7.7 11.6h.1m4.1 0h.1m4.1 0h.1"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="4.7"/><path d="m11 13 7-7V3l3-2v3l2.5.1L21 6Z"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6.5 6.5M4 14v6h6m-6 0 6.5-6.5"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="thumb" viewBox="0 0 24 24"><path d="M7 10q3-2 4.5-7.5Q12 1 14 2.4q2 1.5.4 6.6h5q2.6 0 2.1 3L20 19q-.4 2-2.5 2h-7L7 20Zm0 0H3v10h4"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="cap" viewBox="0 0 24 24"><path d="m1 9 11-5 11 5-11 5Zm5 3v5q6 4 12 0v-5m4-2v7"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="plane" viewBox="0 0 24 24"><path d="M2 10 22 2l-8 20-3.2-8.8ZM11 13 21 3"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1.2 13q.2 2 2.2 2h7.2q2 0 2.2-2L19 6m-9 4v7m4-7v7"/></symbol>
+  </defs>
+</svg>
 <header>
-  <div class="avatar">ด</div>
-  <div>
+  <svg class="landscape full-only" viewBox="0 0 432 78" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="dusk" x2="0" y2="1">
+        <stop stop-color="#392f43"/><stop offset=".59" stop-color="#805363"/><stop offset="1" stop-color="#f5a069"/>
+      </linearGradient>
+      <radialGradient id="halo">
+        <stop stop-color="#ffcf92" stop-opacity=".5"/><stop offset="1" stop-color="#ffb168" stop-opacity="0"/>
+      </radialGradient>
+      <path id="fir" d="M0 0-8 1-4-6-7-5-3-12-5-11-2-17-3-16 0-27 3-16 2-17 5-11 3-12 7-5 4-6 8 1Z"/>
+      <g id="grove">
+        <use href="#fir" transform="translate(0 4) scale(.8)"/><use href="#fir" x="9"/>
+        <use href="#fir" transform="translate(20 1) scale(.7)"/><use href="#fir" transform="translate(29 4) scale(1.4)"/>
+        <use href="#fir" x="40" y="5"/><use href="#fir" transform="translate(49 3) scale(.55)"/>
+      </g>
+    </defs>
+    <path fill="url(#dusk)" d="M0 0h432v78H0z"/>
+    <circle cx="182" cy="31" r="58" fill="url(#halo)"/>
+    <path fill="#ffe2a4" d="M188 13a15.5 15.5 0 1 0 11 23 18 18 0 1 1-11-23Z"/>
+    <g fill="#ffdb9c">
+      <use href="#shine" transform="translate(89 21) scale(.7)"/><use href="#shine" transform="translate(204 20) scale(.5)"/>
+      <use href="#shine" transform="translate(258 32) scale(.58)"/><use href="#shine" transform="translate(351 17) scale(.8)"/>
+      <circle cx="58" cy="16" r="1"/><circle cx="119" cy="30" r="1.2"/><circle cx="145" cy="12" r=".9"/>
+      <circle cx="153" cy="41" r="1"/><circle cx="101" cy="9" r=".8"/><circle cx="217" cy="8" r=".9"/>
+      <circle cx="233" cy="27" r="1.1"/><circle cx="281" cy="22" r="1.2"/><circle cx="310" cy="11" r=".9"/>
+      <circle cx="364" cy="30" r="1"/><circle cx="396" cy="22" r="1.1"/>
+      <path d="m233 18 40-13-39 14Z" opacity=".6"/>
+    </g>
+    <path fill="#9f6460" d="M0 65Q50 26 90 44T159 58Q178 48 199 54Q226 34 259 46T337 37L432 50V80H0Z"/>
+    <path fill="#704657" d="M0 45Q69 34 143 64L189 70Q238 47 321 45T432 63V80H0Z"/>
+    <g fill="#493343">
+      <path d="M268 58V38h-2l8-16 7 16h-2v6l12-10 11 10v14Zm21-16V28h-3l7-19 8 19h-3v14Zm-9 8V34l4-9 4 9v16Zm19 4V39h-2l8-16 8 16h-3v16Z"/>
+      <path d="M0 40Q70 42 127 66T254 59Q297 44 340 53T432 43V80H0Z"/>
+      <use href="#grove" transform="translate(219 66) scale(.78)"/><use href="#grove" transform="translate(309 55) scale(.75)"/>
+    </g>
+    <path stroke="#ffc482" stroke-width="2" d="M274 40v4m19-14v4m-9 4v3m21 0v4m-14-3v7m5-7v7"/>
+    <g fill="#332633">
+      <path d="M0 40Q83 50 138 71T270 73Q332 47 432 47V80H0Z"/>
+      <use href="#grove" transform="translate(45 53) scale(1.1)"/><use href="#grove" transform="translate(97 63) scale(.8)"/>
+      <use href="#grove" transform="translate(136 74) scale(.48)"/><use href="#grove" transform="translate(272 73) scale(.63)"/>
+      <use href="#grove" transform="translate(306 67) scale(1.07)"/><use href="#grove" transform="translate(353 59) scale(1.25)"/>
+    </g>
+  </svg>
+  <div class="avatar"><svg class="portrait" aria-hidden="true"><use href="#witch"/></svg></div>
+  <div class="identity">
     <h1>{{NAME}}</h1>
-    <div class="status"><span id="status">พร้อมคุย</span><span class="full-only"> · <a id="brainPick" title="เปลี่ยนสมอง">🧩 <span id="brainName">…</span></a></span></div>
+    <div class="status full-only"><span id="status">พร้อมคุย</span></div>
   </div>
   <div class="hbtns">
-    <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่เดแม็กจำไว้">📒</button>
-    <button id="setBtn" class="full-only" title="ตั้งค่า: เปิด/ปิดทุกอย่าง">⚙️</button>
-    <button id="scopeMini" class="mini-only" title="🎯 สโคปแปลเกม: เล็งกรอบที่บทพูด แล้วเดแม็กแปลส่งมาในแชท">🎯</button>
+    <button type="button" id="brainPick" class="full-only" title="เปลี่ยนสมอง"><svg class="icon" aria-hidden="true"><use href="#spark"/></svg><span id="brainName">…</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
+    <button id="brainBtn" class="full-only" title="สมุดโน้ต: โน้ตและไฟล์บทเรียนที่เดแม็กจำไว้" aria-label="สมุดโน้ต"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></button>
+    <button id="setBtn" class="full-only" title="ตั้งค่า: เปิด/ปิดทุกอย่าง" aria-label="ตั้งค่า"><svg class="icon" aria-hidden="true"><use href="#gear"/></svg></button>
+    <button id="scopeMini" class="mini-only" title="เปิดหรือปิดสโคปแปลเกม" aria-label="สโคปแปลเกม"><svg class="icon" aria-hidden="true"><use href="#target"/></svg></button>
     <button id="voiceMini" class="mini-only" title="เปิด/ปิดเสียงพูด">🔊</button>
-    <button id="fullBtn" class="mini-only" title="เปิดแอปเต็ม">⤢</button>
-    <button id="hideMini" class="mini-only" title="พับเก็บ (คลิกที่ร่างเพื่อเปิดอีกครั้ง)">–</button>
+    <button id="fullBtn" class="mini-only" title="เปิดแอปเต็ม" aria-label="เปิดแอปเต็ม"><svg class="icon" aria-hidden="true"><use href="#expand"/></svg></button>
+    <button id="hideMini" class="mini-only" title="พับเก็บ (คลิกที่ร่างเพื่อเปิดอีกครั้ง)" aria-label="พับเก็บ"><svg class="icon" aria-hidden="true"><use href="#minus"/></svg></button>
   </div>
 </header>
 <div id="engineBar" hidden>
@@ -439,15 +706,15 @@
 </aside>
 
 <nav id="tabs" class="wrap" hidden>
-  <button type="button" data-tab="chat" class="on">💬 แชท</button>
-  <button type="button" data-tab="scope">🎯 แปลเกม <span id="scopeCount"></span></button>
+  <button type="button" data-tab="chat" class="on"><svg class="icon" aria-hidden="true"><use href="#bubble"/></svg>แชท</button>
+  <button type="button" data-tab="scope"><svg class="icon" aria-hidden="true"><use href="#target"/></svg>แปลเกม<span id="scopeCount"></span></button>
 </nav>
 <main id="log"><div class="wrap" id="msgs"></div></main>
 <main id="scopeLog"><div class="wrap">
   <div class="scopebar">
     <span id="scopeNote">กด 🎯 เปิดสโคป แล้วลากกรอบรอบช่องบทพูดในเกม</span>
     <button type="button" class="sbtn" id="scopeToggle">🎯 เปิดสโคป</button>
-    <button type="button" class="sbtn" id="scopeClear">🗑️ ล้างทั้งหมด</button>
+    <button type="button" class="sbtn" id="scopeClear"><svg class="icon" aria-hidden="true"><use href="#trash"/></svg>ล้างทั้งหมด</button>
   </div>
   <div id="scopeList"></div>
 </div></main>
@@ -455,9 +722,11 @@
 <form id="form">
   <div class="wrap">
     <div id="chips"></div>
-    <button type="button" id="plusBtn" class="full-only" title="เครื่องมือ">＋</button>
-    <textarea id="input" rows="1" placeholder="พิมพ์ข้อความถึง{{NAME}}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" autofocus></textarea>
-    <button id="send" title="ส่ง">➤</button>
+    <div class="entry">
+      <button type="button" id="plusBtn" class="full-only" title="เครื่องมือ" aria-label="เครื่องมือ"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg></button>
+      <textarea id="input" rows="1" placeholder="พิมพ์ข้อความถึง{{NAME}}… (Enter ส่ง, Shift+Enter ขึ้นบรรทัดใหม่)" autofocus></textarea>
+      <button id="send" title="ส่ง">ส่ง<svg class="icon" aria-hidden="true"><use href="#plane"/></svg></button>
+    </div>
   </div>
 </form>
 <div id="plusMenu"></div>
@@ -476,14 +745,14 @@ function render(text) {
   // แยกกล่องโค้ด ```ภาษา ... ``` ออกมาก่อน จะได้ไม่โดนแปลง # หรือ * ข้างในโค้ด
   // (ระหว่างที่เดแม็กยังพิมพ์ไม่จบ กล่องที่ยังไม่ปิดก็แสดงเป็นกล่องไปก่อน)
   const parts = text.split(/```/);
-  return parts.map((part, i) => {
+  return `<svg class="face" aria-hidden="true"><use href="#witch"/></svg><div class="bubble">` + parts.map((part, i) => {
     if (i % 2 === 0) return renderText(part);
     const m = part.match(/^([\w#+.-]*)[ \t]*\n?([\s\S]*)$/);
     const lang = m[1] || "โค้ด";
     const code = m[2].replace(/\n+$/, "");
-    return `<div class="codebox"><div class="lang">${escHtml(lang)}<button type="button" class="copy">คัดลอก</button></div>`
+    return `<div class="codebox"><div class="lang"><svg class="icon" aria-hidden="true"><use href="#code"/></svg>${escHtml(lang)}<button type="button" class="copy">คัดลอก</button></div>`
       + `<pre><code>${escHtml(code)}</code></pre></div>`;
-  }).join("").replace(/(<\/div>)\n+/g, "$1").replace(/\n+(<div class="codebox">)/g, "$1");
+  }).join("").replace(/(<\/div>)\n+/g, "$1").replace(/\n+(<div class="codebox">)/g, "$1") + "</div>";
 }
 function renderText(text) {
   const esc = escHtml(text);
@@ -559,7 +828,7 @@ async function syncScope() {
   if (s.on && !scopeOn) setTab("scope");  // เพิ่งเปิดสโคป: สลับมาแท็บแปลเกม
   if (s.on !== scopeOn) { scopeOn = s.on; paintTools(); }
   document.getElementById("scopeNote").textContent = s.note || (scopeOn ? "สโคปเปิดอยู่" : "กด 🎯 เปิดสโคป แล้วลากกรอบรอบช่องบทพูดในเกม");
-  document.getElementById("scopeCount").textContent = s.count ? `(${s.count})` : "";
+  document.getElementById("scopeCount").textContent = s.count ? `${s.count}` : "";
   const tg = document.getElementById("scopeToggle");
   tg.textContent = scopeOn ? "⏹ ปิดสโคป" : "🎯 เปิดสโคป";
   tg.classList.toggle("on", scopeOn);
@@ -574,9 +843,9 @@ async function loadScopeLines() {
   scopeLast = lines.length ? lines[lines.length - 1].id : 0;
   box.innerHTML = lines.length ? lines.map(l => `
     <div class="sline" data-id="${l.id}">
-      <button type="button" class="x" title="ลบบทนี้">✕</button>
-      <div class="en">${escHtml(l.en)}</div>
-      <div class="th">${l.th ? "🇹🇭 " + escHtml(l.th) : `<button type="button" class="sbtn tr">🇹🇭 แปล</button>`}</div>
+      <button type="button" class="x" title="ลบบทนี้" aria-label="ลบบทนี้"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+      <div class="en" lang="en">${escHtml(l.en)}</div>
+      <div class="th">${l.th ? escHtml(l.th) : `<button type="button" class="sbtn tr">แปล</button>`}</div>
       <div class="t">${escHtml(l.t || "")}</div>
     </div>`).join("")
     : `<div class="sempty">ยังไม่มีบทพูด<br>เปิดสโคปแล้วเล็งที่ช่องบทพูดในเกม<br>บทพูดภาษาอังกฤษจะเด้งมาที่นี่ กดแปลเฉพาะบทที่อยากรู้</div>`;
@@ -595,8 +864,8 @@ document.getElementById("scopeList").addEventListener("click", async e => {
     e.target.textContent = "⏳ กำลังแปล…";
     try {
       const th = (await post("/scope/th", { id })).th;
-      e.target.parentElement.textContent = "🇹🇭 " + th;
-    } catch { e.target.disabled = false; e.target.textContent = "🇹🇭 แปลอีกครั้ง"; }
+      e.target.parentElement.textContent = th;
+    } catch { e.target.disabled = false; e.target.textContent = "แปลอีกครั้ง"; }
   }
 });
 document.getElementById("scopeClear").addEventListener("click", async () => {
@@ -619,9 +888,9 @@ function paintTools() {
   if (feat.trans) tools.push(`<button type="button" data-t="scope" class="${scopeOn ? "on" : ""}">🎯 สโคปแปลเกม</button>`);
   plusMenu.innerHTML = tools.join("") || `<div class="none">ปิดเครื่องมือหมดแล้ว เปิดได้ที่ ⚙️</div>`;
   const chips = [];
-  if (webMode) chips.push(`<span class="chip">🌐 ค้นเน็ต<button type="button" data-off="web" title="ปิด">✕</button></span>`);
-  if (teachOn) chips.push(`<span class="chip">🎓 โหมดครู<button type="button" data-off="teach" title="ปิด">✕</button></span>`);
-  if (scopeOn) chips.push(`<span class="chip">🎯 สโคปเปิดอยู่<button type="button" data-off="scope" title="ปิดสโคป">✕</button></span>`);
+  if (webMode) chips.push(`<span class="chip">🌐 ค้นเน็ต<button type="button" data-off="web" title="ปิด" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
+  if (teachOn) chips.push(`<span class="chip"><svg class="icon" aria-hidden="true"><use href="#cap"/></svg>โหมดครู<button type="button" data-off="teach" title="ปิด" aria-label="ปิด"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
+  if (scopeOn) chips.push(`<span class="chip">🎯 สโคปเปิดอยู่<button type="button" data-off="scope" title="ปิดสโคป" aria-label="ปิดสโคป"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></span>`);
   document.getElementById("scopeMini").classList.toggle("on", scopeOn);
   document.getElementById("scopeMini").hidden = !feat.trans;
   document.getElementById("tabs").hidden = !feat.trans;
@@ -731,8 +1000,8 @@ function attachRate(div, question, answer) {
   if (!answer.trim() || answer.startsWith("📝")) return;  // ข้อความ "จดแล้ว" ไม่ต้องให้คะแนน
   const row = document.createElement("div");
   row.className = "rate";
-  row.innerHTML = `<button type="button" class="up" title="ชอบคำตอบนี้">👍</button>`
-    + `<button type="button" class="down" title="ไม่ชอบคำตอบนี้">👎</button>`;
+  row.innerHTML = `<button type="button" class="up" title="ชอบคำตอบนี้" aria-label="ชอบคำตอบนี้"><svg class="icon" aria-hidden="true"><use href="#thumb"/></svg></button>`
+    + `<button type="button" class="down" title="ไม่ชอบคำตอบนี้" aria-label="ไม่ชอบคำตอบนี้"><svg class="icon" aria-hidden="true"><use href="#thumb"/></svg></button>`;
   const up = row.querySelector(".up"), down = row.querySelector(".down");
   const paint = () => {
     const g = ratings.get(answer.trim());
@@ -1045,7 +1314,7 @@ document.getElementById("pullBtn").addEventListener("click", async () => {
   }, 2000);
 });
 
-loadBrains();  // โชว์ชื่อสมองที่ใช้อยู่ใต้ชื่อเดแม็ก
+loadBrains();  // โชว์ชื่อสมองที่ใช้อยู่บนหัวแอป
 
 // ----- 🧠 สมองในตัว: เปิดครั้งแรกโหลดสมองเอง แล้วโชว์ความคืบหน้า -----
 const engineBar = document.getElementById("engineBar");
