@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เดแม็ก • ภาพร่างแอปเต็มและกล่องแชทข้างร่าง</title>
+<style>
+  :root {
+    --paper: #f6ebde;
+    --cocoa: #231d1d;
+    --panel: #302828;
+    --edge: #493b38;
+    --ink: #fff3e6;
+    --soft: #cbb8ab;
+    --peach: #ffb27c;
+    --mint: #98dfb8;
+    font: 18px/1.5 "Leelawadee UI", "Segoe UI", Tahoma, sans-serif;
+  }
+  * { box-sizing: border-box }
+  body, figure, h1, h2, p, pre { margin: 0 }
+  body {
+    color: var(--ink);
+    background:
+      radial-gradient(#ba846334 .8px, transparent 1px) center / 18px 18px,
+      radial-gradient(ellipse at 11% 12%, #ffdcc3, transparent 44%),
+      radial-gradient(ellipse at 92% 82%, #efdacb, transparent 48%), var(--paper);
+  }
+  .sheet {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 32px 24px; gap: 40px;
+  }
+  figure { flex: none; max-width: 100% }
+  .large { width: 900px }
+  .small { width: 380px }
+  figcaption {
+    color: #593f36; display: flex; justify-content: center; align-items: center;
+    margin-top: 20px; gap: 12px; font-weight: 700;
+  }
+  figcaption span { font: 600 14px "Segoe UI", sans-serif; color: #826759; letter-spacing: .04em }
+  figcaption::before, figcaption::after { content: ""; width: 7px; height: 7px; transform: rotate(45deg); background: #bd7953 }
+  .window {
+    overflow: hidden; border-radius: 26px; background: var(--cocoa);
+    box-shadow: 0 20px 40px -18px #5b2c2163, 0 5px 12px -6px #4d301f42,
+      0 0 0 1px #2e2325;
+    display: flex; flex-direction: column;
+  }
+  .large .window { min-height: 640px }
+  .small .window { min-height: 560px; border-radius: 23px }
+  svg { display: block; flex: none }
+  .library { position: absolute; width: 0; height: 0; overflow: hidden }
+  .icon {
+    width: 23px; height: 23px; fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  }
+  button {
+    display: inline-flex; flex: none; justify-content: center; align-items: center;
+    gap: 8px; min-width: 44px; min-height: 44px; padding: 0; border: 0;
+    border-radius: 14px; background: transparent; color: inherit; font: inherit;
+  }
+  .bar {
+    position: relative; isolation: isolate; display: flex; align-items: center;
+    padding: 0 22px 0 16px; min-height: 78px; gap: 10px;
+    background: linear-gradient(105deg, #412d29, #3a2c31 46%, #34292a);
+  }
+  .landscape {
+    z-index: -1; position: absolute; height: 100%; width: 48%; left: 18%; bottom: 0;
+    mask-image: linear-gradient(90deg, transparent, black 22% 76%, transparent);
+  }
+  .portrait { width: 66px; height: 66px }
+  h1, h2 { font-size: 24px; line-height: 1.25; white-space: nowrap }
+  .presence, .scope-state { display: flex; gap: 8px; align-items: center; font-size: 15px }
+  .presence { margin-top: 2px; color: #eedbc9 }
+  .light {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--mint); box-shadow: 0 0 0 3px #98dfb81a;
+  }
+  .tools { margin-left: auto; display: flex; gap: 8px; align-items: center }
+  .tools button { color: #f6e4d6 }
+  .large .tools button { background: #ffffff0a; border: 1px solid #ffdfc51e }
+  .large .tools .model {
+    padding: 0 14px; margin-right: 7px; background: #261d20c9;
+    font: 600 16px "Segoe UI", sans-serif; gap: 10px;
+  }
+  .model .icon:first-child { color: var(--peach); width: 20px }
+  .model .icon:last-child { width: 17px; color: var(--soft) }
+  .tabs {
+    display: flex; gap: 10px; padding: 0 24px; min-height: 51px;
+    background: #2d2525; box-shadow: inset 0 -1px var(--edge);
+  }
+  .tabs button {
+    position: relative; padding: 0 23px; font-weight: 600;
+    color: var(--soft); gap: 10px; font-size: 17px;
+  }
+  .tabs .active { color: var(--peach) }
+  .active::after {
+    content: ""; position: absolute; bottom: 0; height: 3px; left: 0; right: 0;
+    border-radius: 4px 4px 0 0; background: var(--peach);
+  }
+  .tabs .icon { width: 22px; height: 22px }
+  .chat {
+    flex: 1; display: flex; flex-direction: column; justify-content: space-evenly;
+    gap: 9px; padding: 14px 34px 0;
+  }
+  .msg { width: fit-content; max-width: 90%; padding: 8px 17px; border-radius: 19px; overflow-wrap: anywhere }
+  .mine {
+    align-self: flex-end; color: #371e14; border-bottom-right-radius: 5px;
+    background: linear-gradient(115deg, #ffcca2, #ffb583);
+  }
+  .answer { display: flex; align-items: flex-start; gap: 10px }
+  .face { width: 44px; height: 44px }
+  .reply { min-width: 0; max-width: calc(100% - 54px) }
+  .reply .msg {
+    max-width: 100%; background: var(--panel); border: 1px solid var(--edge);
+    border-top-left-radius: 5px;
+  }
+  .term { color: #ffd0a9; font: 17px Consolas, monospace }
+  .reply .snippet { padding-bottom: 13px }
+  .codebox {
+    background: #1b181d; border: 1px solid #514141; border-radius: 12px;
+    margin: 9px -4px 0; overflow: hidden;
+  }
+  .codebar {
+    display: flex; align-items: center; justify-content: space-between; padding-left: 14px;
+    font: 600 14px "Segoe UI", sans-serif; color: #dbc5b9; background: #241f24;
+    box-shadow: inset 0 -1px #ffffff0d;
+  }
+  .lang { display: flex; align-items: center; gap: 7px }
+  .lang .icon { width: 18px; color: #f6b889 }
+  .copy { font: 15px "Leelawadee UI", sans-serif; padding: 0 13px; gap: 6px }
+  .copy .icon { width: 17px }
+  pre { padding: 7px 15px 8px; overflow: auto; font: 16px/1.45 Consolas, "Courier New", monospace }
+  code { font: inherit }
+  .keyword { color: #e0b1fc }
+  .variable { color: #9edaf8 }
+  .num { color: #ffc28a }
+  .feedback { display: flex; color: var(--soft); gap: 2px; align-items: center }
+  .feedback .icon { width: 20px; height: 20px }
+  .down .icon { transform: rotate(180deg) }
+  .compose { padding: 0 29px 16px }
+  .teaching {
+    display: flex; align-items: center; width: fit-content; padding-left: 13px;
+    font-size: 16px; gap: 8px; color: #ffd19f; position: relative;
+    min-height: 44px; margin: 0 0 3px 3px; isolation: isolate;
+  }
+  .teaching::before {
+    content: ""; position: absolute; inset: 3px 0; z-index: -1;
+    border-radius: 20px; background: #473329; border: 1px solid #80543a;
+  }
+  .teaching button { margin-left: -5px }
+  .teaching .icon { width: 22px }
+  .teaching button .icon { width: 17px }
+  .entry {
+    display: flex; align-items: center; gap: 14px; background: #352c2b;
+    border: 1px solid #675249; border-radius: 22px; padding: 7px;
+  }
+  .plus { background: #4b3d37; color: #ffe1c9; width: 48px; height: 48px; border-radius: 16px }
+  .placeholder { color: #c6b3a7; flex: 1 }
+  .send {
+    min-height: 48px; padding: 0 20px; font-size: 18px; font-weight: 700;
+    border-radius: 16px; color: #3a2016; background: var(--peach);
+  }
+  .send .icon { width: 21px }
+  /* กล่องข้างร่าง */
+  .small .bar { min-height: 69px; padding: 0 11px; gap: 7px }
+  .small .portrait { width: 49px; height: 49px }
+  h2 { font-size: 21px }
+  .small .tools { gap: 2px }
+  .tools .tracking { background: var(--peach); color: #401f14 }
+  .small .tabs { padding: 0 15px; gap: 4px }
+  .small .tabs button { flex: 1; padding: 0; gap: 8px }
+  .count {
+    font: 700 14px/23px "Segoe UI", sans-serif; min-width: 23px; border-radius: 9px;
+    background: #55392e; color: #ffc294;
+  }
+  .translations { display: flex; flex-direction: column; flex: 1; gap: 12px; padding: 0 15px 16px }
+  .scope-state { padding: 0 4px 0 7px; min-height: 56px; margin-bottom: -12px; color: var(--mint) }
+  .clear { color: var(--soft); margin-left: auto; gap: 6px; font-size: 15px }
+  .clear .icon { width: 18px }
+  .dialogue {
+    display: flex; flex-direction: column; flex: 1; justify-content: space-between;
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 18px;
+    padding: 15px 16px 10px; position: relative; gap: 8px;
+  }
+  .dismiss { position: absolute; right: 4px; top: 4px; color: var(--soft) }
+  .dismiss .icon { width: 19px }
+  .english { font: 18px/1.4 "Segoe UI", sans-serif; padding-right: 28px; color: #e5d7cc; text-wrap: balance }
+  .thai { font-size: 19px; color: #ffd0a8; padding-left: 12px; border-left: 3px solid var(--peach) }
+  .actions { display: flex; justify-content: space-between; align-items: center }
+  time { font: 14px "Segoe UI", sans-serif; color: #c1aea2 }
+  .translate {
+    border-radius: 13px; padding: 0 16px; background: #50382f; color: #ffcca6;
+    border: 1px solid #85563d; font-size: 17px; font-weight: 600;
+  }
+  .flag { width: 22px; height: 15px; border-radius: 3px; box-shadow: 0 0 0 1px #ffffff20 }
+  @media (max-width: 740px) {
+    .sheet { padding: 18px 12px; gap: 30px }
+    .large .bar { flex-wrap: wrap; padding: 10px 13px; gap: 6px }
+    .large .portrait { width: 53px; height: 53px }
+    .large .tools { gap: 4px }
+    .large .tools .model { padding: 0 9px; margin-right: 0; gap: 6px }
+    .large .tabs { padding: 0 14px }
+    .large .tabs button { flex: 1; padding: 0 }
+    .chat { padding: 16px 14px 0; font-size: 17px }
+    .face { width: 36px; height: 36px }
+    .answer { gap: 6px }
+    .reply { max-width: calc(100% - 42px) }
+    .msg { padding: 9px 12px }
+    .compose { padding: 0 12px 13px }
+    .entry { gap: 10px }
+    .send { padding: 0 13px }
+    .placeholder { font-size: 16px }
+    pre { padding-inline: 10px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere }
+    figcaption { margin-top: 15px; font-size: 16px; gap: 9px }
+  }
+  @media (max-width: 480px) {
+    .large .tools { width: 100% }
+    .large .tools .model { margin-right: auto }
+    .landscape { height: 68px; width: 65%; inset: 0 0 auto auto }
+    .small .bar { padding: 0 7px; gap: 3px }
+    .small .portrait { width: 42px; height: 42px }
+    .small .tools { gap: 0 }
+    .send .icon { display: none }
+  }
+  @media (max-width: 350px) {
+    .small .portrait, figcaption::before, figcaption::after { display: none }
+    .translations { padding-inline: 9px }
+    .entry { gap: 6px }
+  }
+</style>
+</head>
+<body>
+<!-- ภาพและสัญลักษณ์ทั้งหมดวาดไว้ในหน้านี้ -->
+<svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="hair" x2=".15" y2="1">
+      <stop stop-color="#ffcf73"/><stop offset=".52" stop-color="#ff9749"/><stop offset="1" stop-color="#e96332"/>
+    </linearGradient>
+    <linearGradient id="hat" x2=".7" y2="1">
+      <stop stop-color="#765477"/><stop offset="1" stop-color="#392c48"/>
+    </linearGradient>
+    <path id="shine" d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8Z"/>
+    <symbol id="witch" viewBox="0 0 96 96">
+      <g stroke="#372333" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path fill="url(#hair)" d="M18 47Q27 23 60 32Q82 37 81 60Q80 73 89 76Q84 82 77 79L80 86Q64 91 54 83L34 85Q20 91 10 82L16 78Q10 77 7 71Q17 72 18 47Z"/>
+        <path fill="#ffdfbc" d="M22 53Q19 80 48 82Q77 82 74 51Q46 33 22 53Z"/>
+        <path fill="url(#hair)" d="M21 42L70 38Q83 54 74 74Q71 63 65 58Q59 54 58 49Q55 56 45 59L46 52Q39 61 29 61Q22 64 23 72Q14 60 21 42Z"/>
+        <path fill="none" stroke="#ffe09a" stroke-width="3" d="M31 55L35 53M64 49L68 53"/>
+        <path stroke-width="3.8" d="M33 64V68M62 63V67"/>
+        <path fill="#a54446" stroke-width="1.9" d="M43 70Q48 72 53 69Q49 80 43 70Z"/>
+        <path stroke="#fa9481" stroke-width="4" d="M27 71L30 71M65 70L68 70"/>
+        <g transform="rotate(-8 48 40)">
+          <path fill="url(#hat)" d="M19 41Q24 24 39 10Q47 2 59 7L78 17L62 18L71 40Z"/>
+          <path fill="#d96754" d="M25 29Q44 24 66 29L70 39L20 39Z"/>
+          <path fill="url(#hat)" d="M4 46C4 34 68 26 90 42Q96 49 80 49Q47 43 20 51Q3 54 4 46Z"/>
+          <path fill="none" stroke="#a27aa1" stroke-width="2.3" d="M12 44Q19 40 33 39M37 20L43 14"/>
+          <path fill="#ffcf69" stroke-width="2" d="M68 21L72 28L80 30L74 36L75 44L67 40L60 43L61 35L56 29L64 28Z"/>
+        </g>
+      </g>
+      <use href="#shine" x="11" y="24" fill="#ffdc86"/><use href="#shine" x="88" y="58" fill="#ffdb8c"/>
+    </symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M10 4q1.5 7 8 8.5Q11.5 14 10 21q-1.5-7-8-8.5Q8.5 11 10 4ZM19 2v6m-3-3h6"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2.5"/><path d="M3 7h4m-4 5h4m-4 5h4m5-14v8l2.5-2 2.5 2V3"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><path d="m9.5 4.1.6-2.1h3.8l.6 2.1 2 .9 2-.9 2.6 2.7-1 2 .9 2 2 .6v3.3l-2 .6-.9 2 .8 1.8-2.5 2.4-2-.9-2 .8-.6 1.6h-3.6l-.6-1.6-2-.8-2 .9-2.5-2.4.8-1.8-.9-2-2-.6v-3.3l2-.6.9-2-1-2 2.6-2.7 2 .9Z" transform="translate(1 .5) scale(.92)"/><circle cx="12" cy="12" r="3.6"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="bubble" viewBox="0 0 24 24"><path d="M12 3C6 3 2 6.7 2 11.5c0 2.5 1.1 4.5 3 6L4 21l5-1.4c7.3 1.8 13-2.7 13-8.1C22 6.7 18 3 12 3Z"/><path stroke-width="2.6" d="M7.7 11.6h.1m4.1 0h.1m4.1 0h.1"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="4.7"/><path d="m11 13 7-7V3l3-2v3l2.5.1L21 6Z"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-.7q3.5 3.7 0 7.4m3-10.5q6.4 6.8 0 13.6"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6.5 6.5M4 14v6h6m-6 0 6.5-6.5"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="thumb" viewBox="0 0 24 24"><path d="M7 10q3-2 4.5-7.5Q12 1 14 2.4q2 1.5.4 6.6h5q2.6 0 2.1 3L20 19q-.4 2-2.5 2h-7L7 20Zm0 0H3v10h4"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15.8 5V4a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v9q0 2 3 2"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="cap" viewBox="0 0 24 24"><path d="m1 9 11-5 11 5-11 5Zm5 3v5q6 4 12 0v-5m4-2v7"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="plane" viewBox="0 0 24 24"><path d="M2 10 22 2l-8 20-3.2-8.8ZM11 13 21 3"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1.2 13q.2 2 2.2 2h7.2q2 0 2.2-2L19 6m-9 4v7m4-7v7"/></symbol>
+    <symbol id="th" viewBox="0 0 24 16"><path fill="#c7374a" d="M0 0h24v16H0z"/><path fill="#fff7ed" d="M0 2.7h24v10.6H0z"/><path fill="#363873" d="M0 5.3h24v5.4H0z"/></symbol>
+  </defs>
+</svg>
+<main class="sheet" aria-label="ภาพร่างหน้าตาเดแม็ก">
+  <figure class="large">
+    <section class="window" aria-label="แอปเต็ม เปิดแท็บแชท">
+      <header class="bar">
+        <svg class="landscape" viewBox="0 0 432 78" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="dusk" x2="0" y2="1">
+              <stop stop-color="#392f43"/><stop offset=".59" stop-color="#805363"/><stop offset="1" stop-color="#f5a069"/>
+            </linearGradient>
+            <radialGradient id="halo">
+              <stop stop-color="#ffcf92" stop-opacity=".5"/><stop offset="1" stop-color="#ffb168" stop-opacity="0"/>
+            </radialGradient>
+            <path id="fir" d="M0 0-8 1-4-6-7-5-3-12-5-11-2-17-3-16 0-27 3-16 2-17 5-11 3-12 7-5 4-6 8 1Z"/>
+            <g id="grove">
+              <use href="#fir" transform="translate(0 4) scale(.8)"/><use href="#fir" x="9"/>
+              <use href="#fir" transform="translate(20 1) scale(.7)"/><use href="#fir" transform="translate(29 4) scale(1.4)"/>
+              <use href="#fir" x="40" y="5"/><use href="#fir" transform="translate(49 3) scale(.55)"/>
+            </g>
+          </defs>
+          <path fill="url(#dusk)" d="M0 0h432v78H0z"/>
+          <circle cx="182" cy="31" r="58" fill="url(#halo)"/>
+          <path fill="#ffe2a4" d="M188 13a15.5 15.5 0 1 0 11 23 18 18 0 1 1-11-23Z"/>
+          <g fill="#ffdb9c">
+            <use href="#shine" transform="translate(89 21) scale(.7)"/><use href="#shine" transform="translate(204 20) scale(.5)"/>
+            <use href="#shine" transform="translate(258 32) scale(.58)"/><use href="#shine" transform="translate(351 17) scale(.8)"/>
+            <circle cx="58" cy="16" r="1"/><circle cx="119" cy="30" r="1.2"/><circle cx="145" cy="12" r=".9"/>
+            <circle cx="153" cy="41" r="1"/><circle cx="101" cy="9" r=".8"/><circle cx="217" cy="8" r=".9"/>
+            <circle cx="233" cy="27" r="1.1"/><circle cx="281" cy="22" r="1.2"/><circle cx="310" cy="11" r=".9"/>
+            <circle cx="364" cy="30" r="1"/><circle cx="396" cy="22" r="1.1"/>
+            <path d="m233 18 40-13-39 14Z" opacity=".6"/>
+          </g>
+          <path fill="#9f6460" d="M0 65Q50 26 90 44T159 58Q178 48 199 54Q226 34 259 46T337 37L432 50V80H0Z"/>
+          <path fill="#704657" d="M0 45Q69 34 143 64L189 70Q238 47 321 45T432 63V80H0Z"/>
+          <g fill="#493343">
+            <path d="M268 58V38h-2l8-16 7 16h-2v6l12-10 11 10v14Zm21-16V28h-3l7-19 8 19h-3v14Zm-9 8V34l4-9 4 9v16Zm19 4V39h-2l8-16 8 16h-3v16Z"/>
+            <path d="M0 40Q70 42 127 66T254 59Q297 44 340 53T432 43V80H0Z"/>
+            <use href="#grove" transform="translate(219 66) scale(.78)"/><use href="#grove" transform="translate(309 55) scale(.75)"/>
+          </g>
+          <path stroke="#ffc482" stroke-width="2" d="M274 40v4m19-14v4m-9 4v3m21 0v4m-14-3v7m5-7v7"/>
+          <g fill="#332633">
+            <path d="M0 40Q83 50 138 71T270 73Q332 47 432 47V80H0Z"/>
+            <use href="#grove" transform="translate(45 53) scale(1.1)"/><use href="#grove" transform="translate(97 63) scale(.8)"/>
+            <use href="#grove" transform="translate(136 74) scale(.48)"/><use href="#grove" transform="translate(272 73) scale(.63)"/>
+            <use href="#grove" transform="translate(306 67) scale(1.07)"/><use href="#grove" transform="translate(353 59) scale(1.25)"/>
+          </g>
+        </svg>
+        <svg class="portrait" aria-hidden="true"><use href="#witch"/></svg>
+        <div>
+          <h1>เดแม็ก</h1>
+          <p class="presence"><span class="light"></span>พร้อมคุย</p>
+        </div>
+        <div class="tools">
+          <button class="model" aria-label="สมองที่ใช้ Claude Opus">
+            <svg class="icon"><use href="#spark"/></svg>Claude Opus<svg class="icon"><use href="#chevron"/></svg>
+          </button>
+          <button aria-label="📒 สมุดโน้ต"><svg class="icon"><use href="#book"/></svg></button>
+          <button aria-label="⚙️ ตั้งค่า"><svg class="icon"><use href="#gear"/></svg></button>
+        </div>
+      </header>
+      <nav class="tabs" aria-label="แท็บแอปเต็ม">
+        <button class="active" aria-current="page" aria-label="💬 แชท"><svg class="icon"><use href="#bubble"/></svg>แชท</button>
+        <button aria-label="🎯 แปลเกม"><svg class="icon"><use href="#target"/></svg>แปลเกม</button>
+      </nav>
+      <section class="chat" aria-label="บทสนทนาตัวอย่าง">
+        <p class="msg mine">เดแม็ก ทำไมกดกระโดดแล้วตัวละครพุ่งลงพื้นล่ะ</p>
+        <div class="answer">
+          <svg class="face" aria-hidden="true"><use href="#witch"/></svg>
+          <div class="reply"><p class="msg">ตอนกระโดด โอมตั้งค่า <code class="term">velocity.y</code> ไว้เท่าไหร่เหรอ</p></div>
+        </div>
+        <p class="msg mine">ใส่ 400 ไว้ ต้องเปลี่ยนตรงไหนเหรอ</p>
+        <div class="answer">
+          <svg class="face" aria-hidden="true"><use href="#witch"/></svg>
+          <div class="reply">
+            <div class="msg snippet">
+              <p>ใน Godot แบบ 2D ค่า Y บวกจะชี้ลง ลองเติมเครื่องหมายลบดูนะ</p>
+              <div class="codebox">
+                <div class="codebar">
+                  <span class="lang"><svg class="icon"><use href="#code"/></svg>GDScript</span>
+                  <button class="copy"><svg class="icon"><use href="#copy"/></svg>คัดลอก</button>
+                </div>
+                <pre><code><span class="keyword">var</span> jump_speed := <span class="num">400.0</span>
+<span class="variable">velocity</span>.y = <span class="num">-</span>jump_speed</code></pre>
+              </div>
+            </div>
+            <div class="feedback">
+              <button aria-label="👍 ชอบคำตอบนี้"><svg class="icon"><use href="#thumb"/></svg></button>
+              <button class="down" aria-label="👎 ไม่ชอบคำตอบนี้"><svg class="icon"><use href="#thumb"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <footer class="compose">
+        <div class="teaching">
+          <svg class="icon"><use href="#cap"/></svg>โหมดครู
+          <button aria-label="ปิดโหมดครู"><svg class="icon"><use href="#close"/></svg></button>
+        </div>
+        <div class="entry">
+          <button class="plus" aria-label="＋ เครื่องมือเพิ่มเติม"><svg class="icon"><use href="#plus"/></svg></button>
+          <span class="placeholder" role="textbox" aria-readonly="true">พิมพ์ข้อความถึงเดแม็ก…</span>
+          <button class="send">ส่ง<svg class="icon"><use href="#plane"/></svg></button>
+        </div>
+      </footer>
+    </section>
+    <figcaption>แอปเต็ม <span>900 × 640</span></figcaption>
+  </figure>
+
+  <figure class="small">
+    <section class="window" aria-label="กล่องแชทข้างร่าง เปิดแท็บแปลเกม">
+      <header class="bar">
+        <svg class="portrait" aria-hidden="true"><use href="#witch"/></svg>
+        <h2>เดแม็ก</h2>
+        <div class="tools">
+          <button class="tracking" aria-label="🎯 สโคปแปลเกม" aria-pressed="true"><svg class="icon"><use href="#target"/></svg></button>
+          <button aria-label="🔊 เสียงพูด"><svg class="icon"><use href="#sound"/></svg></button>
+          <button aria-label="⤢ เปิดแอปเต็ม"><svg class="icon"><use href="#expand"/></svg></button>
+          <button aria-label="– พับเก็บ"><svg class="icon"><use href="#minus"/></svg></button>
+        </div>
+      </header>
+      <nav class="tabs" aria-label="แท็บกล่องแชทข้างร่าง">
+        <button aria-label="💬 แชท"><svg class="icon"><use href="#bubble"/></svg>แชท</button>
+        <button class="active" aria-current="page" aria-label="🎯 แปลเกม 2 บท">
+          <svg class="icon"><use href="#target"/></svg>แปลเกม <span class="count">2</span>
+        </button>
+      </nav>
+      <section class="translations" aria-label="บทพูดจากเกม">
+        <div class="scope-state">
+          <span class="light"></span>กำลังอ่านบทพูด
+          <button class="clear"><svg class="icon"><use href="#trash"/></svg>ล้างทั้งหมด</button>
+        </div>
+        <article class="dialogue">
+          <button class="dismiss" aria-label="✕ ลบบทพูดแรก"><svg class="icon"><use href="#close"/></svg></button>
+          <p class="english" lang="en">Follow the fireflies through the forest.</p>
+          <p class="thai">ตามฝูงหิ่งห้อยผ่านป่าไปนะ</p>
+          <div class="actions">
+            <time datetime="20:14:08">20:14:08</time>
+            <button class="translate" aria-label="🇹🇭 แปล"><svg class="flag"><use href="#th"/></svg>แปล</button>
+          </div>
+        </article>
+        <article class="dialogue">
+          <button class="dismiss" aria-label="✕ ลบบทพูดที่สอง"><svg class="icon"><use href="#close"/></svg></button>
+          <p class="english" lang="en">I'll wait for you by the old stone bridge.</p>
+          <p class="thai">ฉันจะรอเธอที่สะพานหินเก่า</p>
+          <div class="actions">
+            <time datetime="20:14:16">20:14:16</time>
+            <button class="translate" aria-label="🇹🇭 แปล"><svg class="flag"><use href="#th"/></svg>แปล</button>
+          </div>
+        </article>
+      </section>
+    </section>
+    <figcaption>กล่องแชทข้างร่าง <span>380 × 560</span></figcaption>
+  </figure>
+</main>
+</body>
+</html>
