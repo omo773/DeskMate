@@ -15,12 +15,18 @@ if (-not (Test-Path "engine\llama-server.exe")) { Write-Host "หยุด: ไ�
 Copy-Item engine "$out\engine" -Recurse
 # 1.5) โค้ดเดแม็ก (Demak.exe อ่านโค้ดจากโฟลเดอร์ app ทุกครั้งที่เปิด คนที่ได้ไปแก้เองได้ ไม่ต้องสร้างแอปใหม่)
 New-Item -ItemType Directory -Force "$out\app" | Out-Null
-Get-ChildItem *.py -Exclude "make_*.py", "launcher.py" | Copy-Item -Destination "$out\app"
+Get-ChildItem *.py -Exclude "make_*.py", "launcher.py", "installer.py" | Copy-Item -Destination "$out\app"
 Copy-Item demak_web.html "$out\app"
 if (-not (Test-Path "$out\app\demak_app.py")) { Write-Host "หยุด: ก๊อปโค้ดไม่ครบ"; exit 1 }
 # 2) ร่าง Godot (ไม่เอาตำแหน่งที่วางไว้ของเครื่องนี้)
 foreach ($f in "main.gd", "main.gd.uid", "main.tscn", "project.godot", "rig.gd", "live2d_body.gd", "pose_rig.gd") { Copy-Item "godot\$f" "$out\godot" }
 foreach ($f in "rig.gd.uid", "live2d_body.gd.uid", "pose_rig.gd.uid") { if (Test-Path "godot\$f") { Copy-Item "godot\$f" "$out\godot" } }
+# 2.5) โปรแกรม Godot (MIT แจกต่อได้) มากับเดแม็กเลย คนที่ได้ไปไม่ต้องลงเอง จะได้ร่างแต้มทันที
+$godot = Get-ChildItem "$env:USERPROFILE\Downloads\Godot_v4*_win64.exe", "$env:USERPROFILE\Downloads\Godot_v4*\Godot_v4*_win64.exe" -ErrorAction SilentlyContinue |
+  Where-Object { -not $_.PSIsContainer -and $_.Name -notlike "*console*" } | Sort-Object Name -Descending | Select-Object -First 1
+if (-not $godot) { Write-Host "หยุด: ไม่เจอโปรแกรม Godot 4 ในโฟลเดอร์ Downloads"; exit 1 }
+New-Item -ItemType Directory -Force "$out\godot_engine" | Out-Null
+Copy-Item $godot.FullName "$out\godot_engine\Godot.exe"
 # 3) รูปตัวเดิน + ชิ้นส่วนร่างขยับได้
 Copy-Item pet\*.png, pet\อ่านก่อน.txt "$out\pet"
 New-Item -ItemType Directory -Force "$out\pet\parts" | Out-Null
@@ -65,7 +71,8 @@ Quest = เควสต์
 
 อยากแก้หรือเพิ่มความสามารถเอง: โค้ดของเดแม็กอยู่ในโฟลเดอร์ app แก้แล้วปิด-เปิดเดแม็กใหม่ได้เลย
 
-ร่างเดินบนจอ: ถ้ามีโปรแกรม Godot 4 ในเครื่อง จะได้ร่าง Godot ถ้าไม่มี จะใช้ตัวเดินแบบธรรมดาแทน
+ร่างบนจอ: ตัวละคร "แต้ม" ขยับได้ ทำท่าตามอารมณ์ มองตามเมาส์ (ใช้โปรแกรม Godot ที่มากับเดแม็กแล้ว ไม่ต้องลงเพิ่ม)
+- Godot: ของ Godot Engine (สัญญาอนุญาต MIT) อยู่ในโฟลเดอร์ godot_engine
 "@ | Out-File "$out\อ่านก่อน.txt" -Encoding utf8
 
 # ตรวจซ้ำ: ห้ามมีไฟล์ส่วนตัวหลุดไป
