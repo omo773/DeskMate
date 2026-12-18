@@ -168,7 +168,7 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
     body = None if pics or doc_names else Brain.note_command(text)
     if body:
         BRAIN.add(body)
-        reply = f"📝 จดลงสมองที่ 2 แล้วครับ: {body}"
+        reply = f"📝 จดลงสมองที่ 2 แล้วค่ะ: {body}"
         history.append({"role": "assistant", "content": reply})
         save_history(history)
         yield reply
@@ -209,7 +209,7 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
         if results:
             context += web_block(results)
         else:
-            yield (msg := "(ค้นเน็ตไม่สำเร็จ ตอนนี้อาจไม่มีอินเทอร์เน็ต — ตอบจากที่รู้ไปก่อนนะครับ)\n\n")
+            yield (msg := "(ค้นเน็ตไม่สำเร็จ ตอนนี้อาจไม่มีอินเทอร์เน็ต — ตอบจากที่รู้ไปก่อนนะคะ)\n\n")
             prefix += msg
     answer = ""
     try:
@@ -290,7 +290,7 @@ def main() -> None:
             s.reconfigure(encoding="utf-8")
 
     history = load_history()
-    print(f"สวัสดีครับ ผม{NAME} 🤖  (พิมพ์ /ออก เพื่อจบ, /ลืม เพื่อล้างความจำ)")
+    print(f"สวัสดีค่ะ เรา{NAME} 🤖  (พิมพ์ /ออก เพื่อจบ, /ลืม เพื่อล้างความจำ)")
     if history:
         print(f"(จำบทสนทนาเก่าได้ {len(history) // 2} ข้อความ)")
 
@@ -298,17 +298,17 @@ def main() -> None:
         try:
             text = input("\nคุณ: ").strip()
         except (EOFError, KeyboardInterrupt):
-            print("\nบ๊ายบายครับ")
+            print("\nบ๊ายบายค่ะ")
             break
         if not text:
             continue
         if text in ("/ออก", "/exit", "/quit"):
-            print("บ๊ายบายครับ")
+            print("บ๊ายบายค่ะ")
             break
         if text in ("/ลืม", "/reset"):
             history.clear()
             save_history(history)
-            print("ล้างความจำเรียบร้อยครับ")
+            print("ล้างความจำเรียบร้อยค่ะ")
             continue
 
         print(f"{NAME}: ", end="", flush=True)
@@ -317,7 +317,7 @@ def main() -> None:
         except ollama.ResponseError as e:
             print(f"\n[ผิดพลาดจาก Ollama: {e.error}]")
         except ConnectionError:
-            print("\n[เชื่อมต่อ Ollama ไม่ได้ — เปิดโปรแกรม Ollama ก่อนนะครับ]")
+            print("\n[เชื่อมต่อ Ollama ไม่ได้ — เปิดโปรแกรม Ollama ก่อนนะคะ]")
 
 
 if __name__ == "__main__":

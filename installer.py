@@ -170,7 +170,8 @@ def gui(args) -> None:
         try:
             t = run_all(args, progress)
         except Exception as e:  # noqa: BLE001 — แสดงให้ผู้ใช้เห็น
-            ui(lambda: (status.configure(text=f"ติดตั้งไม่สำเร็จ: {e}", fg="#ff8a80"),
+            err = str(e)  # เก็บข้อความไว้ก่อน: พ้นบล็อกนี้ Python ลบตัวแปร e ทิ้ง ข้อความเลยไม่ขึ้น
+            ui(lambda: (status.configure(text=f"ติดตั้งไม่สำเร็จ: {err}", fg="#ff8a80"),
                         btn.configure(text="ลองอีกครั้ง", state="normal")))
             return
 

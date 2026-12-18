@@ -194,7 +194,7 @@ def _plan() -> dict:
                                   images=[_png(_with_grid(small))]))
     act = _parse(reply, *small.size)
     if act["action"] == "type" and re.search(r"\d{12,}|password|รหัส", act["text"], re.I):
-        act = {"action": "done", "say": "ขั้นต่อไปต้องพิมพ์ข้อมูลที่ดูเป็นรหัสหรือเลขบัตร แต้มไม่พิมพ์แทนนะ โอมทำเองดีกว่า"}
+        act = {"action": "done", "say": "ขั้นต่อไปต้องพิมพ์ข้อมูลที่ดูเป็นรหัสหรือเลขบัตร แต้มไม่พิมพ์แทนนะคะ ทำเองจะปลอดภัยกว่าค่ะ"}
     if len(s["log"]) >= MAX_STEPS and act["action"] != "done":
         act = {"action": "done", "say": f"ทำไป {MAX_STEPS} ท่าแล้ว แต้มขอพักก่อน ถ้ายังไม่เสร็จสั่งต่อได้นะ"}
     s["pending"] = act
@@ -219,7 +219,7 @@ FORBIDDEN = re.compile(
     r"ลบไฟล์|ลบโฟลเดอร์|ฟอร์แมต|ส่งอีเมล|ส่งเมล|ส่งข้อความหา|ส่งแชทหา|โพสต์|"
     r"\bbuy\b|\bpay\b|payment|checkout|purchase|password|credit\s*card|\bdelete\b|\bformat\b",
     re.I)
-REFUSE = "เรื่องเงิน การซื้อของ รหัสผ่าน การลบไฟล์ หรือการส่งข้อความหาคนอื่น แต้มไม่ทำแทนนะ โอมทำเองจะปลอดภัยกว่า 🙏"
+REFUSE = "เรื่องเงิน การซื้อของ รหัสผ่าน การลบไฟล์ หรือการส่งข้อความหาคนอื่น แต้มไม่ทำแทนนะคะ ทำเองจะปลอดภัยกว่าค่ะ 🙏"
 
 
 def start(goal: str) -> dict:
@@ -246,7 +246,7 @@ def go(sid: str, auto: bool = False) -> dict:
         raise ValueError("เรื่องนี้จบไปแล้ว")
     if auto and user_abort():
         s["pending"] = None
-        return {"id": sid, "action": "done", "say": "หยุดแล้ว (โอมกด Esc หรือเอาเมาส์ไปมุมซ้ายบน)", "label": "หยุด", "preview": ""}
+        return {"id": sid, "action": "done", "say": "หยุดแล้ว (กด Esc หรือเอาเมาส์ไปมุมซ้ายบน)", "label": "หยุด", "preview": ""}
     act, s["pending"] = s["pending"], None
     if act["action"] == "done":
         return {"id": sid, "action": "done", "say": act["say"], "label": "เสร็จ", "preview": ""}

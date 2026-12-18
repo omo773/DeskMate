@@ -141,10 +141,10 @@ def run() -> str:
     """ทำทั้งสายพาน คืนข้อความที่จะให้ร่างเดแม็กพูด"""
     game = blocked_game()
     if game:
-        return f"ตอนนี้เปิด {game} อยู่ ผมไม่แปลจอให้นะครับ เพราะเสี่ยงโดนระบบกันโกงแบน"
+        return f"ตอนนี้เปิด {game} อยู่ เราไม่แปลจอให้นะคะ เพราะเสี่ยงโดนระบบกันโกงแบน"
     text = read_screen_text()
     if not text.strip():
-        return "ไม่เจอข้อความภาษาอังกฤษบนจอเลยครับ"
+        return "ไม่เจอข้อความภาษาอังกฤษบนจอเลยค่ะ"
     reply, note = translate(text)
     return f"{plain(reply)}\n{note}".strip()
 

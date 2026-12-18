@@ -731,6 +731,7 @@
         และติดตั้งโปรแกรมของเขาในเครื่องนี้ (แอปแชต Claude/ChatGPT ธรรมดาใช้ไม่ได้) · ล็อกอินโปรแกรมนั้นก่อน แล้วกด "ใช้" สมองจะขึ้นในรายการด้านล่าง</p>
       <div id="planLinkList"></div>
       <p class="muted" id="planLinkMsg"></p>
+      <button type="button" class="ghost" id="planRecheck">ตรวจอีกครั้ง</button>
     </div>
     <div id="brainList"></div>
 
@@ -1026,8 +1027,8 @@ document.getElementById("chips").addEventListener("click", e => {
 fetch("/teach").then(r => r.json()).then(d => { teachOn = d.on; paintTools(); }).catch(() => {});
 
 function showEmpty() {
-  msgs.innerHTML = `<div class="empty"><b>สวัสดีครับ ผม${NAME}</b>พิมพ์อะไรก็ได้ด้านล่างเพื่อเริ่มคุย`
-    + `<span class="tip">💡 พิมพ์ "จำไว้ว่า ..." ให้ผมจด แล้วถามผมทีหลังได้เลย</span></div>`;
+  msgs.innerHTML = `<div class="empty"><b>สวัสดีค่ะ เรา${NAME}</b>พิมพ์อะไรก็ได้ด้านล่างเพื่อเริ่มคุย`
+    + `<span class="tip">💡 พิมพ์ "จำไว้ว่า ..." ให้เราจด แล้วถามเราทีหลังได้เลย</span></div>`;
   askOwner();
 }
 
@@ -1039,14 +1040,14 @@ async function askOwner() {
   if (c.owner_known || !box || box.querySelector(".hello")) return;
   const f = document.createElement("form");
   f.className = "hello";
-  f.innerHTML = `<p>ยินดีที่ได้รู้จักครับ 😊 ผมควรเรียกคุณว่าอะไรดี?</p>`
+  f.innerHTML = `<p>ยินดีที่ได้รู้จักนะคะ 😊 เราควรเรียกคุณว่าอะไรดี?</p>`
     + `<input placeholder="ชื่อเล่นของคุณ" maxlength="40"> <button type="submit">บอก${esc(NAME)}</button>`;
   f.addEventListener("submit", async e => {
     e.preventDefault();
     const name = f.querySelector("input").value.trim();
     if (!name) return;
     await post("/owner", { name });
-    f.innerHTML = `<p>ยินดีที่ได้รู้จักครับคุณ${esc(name)} ผมจำไว้ในชิปแล้ว (เล่าเรื่องตัวเองเพิ่มได้ที่ปุ่ม 🔌)</p>`;
+    f.innerHTML = `<p>ยินดีที่ได้รู้จักค่ะคุณ${esc(name)} เราจำไว้ในชิปแล้ว (เล่าเรื่องตัวเองเพิ่มได้ที่ปุ่ม 🔌)</p>`;
     input.focus();
   });
   box.appendChild(f);
@@ -1133,7 +1134,7 @@ function attachRate(div, question, answer) {
   up.addEventListener("click", async () => {
     const was = ratings.get(answer.trim()) === true;
     await rateAnswer(question, answer, was ? null : true);
-    paint(); say(was ? "" : "ขอบคุณครับ จะตอบแบบนี้อีก");
+    paint(); say(was ? "" : "ขอบคุณค่ะ จะตอบแบบนี้อีก");
   });
   down.addEventListener("click", async () => {
     if (ratings.get(answer.trim()) === false) {
@@ -1144,13 +1145,13 @@ function attachRate(div, question, answer) {
     // ถามเหตุผล (ไม่ใส่ก็ได้) จะได้รู้ว่าต้องแก้ตรงไหน
     const why = document.createElement("form");
     why.className = "why";
-    why.innerHTML = `<input placeholder="ไม่ชอบตรงไหนครับ? เช่น ยาวไป ไม่ตรงคำถาม (ไม่ใส่ก็ได้)" maxlength="200">`
+    why.innerHTML = `<input placeholder="ไม่ชอบตรงไหนคะ? เช่น ยาวไป ไม่ตรงคำถาม (ไม่ใส่ก็ได้)" maxlength="200">`
       + `<button type="submit">บอก</button>`;
     why.addEventListener("submit", async e => {
       e.preventDefault();
       const text = why.querySelector("input").value.trim();
       if (text) await rateAnswer(question, answer, false, text);
-      say(text ? "ขอบคุณครับ จะปรับตามนี้" : "รับทราบครับ");
+      say(text ? "ขอบคุณค่ะ จะปรับตามนี้" : "รับทราบค่ะ");
     });
     row.appendChild(why);
     why.querySelector("input").focus();
@@ -1478,10 +1479,26 @@ async function loadBrains() {
     if (account.status === "connecting") setTimeout(() => { if (document.body.classList.contains("model-open")) loadBrains(); }, 3000);
   } catch { document.getElementById("chatgptStatus").textContent = "ตรวจการเชื่อมต่อไม่ได้"; }
   // แพ็กเกจรายเดือน (Claude Code / Codex): ซ่อนสมองจนกว่าจะกดใช้ · กล่องโชว์เสมอพร้อมบอกเงื่อนไข (18 ธ.ค. โอมขอ)
+  // วิธีทำทีละขั้น (เช็กกับเว็บทางการ 18 ธ.ค.: claude.ai/install.ps1 · winget OpenAI.Codex)
   const PLAN = {
-    claudecode: { name: "✳️ Claude", app: "Claude Code", need: "ต้องมีแพ็กเกจ Claude Pro/Max + ติดตั้ง Claude Code (โปรแกรมสำหรับเขียนโค้ด)" },
-    codex: { name: "☁️ ChatGPT", app: "Codex", need: "ต้องมีแพ็กเกจ ChatGPT Plus ขึ้นไป + ติดตั้ง Codex (โปรแกรมสำหรับเขียนโค้ด)" },
+    claudecode: { name: "✳️ Claude", app: "Claude Code", need: "ต้องมีแพ็กเกจ Claude Pro หรือ Max ขึ้นไป (แบบฟรีใช้ไม่ได้) + ติดตั้ง Claude Code",
+      install: "irm https://claude.ai/install.ps1 | iex", run: "claude",
+      login: "เลือกล็อกอินด้วยบัญชี Claude แล้วกดอนุญาตในหน้าเว็บที่เด้งขึ้นมา" },
+    codex: { name: "☁️ ChatGPT", app: "Codex", need: "ต้องมีแพ็กเกจ ChatGPT แบบเสียเงิน (เช่น Plus) + ติดตั้ง Codex",
+      install: "winget install --id OpenAI.Codex --source winget", run: "codex",
+      login: "เลือก Sign in with ChatGPT แล้วล็อกอินในหน้าเว็บที่เด้งขึ้นมา" },
   };
+  const howTo = (k, i) => i.installed && i.logged_in ? "" : `
+      <details style="margin-top:4px"><summary class="muted" style="cursor:pointer">วิธีทำทีละขั้น</summary>
+        <ol class="muted" style="margin:6px 0;padding-left:20px;line-height:1.7">
+          ${i.installed ? "" : `<li>กดปุ่ม Start พิมพ์ <b>PowerShell</b> แล้วเปิด</li>
+          <li>วางคำสั่งนี้แล้วกด Enter รอจนเสร็จ (บางทีไม่มีแถบโหลด รอสักพัก)<br>
+            <code style="user-select:all">${PLAN[k].install}</code> <button type="button" class="ghost" data-copy="${esc(PLAN[k].install)}">คัดลอก</button></li>
+          <li>ปิด PowerShell แล้วเปิดใหม่</li>`}
+          <li>พิมพ์ <code>${PLAN[k].run}</code> แล้วกด Enter · ${PLAN[k].login}</li>
+          <li>กลับมาที่นี่ กด "ตรวจอีกครั้ง" แล้วกด "ใช้"</li>
+        </ol>
+      </details>`;
   const links = Object.entries(d.links || {});
   document.getElementById("planLinks").hidden = !links.length;
   document.getElementById("planLinkList").innerHTML = links.map(([k, i]) => {
@@ -1489,8 +1506,8 @@ async function loadBrains() {
       : i.on ? (i.logged_in ? "ใช้อยู่" : `ล็อกอินหลุด เปิด ${PLAN[k].app} แล้วล็อกอินใหม่`)
       : (i.logged_in ? "ล็อกอินแล้ว กดใช้ได้เลย" : `ยังไม่ได้ล็อกอิน ${PLAN[k].app}`);
     return `
-    <div style="display:flex;align-items:center;gap:10px;margin:8px 0">
-      <span style="flex:1"><b>${PLAN[k].name}</b> <small class="muted">· ${st}</small><br><small class="muted">${PLAN[k].need}</small></span>
+    <div style="display:flex;align-items:flex-start;gap:10px;margin:8px 0">
+      <span style="flex:1"><b>${PLAN[k].name}</b> <small class="muted">· ${st}</small><br><small class="muted">${PLAN[k].need}</small>${howTo(k, i)}</span>
       ${i.installed ? `<button type="button" class="${i.on ? "ghost" : ""}" data-link="${k}" data-on="${i.on ? "" : "1"}">${i.on ? "เลิกใช้" : "ใช้"}</button>` : ""}
     </div>`;
   }).join("");
@@ -1529,7 +1546,18 @@ document.getElementById("chatgptLogout").addEventListener("click", async () => {
   if (!result.ok) alert("ยกเลิกการเชื่อมไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง");
   loadBrains();
 });
+document.getElementById("planRecheck").addEventListener("click", async () => {
+  document.getElementById("planLinkMsg").textContent = "";
+  await loadBrains();
+  document.getElementById("planLinkMsg").textContent = "ตรวจแล้ว ✓";
+});
 document.getElementById("planLinkList").addEventListener("click", async e => {
+  const cp = e.target.closest("button[data-copy]");
+  if (cp) {
+    try { await navigator.clipboard.writeText(cp.dataset.copy); cp.textContent = "คัดลอกแล้ว ✓"; }
+    catch { cp.textContent = "คัดลอกไม่ได้ ลากคลุมแล้ว Ctrl+C"; }
+    return;
+  }
   const btn = e.target.closest("button[data-link]");
   if (!btn) return;
   const r = await post("/brains/link", { kind: btn.dataset.link, on: !!btn.dataset.on });
@@ -1564,7 +1592,7 @@ async function testVoice() {
   status.textContent = `⏳ กำลังทำเสียง${name}...`;
   try {
     const r = await fetch("/speak", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: `สวัสดีครับ ผม${NAME} เสียงนี้เป็นยังไงบ้างครับ`, voice: pick.value }) });
+      body: JSON.stringify({ text: `สวัสดีค่ะ เรา${NAME} เสียงนี้เป็นยังไงบ้างคะ`, voice: pick.value }) });
     if (r.status !== 200) { status.textContent = "❌ ทำเสียงไม่ได้ ลองใหม่อีกครั้ง"; return; }
     const used = r.headers.get("X-Voice-Used") || pick.value;
     const usedName = ([...pick.options].find(o => o.value === used)?.text || used).split(" (")[0];

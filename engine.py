@@ -203,8 +203,8 @@ def ensure_server() -> int:
     global _proc, _port, _loaded, _gpu_ok
     if not ready():
         if _dl["running"] and _dl["total"]:
-            raise EngineError(f"กำลังโหลดสมองอยู่ {_dl['done'] * 100 // _dl['total']}% รอสักครู่นะครับ")
-        raise EngineError("ยังไม่ได้โหลดสมอง กดปุ่มโหลดสมองในหน้าแชทก่อนนะครับ")
+            raise EngineError(f"กำลังโหลดสมองอยู่ {_dl['done'] * 100 // _dl['total']}% รอสักครู่นะคะ")
+        raise EngineError("ยังไม่ได้โหลดสมอง กดปุ่มโหลดสมองในหน้าแชทก่อนนะคะ")
     with _lock:
         if _alive() and _loaded == _want:
             return _port

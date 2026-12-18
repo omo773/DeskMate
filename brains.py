@@ -128,9 +128,9 @@ def set_link(kind: str, on: bool) -> str:
     if on:
         i = link_info(kind)
         if not i["installed"]:
-            return f"ยังไม่มีโปรแกรม {app} ในเครื่องนี้ ติดตั้งก่อนนะครับ"
+            return f"ยังไม่มีโปรแกรม {app} ในเครื่องนี้ ติดตั้งก่อนนะคะ"
         if not i["logged_in"]:
-            return f"ยังไม่ได้ล็อกอิน {app} เปิด {app} แล้วล็อกอินก่อน แล้วค่อยกดอีกครั้งนะครับ"
+            return f"ยังไม่ได้ล็อกอิน {app} เปิด {app} แล้วล็อกอินก่อน แล้วค่อยกดอีกครั้งนะคะ"
     s = _read(SETTINGS_FILE)
     s.setdefault("linked", {})[kind] = on
     if not on:  # เลิกใช้: สมองที่เลือกไว้เป็นของแพ็กเกจนี้ ให้กลับไปใช้สมองในตัวที่โหลดไว้แล้ว
@@ -397,7 +397,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
                     raise
         # ไม่มี Codex หรือยังไม่ทันตอบ → ให้สมองในตัวดูรูปแทน
         if not engine.ready():
-            raise BrainError("ถ้าจะดูรูป ให้โหลดสมองในตัวก่อน หรือเลือกใช้ ChatGPT นะครับ")
+            raise BrainError("ถ้าจะดูรูป ให้โหลดสมองในตัวก่อน หรือเลือกใช้ ChatGPT นะคะ")
         kind = "builtin"
     if kind != "builtin":
         system += context
@@ -426,7 +426,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
         yield from _codex(system, history, name, images)
     elif kind == "chatgpt":
         if images:
-            raise BrainError("การเชื่อม ChatGPT แบบใหม่นี้ยังรับรูปไม่ได้ เลือกสมองในตัวหรือสมองอื่นที่ดูรูปได้ก่อนนะครับ")
+            raise BrainError("การเชื่อม ChatGPT แบบใหม่นี้ยังรับรูปไม่ได้ เลือกสมองในตัวหรือสมองอื่นที่ดูรูปได้ก่อนนะคะ")
         else:
             messages = [{"role": m["role"], "content": m["content"]} for m in history
                         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
@@ -452,7 +452,7 @@ def _ollama(system, history, model, images=None):
             raise BrainError(f"ไม่มีโมเดล {model} ในเครื่อง ลองโหลดจากหน้าเลือกสมองก่อน") from e
         raise BrainError(f"Ollama ตอบกลับว่า: {e.error}") from e
     except ConnectionError as e:
-        raise BrainError("เชื่อมต่อ Ollama ไม่ได้ เปิดโปรแกรม Ollama ก่อนนะครับ") from e
+        raise BrainError("เชื่อมต่อ Ollama ไม่ได้ เปิดโปรแกรม Ollama ก่อนนะคะ") from e
 
 
 def _claude(system, history, model, images=None):

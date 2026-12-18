@@ -214,7 +214,7 @@ class Pet:
         c.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 
         self.place()
-        self.say("สวัสดีครับ 👋 คลิกที่ตัวผมเพื่อคุยนะ", 5000)
+        self.say("สวัสดีค่ะ 👋 คลิกที่ตัวเราเพื่อคุยนะ", 5000)
         root.after(self.TICK, self.tick)
 
     # ---------- กรอบคำพูด ----------
@@ -295,7 +295,7 @@ class Pet:
                 for piece in chat_stream(history, text, extra=SHORT):
                     self.q.put(("piece", piece))
             except Exception as e:  # Ollama ไม่ได้เปิด ฯลฯ
-                self.q.put(("piece", f"เชื่อมต่อสมองไม่ได้ 😵 เปิดโปรแกรม Ollama ก่อนนะครับ\n({type(e).__name__})"))
+                self.q.put(("piece", f"เชื่อมต่อสมองไม่ได้ 😵 เปิดโปรแกรม Ollama ก่อนนะคะ\n({type(e).__name__})"))
             self.q.put(("done", None))
 
         threading.Thread(target=work, daemon=True).start()

@@ -286,7 +286,7 @@ def toggle_scope(on: bool | None = None) -> None:
         return
     game = gametrans.blocked_game()
     if game:
-        push_event("translation", f"ตอนนี้เปิด {game} อยู่ ผมไม่เปิดสโคปให้นะครับ เพราะเสี่ยงโดนระบบกันโกงแบน")
+        push_event("translation", f"ตอนนี้เปิด {game} อยู่ เราไม่เปิดสโคปให้นะคะ เพราะเสี่ยงโดนระบบกันโกงแบน")
         SCOPE["note"] = f"ไม่เปิดสโคป: ตอนนี้เปิด {game} อยู่ เสี่ยงโดนระบบกันโกงแบน"
         return
     import subprocess
@@ -818,7 +818,7 @@ class Handler(BaseHTTPRequestHandler):
             except ollama.ResponseError as e:
                 self.wfile.write(f"\n[ผิดพลาดจาก Ollama: {e.error}]".encode())
             except ConnectionError:
-                self.wfile.write("\n[เชื่อมต่อ Ollama ไม่ได้ — เปิดโปรแกรม Ollama ก่อนนะครับ]".encode())
+                self.wfile.write("\n[เชื่อมต่อ Ollama ไม่ได้ — เปิดโปรแกรม Ollama ก่อนนะคะ]".encode())
             except (BrokenPipeError, ConnectionResetError):
                 pass  # ผู้ใช้ปิดหน้าเว็บกลางคัน
             finally:
@@ -958,7 +958,7 @@ def main() -> None:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nปิดเดแม็กแล้วครับ")
+        print("\nปิดเดแม็กแล้วค่ะ")
 
 
 if __name__ == "__main__":
