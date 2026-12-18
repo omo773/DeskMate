@@ -417,6 +417,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/chip":
             self._json({"text": chip.read_text(), "name": chip.name(), "sees": chip.persona(),
                         "owner_known": chip.owner_known()})
+        elif self.path == "/train":
+            import train  # 🎓 สมุดฝึกแต้ม
+            self._json({"items": train.load(), "ideas": train.IDEAS})
         elif self.path == "/notes":
             self._json({**BRAIN.stats(), "items": list(reversed(BRAIN.notes))})
         else:
@@ -699,6 +702,21 @@ class Handler(BaseHTTPRequestHandler):
             if ok:
                 webbrowser.open(url)
             self._json({"ok": ok})
+            return
+        if self.path.startswith("/train/"):
+            import train  # 🎓 สมุดฝึกแต้ม: ร่างจากสมองในตัวเท่านั้น (ห้ามเอาคำตอบ Claude/ChatGPT ไปฝึก)
+            try:
+                if self.path == "/train/drafts":
+                    self._json({"drafts": train.drafts(str(data.get("user", "")))})
+                elif self.path == "/train/add":
+                    self._json({"count": train.add(str(data.get("user", "")), str(data.get("taem", "")),
+                                                   str(data.get("from", "owner")))})
+                elif self.path == "/train/delete":
+                    self._json({"count": train.delete(int(data.get("index", -1)))})
+                else:
+                    self._send(404, b"not found", "text/plain")
+            except Exception as e:
+                self._json({"error": str(e)}, 400)
             return
         if self.path == "/notes/open-folder":
             os.startfile(BRAIN.folder)  # เปิดโฟลเดอร์ notes ใน File Explorer

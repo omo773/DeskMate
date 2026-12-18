@@ -195,7 +195,8 @@ def _stable_history(history: list[dict]) -> list[dict]:
     return msgs[start:]
 
 
-def stream(system: str, history: list[dict], images: list[bytes] | None = None, context: str = ""):
+def stream(system: str, history: list[dict], images: list[bytes] | None = None, context: str = "",
+           extra: dict | None = None):
     """คุยกับสมองในตัว ส่งคำตอบออกมาทีละชิ้น
     system = ส่วนที่ไม่ค่อยเปลี่ยน (ตัวตน กฎ) ไว้หน้าสุด, context = โน้ต/ผลค้นเน็ตของคำถามนี้ ใส่ในข้อความล่าสุด"""
     port = ensure_server()
@@ -212,6 +213,7 @@ def stream(system: str, history: list[dict], images: list[bytes] | None = None, 
         "messages": msgs,
         "stream": True,
         "chat_template_kwargs": {"enable_thinking": False},  # ตอบเลย ไม่ต้องคิดยาว (เหมือน think=False ของ Ollama)
+        **(extra or {}),  # เช่น temperature สูง ๆ ตอนให้เสนอหลายแบบ (train.py)
     }).encode()
     req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", body,
                                  {"Content-Type": "application/json"})

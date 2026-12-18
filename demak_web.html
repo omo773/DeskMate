@@ -323,8 +323,16 @@
     transform: translateX(100%); transition: transform .2s ease;
     display: flex; flex-direction: column;
   }
-  body.brain-open #shade, body.chip-open #shade, body.set-open #shade { display: block; }
-  body.brain-open #drawer, body.chip-open #chipDrawer, body.set-open #setDrawer { transform: none; }
+  body.brain-open #shade, body.chip-open #shade, body.set-open #shade, body.train-open #shade { display: block; }
+  body.brain-open #drawer, body.chip-open #chipDrawer, body.set-open #setDrawer, body.train-open #trainDrawer { transform: none; }
+  #trainDrawer textarea { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 10px; min-height: 64px; margin-bottom: 8px; }
+  .ideas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  .ideas button, .draft { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 14px;
+    padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .draft { display: block; width: 100%; text-align: left; border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; font-size: 14px; white-space: pre-wrap; }
+  .draft:hover, .ideas button:hover { border-color: var(--accent); }
+  .trainBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  #trainCount { font-size: 28px; font-weight: 800; color: var(--accent); }
   .drawer .top { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
   .drawer .top h2 { font-size: 17px; margin: 0; flex: 1; }
   .drawer .top button { background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; }
@@ -626,6 +634,7 @@
     <h3>ลึกขึ้นอีกนิด</h3>
     <div class="group">
       <div class="row" id="goModel"><span class="ic">🧩</span><span class="tx">สมอง เสียง และร่าง<small id="brainName2">…</small></span><span class="go">›</span></div>
+      <div class="row" id="trainBtn"><span class="ic">🎓</span><span class="tx">สมุดฝึก{{NAME}}<small>เก็บบทคุยไว้ฝึกสมองของ{{NAME}}เอง</small></span><span class="go">›</span></div>
       <div class="row" id="chipBtn"><span class="ic">🔌</span><span class="tx">ชิปตัวตน<small>ชื่อ นิสัย กฎ · คะแนน · สำรองชิป</small></span><span class="go">›</span></div>
       <div class="row" id="reset"><span class="ic">🗑️</span><span class="tx">ล้างแชท<small>โน้ตในสมุดไม่หาย</small></span><span class="go">›</span></div>
     </div>
@@ -649,6 +658,28 @@
     <div id="filesList"></div>
     <p class="muted">วางไฟล์สรุปไว้ในโฟลเดอร์ notes แล้วถาม{{NAME}}ได้เลย</p>
     <button class="ghost" id="openFolder">📂 เปิดโฟลเดอร์ notes</button>
+  </div>
+</aside>
+
+<aside id="trainDrawer" class="drawer" aria-label="สมุดฝึก">
+  <div class="top"><h2>🎓 สมุดฝึก{{NAME}}</h2><button id="closeTrain" title="ปิด">×</button></div>
+  <div class="body">
+    <p class="muted" style="margin-top:0">เก็บตัวอย่าง "เราพูด → {{NAME}}ตอบ" ไว้ฝึกสมองเล็กของ{{NAME}}เอง
+      ยิ่งเยอะ ยิ่งเป็นตัวเอง (เป้าหมาย 300 คู่ขึ้นไป)</p>
+    <div><span id="trainCount">0</span> <span class="muted">คู่ที่เก็บแล้ว</span></div>
+    <h3>1) เราพูดว่า</h3>
+    <div class="ideas" id="trainIdeas"></div>
+    <textarea id="trainUser" placeholder="เช่น แพ้บอสอีกแล้ว"></textarea>
+    <h3>2) {{NAME}}ตอบว่า</h3>
+    <div class="trainBtns"><button class="ghost" id="trainDraft">💡 ให้สมองในเครื่องเสนอ 3 แบบ</button></div>
+    <div id="trainDrafts"></div>
+    <textarea id="trainTaem" placeholder="เขียนเอง หรือกดเลือกแบบที่เสนอ แล้วแก้ให้เป็น{{NAME}}ที่สุด"></textarea>
+    <div class="trainBtns"><button class="ghost" id="trainSave">✅ เก็บคู่นี้</button></div>
+    <p class="muted" id="trainStatus"></p>
+    <p class="muted">⚠️ ใช้ได้แค่บทที่เราเขียนเอง หรือที่สมองในเครื่องเสนอ ห้ามก๊อปคำตอบเก่าในแชทมาใส่
+      เพราะคำตอบในแชทมาจาก Claude/ChatGPT ซึ่งกฎเขาห้ามเอาไปฝึก AI ตัวอื่น</p>
+    <h3>ที่เก็บไว้</h3>
+    <div id="trainList"></div>
   </div>
 </aside>
 
@@ -1640,7 +1671,65 @@ function openSet() { document.body.classList.add("set-open"); loadFeatures(); sy
 function closeSet() { document.body.classList.remove("set-open"); }
 document.getElementById("setBtn").addEventListener("click", openSet);
 document.getElementById("closeSet").addEventListener("click", () => { closeSet(); input.focus(); });
-const closeAll = () => { closeBrain(); closeChip(); closeModel(); closeSet(); document.body.classList.remove("plus-open"); };
+// 🎓 สมุดฝึก: บทคุยไว้ฝึกสมองเล็กของตัวละคร (ร่างจากสมองในเครื่องเท่านั้น)
+const trainUser = document.getElementById("trainUser"), trainTaem = document.getElementById("trainTaem");
+const trainStatus = document.getElementById("trainStatus");
+let trainFrom = "owner", trainPicked = "";
+async function loadTrain() {
+  const d = await fetch("/train").then(r => r.json());
+  document.getElementById("trainCount").textContent = d.items.length;
+  document.getElementById("trainIdeas").innerHTML = d.ideas.map(s => `<button type="button">${esc(s)}</button>`).join("");
+  const box = document.getElementById("trainList");
+  box.innerHTML = d.items.length
+    ? d.items.map((it, i) => ({ it, i })).reverse().map(({ it, i }) => `<div class="note">🗣️ ${esc(it.user)}\n💬 ${esc(it.taem)}`
+      + `<small>${it.from === "local" ? "สมองในเครื่องเสนอ" : "เขียนเอง"} · ${esc(it.at)}</small>`
+      + `<button type="button" data-i="${i}" title="ลบคู่นี้">×</button></div>`).join("")
+    : `<p class="muted">ยังไม่มี ลองพิมพ์คู่แรกดู</p>`;
+}
+function openTrain() { closeSet(); document.body.classList.add("train-open"); trainStatus.textContent = ""; loadTrain(); }
+function closeTrain() { document.body.classList.remove("train-open"); }
+document.getElementById("trainBtn").addEventListener("click", openTrain);
+document.getElementById("closeTrain").addEventListener("click", closeTrain);
+document.getElementById("trainIdeas").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (b) { trainUser.value = b.textContent; trainTaem.focus(); }
+});
+document.getElementById("trainDraft").addEventListener("click", async () => {
+  const user = trainUser.value.trim();
+  if (!user) { trainStatus.textContent = "พิมพ์ข้อ 1 ก่อนนะ"; return; }
+  const btn = document.getElementById("trainDraft"); btn.disabled = true;
+  trainStatus.textContent = "💡 สมองในเครื่องกำลังคิด… (ไม่ใช้ Claude/ChatGPT)";
+  try {
+    const r = await fetch("/train/drafts", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user }) }).then(r => r.json());
+    if (r.error) throw new Error(r.error);
+    document.getElementById("trainDrafts").innerHTML = r.drafts.map(d => `<button type="button" class="draft">${esc(d)}</button>`).join("");
+    trainStatus.textContent = "กดเลือกแบบที่ชอบ แล้วแก้ได้ตามใจ";
+  } catch (e) { trainStatus.textContent = "⚠️ " + e.message; }
+  btn.disabled = false;
+});
+document.getElementById("trainDrafts").addEventListener("click", e => {
+  const b = e.target.closest(".draft"); if (!b) return;
+  trainTaem.value = trainPicked = b.textContent; trainFrom = "local"; trainTaem.focus();
+});
+document.getElementById("trainSave").addEventListener("click", async () => {
+  const user = trainUser.value.trim(), taem = trainTaem.value.trim();
+  if (!user || !taem) { trainStatus.textContent = "ต้องมีทั้งข้อ 1 และข้อ 2"; return; }
+  // เลือกจากที่สมองเสนอแล้วแก้ = นับว่าเขียนเอง
+  const from = trainFrom === "local" && taem === trainPicked ? "local" : "owner";
+  const r = await fetch("/train/add", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user, taem, from }) }).then(r => r.json());
+  if (r.error) { trainStatus.textContent = "⚠️ " + r.error; return; }
+  trainUser.value = trainTaem.value = ""; trainFrom = "owner"; trainPicked = "";
+  document.getElementById("trainDrafts").innerHTML = "";
+  trainStatus.textContent = `✅ เก็บแล้ว (${r.count} คู่)`; loadTrain(); trainUser.focus();
+});
+document.getElementById("trainList").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  await fetch("/train/delete", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ index: +b.dataset.i }) });
+  loadTrain();
+});
+const closeAll = () => { closeTrain(); closeBrain(); closeChip(); closeModel(); closeSet(); document.body.classList.remove("plus-open"); };
 document.getElementById("shade").addEventListener("click", closeAll);
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
