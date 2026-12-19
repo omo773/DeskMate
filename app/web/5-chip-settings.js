@@ -134,6 +134,7 @@ const fmtTok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + " ล้าน" : n >= 100
 async function loadUsage() {
   let u;
   try { u = await fetch("/usage").then(r => r.json()); } catch { return; }
+  paintUsage(u, usageRange);
   const rows = u[usageRange] || [];
   document.getElementById("usageWhen").textContent = usageRange === "today" ? "วันนี้" : "7 วันล่าสุด";
   document.getElementById("usageWeek").textContent = usageRange === "today" ? "ดู 7 วัน" : "ดูวันนี้";

@@ -107,6 +107,14 @@ def probe(mode):
                     return json.loads(response.read())
                 finally:
                     conn.close()
+            with patch.object(demak_web.brains, "ready", return_value=False):
+                assert b"usageButton" in page and b"quotaAsk" in page
+                assert json.loads(get("/usage/pending")) == {}
+                assert not post("/usage/decide", {"id": "stale", "allow": True})["ok"]
+                for mode_auto in (True, False):
+                    assert post("/usage/switch", {"automatic": mode_auto})["automatic"] is mode_auto
+                    meter = json.loads(get("/usage"))
+                    assert meter["automatic"] is mode_auto and len(meter["providers"]) == 4
             for closed in (True, False):
                 assert post("/side", {"closed": closed})["ok"]
                 assert demak.load_settings()["side_closed"] is closed
