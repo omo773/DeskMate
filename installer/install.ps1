@@ -44,6 +44,17 @@ function Show-Box($text, $icon = 'Information') {
 
 $src = Split-Path $PSScriptRoot -Parent   # โฟลเดอร์ที่แตก zip ไว้ (มี Demak.exe)
 if (-not $Dir) { $Dir = Join-Path $env:LOCALAPPDATA 'Programs\Demak' }
+# สำรองเฉพาะไฟล์ที่จะทับไว้ข้างไฟล์จริง จึงย้ายคืนได้แม้ดิสก์เต็ม
+function Get-DeskMateDigest($path) {
+  $hash = [Security.Cryptography.SHA256]::Create()
+  $stream = [IO.File]::OpenRead($path)
+  try { return [BitConverter]::ToString($hash.ComputeHash($stream)) }
+  finally { $stream.Dispose(); $hash.Dispose() }
+}
+$changes = [System.Collections.Generic.List[object]]::new()
+$suffix = '.' + [guid]::NewGuid().ToString('N')
+$stopped = $false
+$oldVersion = $null
 try {
   if ((Split-Path $PSScriptRoot -Leaf) -ne 'app' -or (Test-Path -LiteralPath "$src\.git") -or
       (Test-Path -LiteralPath "$src\launcher.py") -or -not (Test-Path -LiteralPath "$PSScriptRoot\demak_app.py" -PathType Leaf)) {
@@ -69,26 +80,46 @@ try {
     }
     if ($extra) { throw "พบข้อมูลผู้ใช้ในชุดติดตั้ง กรุณาแตก ZIP ในโฟลเดอร์ว่างแล้วติดตั้งจากที่นั่น" }
   }
+  foreach ($required in 'app\demak_web.py','app\demak_web.html','app\demak_paths.py','app\updater.py','app\chip.py','app\brains.py','app\demak.py','godot\main.gd','pet\taem\normal_under.png') {
+    if (-not (Test-Path -LiteralPath "$src\$required" -PathType Leaf)) { throw "ชุดติดตั้งไม่ครบ ขาด $required" }
+  }
+  $page = Get-Content -LiteralPath "$src\app\demak_web.html" -Raw -Encoding UTF8
+  foreach ($include in [regex]::Matches($page, '<!--#include web/([\w.-]+)-->')) {
+    if (-not (Test-Path -LiteralPath "$src\app\web\$($include.Groups[1].Value)" -PathType Leaf)) { throw "ไฟล์หน้าแอปไม่ครบ" }
+  }
+  $existing = Test-Path -LiteralPath "$Dir\Demak.exe" -PathType Leaf
+  if ($src -ne $Dir) {
+    $files = Get-ChildItem -LiteralPath $src -Recurse -File | Sort-Object { $_.Name -eq 'VERSION' }, FullName
+    if ($Dir.StartsWith("$src\", [StringComparison]::OrdinalIgnoreCase)) { throw "เลือกปลายทางนอกโฟลเดอร์ชุดติดตั้ง" }
+  }
   # ปิดตัวเก่าที่เปิดอยู่ในโฟลเดอร์นั้นก่อน ไม่งั้นทับไฟล์ไม่ได้
   Get-Process Demak, Godot*, llama-server -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith("$Dir\", [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force
+  $stopped = $existing
   Start-Sleep 1
 
-  if ($src -ne $Dir) {
-    # ก๊อปทับเฉพาะไฟล์ของแอป ไม่ลบอะไรในเครื่อง (ชิป แชท สมองที่โหลดไว้ อยู่ครบ)
-    # โน้ต และคำแปลเกมที่ผู้ใช้อาจแก้เอง: ก๊อปเฉพาะที่ยังไม่มี
-    robocopy $src $Dir /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP /XD "$src\notes" /XF "$src\game_dictionary.txt" | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "ก๊อปไฟล์ไม่สำเร็จ (รหัส $LASTEXITCODE) ลองปิด DeskMate แล้วติดตั้งใหม่" }
-    if (Test-Path "$src\notes") {
-      robocopy "$src\notes" "$Dir\notes" /E /XC /XN /XO /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
-      if ($LASTEXITCODE -ge 8) { throw "คัดลอกโฟลเดอร์โน้ตไม่สำเร็จ" }
+  foreach ($file in $files) {
+    $rel = $file.FullName.Substring($src.Length + 1)
+    $dest = Join-Path $Dir $rel
+    $present = [IO.File]::Exists($dest)
+    if ($present -and ($rel -like 'notes\*' -or $rel -eq 'game_dictionary.txt')) { continue }
+    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest)) | Out-Null
+    $part = $dest + $suffix + '.tmp'
+    $backup = $dest + $suffix + '.bak'
+    try {
+      [IO.File]::Copy($file.FullName, $part)
+      if ((Get-DeskMateDigest $file.FullName) -ne (Get-DeskMateDigest $part)) {
+        throw "ไฟล์ไม่ตรงกับต้นฉบับ $rel"
+      }
+      Unblock-File -LiteralPath $part -ErrorAction SilentlyContinue
+      if ($present) { [IO.File]::Replace($part, $dest, $backup) }
+      else { [IO.File]::Move($part, $dest) }
+      $changes.Add(@{dest=$dest; old=$present; backup=$backup})
+    } finally {
+      if ([IO.File]::Exists($part)) { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue }
     }
-    # ชุดอัปเดตเล็กไม่มีไฟล์นี้: ก๊อปเฉพาะเมื่อมีต้นทาง (Codex ตรวจ 19 ธ.ค.)
-    if ((Test-Path "$src\game_dictionary.txt") -and -not (Test-Path "$Dir\game_dictionary.txt")) { Copy-Item "$src\game_dictionary.txt" $Dir }
   }
-  # ไฟล์ที่โหลดจากเน็ตติดป้าย "มาจากอินเทอร์เน็ต" Windows จะเตือนทุกครั้งที่เปิด: ปลดป้ายให้
-  Get-ChildItem $Dir -Recurse -File -Include *.exe, *.dll, *.ps1, *.py, *.html |
-    Unblock-File -ErrorAction SilentlyContinue
+  if (-not $Update) { [IO.Directory]::CreateDirectory("$Dir\notes") | Out-Null }
 
   # ทางลัดบนเดสก์ท็อป + เมนู Start
   $exe = Join-Path $Dir 'Demak.exe'
@@ -105,6 +136,7 @@ try {
   $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Demak'
   if ($Update -and -not $NoRegister -and ((Get-ItemProperty $key -ErrorAction SilentlyContinue).InstallLocation -ne $Dir)) { $NoRegister = $true }
   if (-not $NoRegister) {
+    $oldVersion = (Get-ItemProperty $key -ErrorAction SilentlyContinue).DisplayVersion
     New-Item $key -Force | Out-Null
     $kb = [int]((Get-ChildItem $Dir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
     $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = $version; Publisher = 'DeskMate'
@@ -117,11 +149,35 @@ try {
   }
 
   if (-not $NoRun) { Start-Process $exe -WorkingDirectory $Dir }
+  foreach ($item in $changes) {
+    if ($item.old) { Remove-Item -LiteralPath $item.backup -Force -ErrorAction SilentlyContinue }
+  }
   if ($Update) { Write-Host "อัปเดตเสร็จแล้ว"; exit 0 }
   if ($Quiet) { Write-Host "ติดตั้งเสร็จแล้ว"; exit 0 }
   Show-Box "ติดตั้งเสร็จแล้ว!`n`nมีทางลัด `"DeskMate`" บนเดสก์ท็อปและเมนู Start`nโฟลเดอร์ที่แตก zip ไว้ ลบทิ้งได้เลย"
 }
 catch {
-  Show-Box "ติดตั้งไม่สำเร็จ:`n$($_.Exception.Message)" 'Error'
+  $reason = $_.Exception.Message
+  $restored = $true
+  for ($i = $changes.Count - 1; $i -ge 0; $i--) {
+    $item = $changes[$i]
+    try {
+      if ($item.old) {
+        $failed = $item.backup + '.failed'
+        [IO.File]::Replace($item.backup, $item.dest, $failed)
+        [IO.File]::Delete($failed)
+      }
+      else { [IO.File]::Delete($item.dest) }
+    } catch { $restored = $false }
+  }
+  if ($oldVersion) { Set-ItemProperty $key DisplayVersion $oldVersion -ErrorAction SilentlyContinue }
+  $msg = "ติดตั้งไม่สำเร็จ เวอร์ชันเดิมยังอยู่"
+  if (-not $existing) { $msg = "ติดตั้งไม่สำเร็จ" }
+  if (-not $restored) { $msg = "คืนไฟล์ไม่ครบ เก็บไฟล์ .bak ไว้และติดตั้งทับด้วยชุดเต็ม" }
+  if ($Update -and -not $NoRun -and $stopped) {
+    if ($restored) { Start-Process -FilePath "$Dir\Demak.exe" -WorkingDirectory $Dir -ErrorAction SilentlyContinue }
+    $Quiet = $false
+  }
+  Show-Box "$msg`n$reason" 'Error'
   exit 1
 }
