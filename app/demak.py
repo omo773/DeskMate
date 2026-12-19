@@ -60,9 +60,19 @@ FOREIGN = re.compile(r"[぀-ヿ㐀-鿿豈-﫿가-힯]+")
 REPLACE = "REPLACE"
 
 # วางไว้ท้ายสุดของคำสั่งเสมอ: สมอง qwen ชอบเผลอใส่อักษรจีน (เช่น ชื่อดาว) ถ้าไม่ย้ำตอนท้าย
-LANG_GUARD = (
+LANG_GUARD = (  # สมองในตัว (ตัวเล็ก ชอบหลุดเป็นภาษาจีน) → คุมเข้ม
     "\n\nสำคัญมาก: เขียนคำตอบด้วยภาษาไทย (ใช้คำภาษาอังกฤษได้ถ้าจำเป็น) "
     "ห้ามมีตัวอักษรจีน ญี่ปุ่น หรือเกาหลีแม้แต่ตัวเดียว ชื่อเฉพาะทุกอย่างให้เขียนเป็นภาษาไทย"
+)
+# สมองฉลาด (Claude Code / Codex / Antigravity / กุญแจ API): พูดไทยปนอังกฤษแบบที่คนไทยแชทกัน เหมือน ChatGPT/Claude
+# (โอม 19 ธ.ค.: อยากให้ผสมอังกฤษกับไทยเหมือนแชท GPT / Claude)
+LANG_MIX = (
+    "\n\nภาษา: ตอบเป็นภาษาไทยเป็นหลัก ปนคำภาษาอังกฤษได้ตามธรรมชาติแบบที่คนไทยคุยกัน "
+    "เช่น ศัพท์เทคนิค ศัพท์เกม ชื่อโปรแกรม ชื่อเกม ชื่อตัวละคร ชื่อเฉพาะ ให้เขียนตามต้นฉบับภาษาอังกฤษ "
+    "รวมถึงคำในโปรแกรมทำเกมอย่าง Godot เช่น Node, Scene, Signal, script, CharacterBody2D, _physics_process, velocity "
+    "(เช่น \"สร้าง Node ใหม่แล้วแนบ script\", \"ต่อ Signal body_entered\", \"บอสตัวนี้ต้องใช้ fire damage\") "
+    "ไม่ต้องฝืนแปลเป็นไทย เพราะผู้ใช้ต้องเอาคำพวกนี้ไปหาในโปรแกรมจริง "
+    "ห้ามมีตัวอักษรจีน ญี่ปุ่น หรือเกาหลี"
 )
 
 # นิสัย/ตัวตนของเดแม็กอยู่ในชิปหลัก (chip.py -> demak_chip.txt) ไม่ได้อยู่ในโค้ดแล้ว
@@ -211,7 +221,7 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
         system += TEACH_STYLE  # 🎓 โหมดครูทำเกม (ใช้กับทุกร่าง)
     if load_settings().get("features", {}).get("rate", True):
         system += feedback.lessons()  # 👍👎 สิ่งที่เรียนรู้จากคะแนนที่เจ้าของให้ (ปิดได้ใน ⚙️)
-    system += LANG_GUARD
+    system += LANG_MIX if brains.smart() else LANG_GUARD
     results: list[dict] = []
     if query:
         yield (prefix := f"🔎 ค้นเน็ต: “{query}”\n\n")

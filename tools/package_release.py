@@ -50,7 +50,7 @@ def pet_files():
 def source_files():
     """ไฟล์ที่ต้องถึงผู้ใช้ทั้งรายเก่าและรายใหม่ โดยชื่อปลายทางยังเหมือนรุ่น 1.3"""
     version = (APP / "VERSION").read_text(encoding="ascii").strip()
-    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", version):
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}", version):  # 1.3.10.1 = ปรับปรุงนิดหน่อย (โอม 19 ธ.ค.)
         raise ValueError("ตรวจเลขรุ่นใน app/VERSION")
     extra = {p.stem for p in APP.glob("*.py")} - set(MODULES)
     if extra:

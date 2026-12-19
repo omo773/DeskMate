@@ -50,7 +50,7 @@ try {
     throw "กรุณาติดตั้งจากชุดแจกที่แตกไฟล์แล้ว"
   }
   $version = (Get-Content -LiteralPath "$PSScriptRoot\VERSION" -Raw -Encoding ASCII).Trim()
-  if ($version -notmatch '^[0-9]+(\.[0-9]+){1,2}$') { throw "เลขรุ่นของชุดติดตั้งไม่ถูกต้อง" }
+  if ($version -notmatch '^[0-9]+(\.[0-9]+){1,3}$') { throw "เลขรุ่นของชุดติดตั้งไม่ถูกต้อง" }
   if (-not $Update -and -not (Test-Path "$src\Demak.exe")) { throw "ไม่เจอ Demak.exe ข้าง ๆ ไฟล์ติดตั้ง ลองแตกไฟล์ zip ใหม่ทั้งหมดก่อน" }
   Write-Host "กำลังติดตั้ง DeskMate ไปที่ $Dir"
   Write-Host "รอสักครู่ (ประมาณ 1 นาที) อย่าเพิ่งปิดหน้าต่างนี้..."
