@@ -24,6 +24,31 @@
   side.setAttribute("aria-label", "โค้ดและรูปล่าสุด");
   side.innerHTML = `<h2><svg class="icon" aria-hidden="true"><use href="#code"/></svg>โค้ดและรูปล่าสุด</h2><div id="sideBody"></div>`;
   document.getElementById("form").after(side);
+  const close = document.createElement("button");
+  const open = document.createElement("button");
+  close.id = "sideClose";
+  open.id = "sideOpen";
+  close.type = open.type = "button";
+  close.textContent = "×";
+  open.innerHTML = icon("code") + " เปิดแผง";
+  close.title = "ปิดแผงโค้ดและรูป";
+  open.title = "เปิดแผงโค้ดและรูป";
+  for (const b of [close, open]) {
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-controls", "side");
+  }
+  side.querySelector("h2").append(close);
+  document.querySelector("header .hbtns").prepend(open);
+  let saving = Promise.resolve();
+  function setClosed(closed) {
+    document.body.classList.toggle("side-closed", closed);
+    (closed ? open : close).focus();
+    saving = saving.then(() => post("/side", {closed})).catch(() => {
+      (closed ? open : close).title = "บันทึกไม่สำเร็จ ลองอีกครั้ง";
+    });
+  }
+  close.onclick = () => setClosed(true);
+  open.onclick = () => setClosed(false);
   const sideBody = side.querySelector("#sideBody");
   const empty = `<p class="muted">เวลา{{NAME}}ตอบเป็นโค้ด หรือมีรูปในแชท จะขึ้นตรงนี้ให้ดูข้าง ๆ แชท</p>`;
   const msgsEl = document.getElementById("msgs");

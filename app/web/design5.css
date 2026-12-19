@@ -92,7 +92,13 @@
   #themePick button i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
   #themePick button.on { border-color: var(--accent); background: var(--tint); }
   /* แผงขวา: โค้ดและรูปล่าสุด (เฉพาะแอปเต็มที่กว้างพอ · กล่องเล็กข้างร่างไม่มี) */
-  #side { display: none; }
+  #side, header #sideOpen { display: none; }
+  #sideClose {
+    margin-left: auto; background: transparent; color: var(--soft);
+    border: 1px solid var(--line); border-radius: 12px; font: 24px/1 sans-serif;
+    width: 40px; height: 40px; cursor: pointer;
+  }
+  #sideClose:hover, header #sideOpen:hover { background: var(--tint); color: var(--accent); }
   @media (min-width: 980px) {
     body:not(.mini) {
       display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 36%);
@@ -108,7 +114,12 @@
       display: flex; flex-direction: column; gap: 14px; grid-area: 5 / 2 / 7 / 3; min-height: 0; overflow-y: auto;
       background: var(--panel); border-left: 1px solid var(--line); padding: 26px 7%;
     }
-    body:not(.mini).tab-scope #side { display: none; }
+    body:not(.mini).tab-scope #side, body:not(.mini).side-closed #side { display: none; }
+    body:not(.mini).side-closed > :is(#log, #form) { grid-column: 1 / 3; }
+    body.side-closed:not(.mini):not(.tab-scope) header #sideOpen {
+      display: flex; align-items: center; gap: 5px; width: auto; padding: 0 12px;
+      white-space: nowrap; font-size: 15px; color: var(--accent); border: 1px solid var(--line);
+    }
     body:not(.mini).tab-scope > #scopeLog { grid-column: 1 / 3; }
     #plusMenu { left: 4%; }
   }

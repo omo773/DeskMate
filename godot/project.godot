@@ -21,6 +21,10 @@ window/per_pixel_transparency/allowed=true
 window/energy_saving/keep_screen_on=false
 window/subwindows/embed_subwindows=false
 
+[audio]
+
+general/text_to_speech=true
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

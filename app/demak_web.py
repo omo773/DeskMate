@@ -28,7 +28,10 @@ import gametrans
 import petctl
 import theme
 import voice
+import usage
 from demak import BRAIN, NAME, PET_STYLE, REPLACE, chat_stream, load_history, load_settings, save_history, save_setting
+
+usage.connect(brains)
 
 HOST, PORT = "127.0.0.1", 8765  # 127.0.0.1 = เปิดได้เฉพาะเครื่องนี้
 # หน้าแอปอยู่ข้างไฟล์นี้ (แก้แล้วแค่เปิดแอปใหม่) ถ้าไม่มี ใช้ตัวสำรองที่แพ็กไว้ใน Demak.exe
@@ -386,6 +389,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/?mini=1"):  # ?mini=1 = กล่องแชทเล็กข้างร่าง (หน้าเดียวกัน)
             html = page_html().replace("{{NAME}}", chip.name()).replace("{{THEME}}", ui_theme())
+            if load_settings().get("side_closed"):
+                html = html.replace("<body>", '<body class="side-closed">', 1)
             self._send(200, html.encode(), "text/html; charset=utf-8")
         elif self.path == "/history":
             with lock:
@@ -491,8 +496,9 @@ class Handler(BaseHTTPRequestHandler):
             st = {k: v for k, v in updater.status.items() if k != "pid"}
             self._json({**st, "version": updater.VERSION, "auto": on, "just_updated": updater.just_updated()})
         elif self.path == "/usage":  # 📊 มิเตอร์โทเคน (รุ่น 1.3)
-            import usage
-            self._json(usage.summary(brains.label))
+            self._json(usage.summary(brains.label, brains.ready))
+        elif self.path == "/usage/pending":
+            self._json(usage.pending())
         elif self.path == "/brains":
             cur = brains.current()
             self._json({
@@ -523,7 +529,7 @@ class Handler(BaseHTTPRequestHandler):
         data = json.loads(self.rfile.read(length) or b"{}")
 
         if self.path in ("/geminicli/login", "/geminicli/logout", "/antigravity/login", "/antigravity/logout",
-                         "/saver", "/brains/link"):
+                         "/usage/switch", "/usage/decide", "/side", "/saver", "/brains/link"):
             # เปิดเบราว์เซอร์/ลบข้อมูลล็อกอิน/เปลี่ยนสมอง: รับเฉพาะจากหน้าแอปเอง (กันเว็บอื่นแอบสั่ง · Codex รีวิว 1.3.5)
             if self.headers.get("Origin", "") != f"http://127.0.0.1:{self.server.server_port}" \
                     or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -810,11 +816,23 @@ class Handler(BaseHTTPRequestHandler):
             mode = data.get("mode") if data.get("mode") in ("study", "break", "idle") else "idle"
             try:
                 STUDY.update(mode=mode, end=float(data.get("end") or 0), left=max(0.0, float(data.get("left") or 0)),
-                             paused=bool(data.get("paused")))
+                             paused=bool(data.get("paused")), minutes=min(120, max(5, int(data.get("minutes", 25)))),
+                             rest=min(60, max(1, int(data.get("rest", 5)))), finished=float(data.get("finished") or 0))
             except (TypeError, ValueError):
                 STUDY.update(mode="idle", end=0.0, left=0.0, paused=False)
             push_event("study", json.dumps(STUDY))
             self._json(STUDY)
+            return
+        if self.path == "/usage/switch":
+            usage.set_automatic(data.get("automatic"))
+            self._json({"automatic": usage.automatic()})
+            return
+        if self.path == "/usage/decide":
+            self._json({"ok": usage.decide(data.get("id"), data.get("allow"))})
+            return
+        if self.path == "/side":
+            save_setting("side_closed", data.get("closed") is True)
+            self._json({"ok": True})
             return
         if self.path == "/ui_theme":
             # 🎨 สีของแอป 5 แบบ (19 ธ.ค. โอมเลือกแบบ 5 สมุดสีชมพู + ให้เลือกสีได้) หน้าเว็บโหลดใหม่เอง
@@ -967,7 +985,7 @@ class Handler(BaseHTTPRequestHandler):
                 history[:] = load_history()
                 reply = ""
                 try:
-                    for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names, doc_names=doc_names):
+                    for piece in usage.chat(chat_stream, history, text, can_prompt=False, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names, doc_names=doc_names):
                         reply += piece
                         if live:
                             live.feed(reply)
@@ -993,7 +1011,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 extra = (PET_STYLE if data.get("short") else "") + docs  # ร่างเล็ก (เช่น Godot) ขอคำตอบสั้น
                 reply = ""
-                for piece in chat_stream(history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names, doc_names=doc_names):
+                for piece in usage.chat(chat_stream, history, text, web=bool(data.get("web")), extra=extra, skill=data.get("skill"), pics=pics, pic_names=pic_names, doc_names=doc_names):
                     reply += piece
                     if live:
                         live.feed(reply)

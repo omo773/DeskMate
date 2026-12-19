@@ -77,9 +77,10 @@ def just_updated() -> str:
     """รุ่นที่เพิ่งอัปเดตมา (โชว์ "อัปเดตเป็น 1.x แล้ว" ครั้งเดียว) แล้วลืม"""
     s = _state()
     frm = s.pop("updated_from", "")
+    to = s.pop("updated_to", VERSION)
     if frm:
         STATE_FILE.write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
-    return frm if frm and frm != VERSION else ""
+    return frm if frm and frm != VERSION and to == VERSION else ""
 
 
 def check(force: bool = False) -> dict:
@@ -169,8 +170,11 @@ def _work(info: dict) -> None:
         script = src / "app" / "install.ps1"
         if not script.is_file():
             return _fail("ชุดอัปเดตไม่ครบ (ไม่มีตัวติดตั้ง)")
+        version_file = src / "app" / "VERSION"
+        if not version_file.is_file() or version_file.read_text(encoding="ascii").strip() != info["tag"].lstrip("vV"):
+            return _fail("เลขรุ่นในชุดอัปเดตไม่ตรงกับที่เลือก จึงยังไม่ติดตั้ง")
         target = os.environ.get("DEMAK_UPDATE_DIR") or str(APP_DIR)
-        _save_state(updated_from=VERSION)
+        _save_state(updated_from=VERSION, updated_to=info["tag"].lstrip("vV"))
         args = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
                 "-File", str(script), "-Dir", target, "-Update", "-Quiet"]
         if os.environ.get("DEMAK_UPDATE_DIR"):  # ทดสอบ: ไม่เปิดแอป ไม่ลงทะเบียน ไม่ทำทางลัดจริง
@@ -183,6 +187,10 @@ def _work(info: dict) -> None:
         except OSError:
             proc = subprocess.Popen(args, creationflags=flags, cwd=str(work))
         status.update(state="installing", msg="กำลังติดตั้ง แอปจะปิดแล้วเปิดใหม่เอง", pid=proc.pid)
+        # ถ้าตัวติดตั้งหยุดก่อนปิดแอป ให้ปลดหน้ารอเพื่อให้ลองใหม่ได้
+        if proc.wait() != 0:
+            _save_state(updated_from="", updated_to="")
+            _fail("อัปเดตไม่สำเร็จ ตรวจพื้นที่ว่างและไฟล์ชุดติดตั้งก่อนลองอีกครั้ง")
     except Exception as e:  # noqa: BLE001
         _fail(f"ติดตั้งไม่สำเร็จ: {e}")
 

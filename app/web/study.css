@@ -42,5 +42,5 @@ body.mini #studyClock strong:empty { display: none; }
 .studyFields label { flex: 1; color: var(--soft); }
 #studyBox input { display: block; width: 100%; padding: 3px 8px; margin-top: 4px; color-scheme: dark; }
 #studyBox input:disabled { opacity: .7; }
-#studyNotice { z-index: 90; bottom: 12px; left: 50%; transform: translateX(-50%); pointer-events: none; border-color: var(--accent); }
+#studyNotice { z-index: 90; bottom: 12px; left: 50%; transform: translateX(-50%); cursor: pointer; border-color: var(--accent); color: var(--text); }
 #studyNotice:empty { display: none; }

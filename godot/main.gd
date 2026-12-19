@@ -78,6 +78,9 @@ var bubble_hide_at := -1.0
 var clock_box: PanelContainer
 var clock_label: Label
 var study := {}
+var study_pending := false
+var study_last := 0
+var study_deferred := ""
 var clock_next := 0.0
 var pressed := false
 var moved := false
@@ -483,7 +486,7 @@ func _on_events(result: int, code: int, _headers: PackedStringArray, body: Packe
 				if mini_open:
 					_wake_up()
 					state = "idle"
-					bubble.visible = false  # ข้อความอยู่ในกล่องแชทแล้ว ไม่ต้องมีฟองซ้อน
+					bubble.visible = study_pending  # ข้อความอยู่ในกล่องแชทแล้ว ไม่ต้องมีฟองซ้อน
 					input.visible = false
 			"mini_thinking":  # พิมพ์ในกล่องแชทแล้ว รอคำตอบ
 				talking = true
@@ -533,6 +536,9 @@ func _exit_tree() -> void:
 
 # ---------- คุย ----------
 func say(text: String, seconds := -1.0) -> void:
+	if study_pending:
+		study_deferred = text
+		return
 	bubble_label.text = text
 	bubble.visible = true
 	bubble_hide_at = (Time.get_ticks_msec() / 1000.0 + seconds) if seconds > 0 else -1.0
@@ -585,6 +591,8 @@ func _on_mini(result: int, code: int, _headers: PackedStringArray, body: PackedB
 
 
 func open_input() -> void:
+	if study_pending:
+		return
 	_wake_up()
 	bubble.visible = false
 	input.visible = true
@@ -761,6 +769,9 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed and study_pending and (bubble.get_global_rect().has_point(mb.position) or sprite_rect().has_point(mb.position)):
+				_ack_study()
+				return
 			if mb.pressed and sprite_rect().has_point(mb.position):
 				_wake_up()
 				pressed = true
@@ -782,9 +793,79 @@ func _input(e: InputEvent) -> void:
 
 
 # ---------- ทุกเฟรม ----------
+func _ack_study() -> void:
+	study_pending = false
+	bubble.visible = false
+	if study_deferred != "":
+		say(study_deferred, 9.0)
+		study_deferred = ""
+
+
+func _study_chime() -> void:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 22050
+	var samples := PackedByteArray()
+	samples.resize(22050)
+	for i in range(11025):
+		var t := float(i) / 22050.0
+		var a := sin(TAU * 660.0 * t) + 0.6 * sin(TAU * 990.0 * t)
+		samples.encode_s16(i * 2, int(5200.0 * a * minf(1.0, t * 80.0) * exp(-9.0 * t)))
+	wav.data = samples
+	var chime := AudioStreamPlayer.new()
+	add_child(chime)
+	chime.stream = wav
+	chime.finished.connect(chime.queue_free)
+	chime.play()
+
+
+# นับต่อจากเวลาจบเดิมได้แม้ WebView ถูกพักหรือปิดไปแล้ว
+func _advance_study(now: float) -> void:
+	if study.get("mode", "idle") == "idle":
+		if study_pending:
+			_ack_study()
+		return
+	var end_at := float(study.get("end", 0))
+	var work := int(study.get("minutes", 25))
+	var rest := int(study.get("rest", 5))
+	if not study.get("paused", false) and end_at > 0 and end_at <= now:
+		var cycle := float((work + rest) * 60)
+		end_at += floorf((now - end_at) / cycle) * cycle
+		while end_at <= now:
+			study.finished = end_at
+			study.mode = "break" if study.mode == "study" else "study"
+			end_at += (rest if study.mode == "break" else work) * 60
+		study.end = end_at
+	var finished := roundi(float(study.get("finished", 0)) * 1000.0)
+	if finished <= study_last:
+		return
+	study_last = finished
+	var on_break: bool = study.mode == "break"
+	var message := "ครบ %d นาทีแล้ว พักสายตากันนะ" % work if on_break else "พักครบแล้ว มาเรียนต่อกัน"
+	_wake_up()
+	_feel("happy" if on_break else "surprised", 5.0)
+	study_pending = false
+	say(message + "\nแตะเพื่อรับทราบ")
+	study_pending = true
+	if not test_mode:
+		get_window().always_on_top = false
+		get_window().always_on_top = true
+		DisplayServer.window_request_attention()
+		_study_chime()
+		if _settings().get("voice", true):
+			var port := FileAccess.get_file_as_string(app_dir.path_join("demak_port.txt")).strip_edges()
+			if port != "":
+				_speak(message)
+			else:
+				var voices := DisplayServer.tts_get_voices_for_language("th")
+				if not voices.is_empty():
+					DisplayServer.tts_speak(message, voices[0])
+
+
 func _tick_clock() -> void:
 	if clock_label == null:
 		return
+	_advance_study(Time.get_unix_time_from_system())
 	var mode: String = study.get("mode", "idle")
 	var studying := mode == "study" or mode == "break"
 	clock_box.visible = clock_always or studying
