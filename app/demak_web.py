@@ -386,6 +386,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/?mini=1"):  # ?mini=1 = กล่องแชทเล็กข้างร่าง (หน้าเดียวกัน)
             html = page_html().replace("{{NAME}}", chip.name()).replace("{{THEME}}", ui_theme())
+            if load_settings().get("side_closed"):
+                html = html.replace("<body>", '<body class="side-closed">', 1)
             self._send(200, html.encode(), "text/html; charset=utf-8")
         elif self.path == "/history":
             with lock:
@@ -523,7 +525,7 @@ class Handler(BaseHTTPRequestHandler):
         data = json.loads(self.rfile.read(length) or b"{}")
 
         if self.path in ("/geminicli/login", "/geminicli/logout", "/antigravity/login", "/antigravity/logout",
-                         "/saver", "/brains/link"):
+                         "/side", "/saver", "/brains/link"):
             # เปิดเบราว์เซอร์/ลบข้อมูลล็อกอิน/เปลี่ยนสมอง: รับเฉพาะจากหน้าแอปเอง (กันเว็บอื่นแอบสั่ง · Codex รีวิว 1.3.5)
             if self.headers.get("Origin", "") != f"http://127.0.0.1:{self.server.server_port}" \
                     or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -815,6 +817,10 @@ class Handler(BaseHTTPRequestHandler):
                 STUDY.update(mode="idle", end=0.0, left=0.0, paused=False)
             push_event("study", json.dumps(STUDY))
             self._json(STUDY)
+            return
+        if self.path == "/side":
+            save_setting("side_closed", data.get("closed") is True)
+            self._json({"ok": True})
             return
         if self.path == "/ui_theme":
             # 🎨 สีของแอป 5 แบบ (19 ธ.ค. โอมเลือกแบบ 5 สมุดสีชมพู + ให้เลือกสีได้) หน้าเว็บโหลดใหม่เอง

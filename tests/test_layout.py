@@ -97,6 +97,20 @@ def probe(mode):
                     conn.close()
             page = get("/")
             assert page == get("/?mini=1") and b"<!--#include" not in page and b"function showUpd" in page
+            def post(path, data):
+                conn = http.client.HTTPConnection(*server.server_address, timeout=5)
+                try:
+                    conn.request("POST", path, json.dumps(data),
+                                 {"Origin": f"http://127.0.0.1:{server.server_port}", "Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    assert response.status == 200, path
+                    return json.loads(response.read())
+                finally:
+                    conn.close()
+            for closed in (True, False):
+                assert post("/side", {"closed": closed})["ok"]
+                assert demak.load_settings()["side_closed"] is closed
+                assert (b'<body class="side-closed">' in get("/")) == closed
             assert get("/avatar.png").startswith(b"\x89PNG")
             assert json.loads(get("/update"))["version"] == (base / "app/VERSION").read_text().strip()
         finally:
