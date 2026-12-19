@@ -56,6 +56,7 @@ var has_floor := false  # false = ยืนที่ขอบล่างจอ
 var top_mode := false  # true = ตัวอยู่บนสุดของหน้าต่าง กรอบคำพูดอยู่ใต้ตัว (ใช้ตอนวางไว้ใกล้ขอบบนจอ)
 var spacer: Control
 var walk_enabled := true
+var clock_always := true  # ⏱️ คลิกขวา → "แสดงเวลาตลอด" (ปิด = ป้ายโผล่เฉพาะตอนจับเวลาเรียน/พัก)
 var voice_player: AudioStreamPlayer
 var parts_http: HTTPRequest
 var voice_parts := PackedStringArray()
@@ -327,6 +328,7 @@ func _build_tray() -> void:
 	menu.add_separator()
 	menu.add_item("⏸ หยุดเดิน (ยืนนิ่ง ๆ)", 5)
 	menu.add_item("กลับไปยืนที่ขอบล่างจอ", 6)
+	menu.add_check_item("🕐 แสดงเวลาตลอด", 7)  # 19 ธ.ค. โอมขอ
 	menu.add_separator()
 	menu.add_item("เก็บร่าง (ซ่อนจากจอ)", 2)
 	tray_menu = menu
@@ -372,12 +374,18 @@ func _on_tray_menu(id: int) -> void:
 			state = "fall"
 			vel_y = 0.0
 			_save_place()
+		7:
+			clock_always = not clock_always
+			_paint_walk()
+			_tick_clock()
+			_save_place()
 
 
 # ---------- ตำแหน่งที่เจ้าของเลือก (จำไว้ข้ามการเปิดปิด) ----------
 func _paint_walk() -> void:
 	if tray_menu:
 		tray_menu.set_item_text(tray_menu.get_item_index(5), "⏸ หยุดเดิน (ยืนนิ่ง ๆ)" if walk_enabled else "▶ เดินต่อ")
+		tray_menu.set_item_checked(tray_menu.get_item_index(7), clock_always)
 
 
 func _sprite_off() -> float:
@@ -413,6 +421,7 @@ func _save_place() -> void:
 	c.set_value("place", "has_floor", has_floor)
 	c.set_value("place", "top", top_mode)
 	c.set_value("place", "walk", walk_enabled)
+	c.set_value("place", "clock", clock_always)
 	c.save(_place_file())
 
 
@@ -424,6 +433,8 @@ func _load_place() -> void:
 	has_floor = c.get_value("place", "has_floor", false)
 	_set_layout(c.get_value("place", "top", false))
 	walk_enabled = c.get_value("place", "walk", true)
+	clock_always = c.get_value("place", "clock", true)
+	_paint_walk()
 	pos.x = clampf(c.get_value("place", "x", pos.x), screen.position.x, screen.end.x - W)
 	if has_floor:  # จอเปลี่ยนขนาด: กันไม่ให้หลุดจอ
 		floor_y = clampf(floor_y, screen.position.y - _sprite_off(), screen.end.y - H)
@@ -775,7 +786,9 @@ func _tick_clock() -> void:
 	if clock_label == null:
 		return
 	var mode: String = study.get("mode", "idle")
-	if mode == "study" or mode == "break":
+	var studying := mode == "study" or mode == "break"
+	clock_box.visible = clock_always or studying
+	if studying:
 		var left: float = float(study.get("left", 0.0)) if study.get("paused", false) \
 			else maxf(0.0, float(study.get("end", 0.0)) - Time.get_unix_time_from_system())
 		var sec := int(ceil(left))

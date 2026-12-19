@@ -195,9 +195,9 @@ def list_brains() -> list[dict]:
     if ready("codex"):
         for model, name, note in CODEX_MODELS:
             out.append({"id": f"codex:{model}", "label": name, "kind": "cloud", "note": note})
-    # Claude แบบคีย์ API: ซ่อนไว้ก่อน (โอมยังไม่ใช้ 18 ธ.ค.) ยกเว้นตอนที่กำลังเลือกใช้อยู่
+    # Claude แบบคีย์ API: โผล่เมื่อใส่กุญแจแล้ว (19 ธ.ค.) หรือกำลังเลือกใช้อยู่
     for model, name, note in CLAUDE_MODELS:
-        if current() == f"claude:{model}":
+        if has_key() or current() == f"claude:{model}":
             out.append({"id": f"claude:{model}", "label": name + " (API)", "kind": "claude", "note": note + " · จ่ายแยกด้วยคีย์ API"})
     return out
 
