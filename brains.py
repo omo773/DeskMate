@@ -692,12 +692,17 @@ def _route(system: str, history: list[dict], brain_id: str | None = None, images
                 yield piece
         except BrainError as e:
             backup = role("backup")
-            if got or not ready("codex") or not backup.startswith("codex:"):
+            bkind = backup.partition(":")[0]
+            # สมองสำรองต้องเปิดใช้+ล็อกอินอยู่ · Antigravity ดูรูปไม่ได้ → มีรูปไม่สลับไปหา (Codex ตรวจ 1.3.10)
+            if got or bkind not in ("codex", "antigravity") or not ready(bkind) or (bkind == "antigravity" and images):
                 raise
-            # Claude ล่ม/โควตาเต็ม/ช้าเกิน ก่อนตอบสักคำ → ให้ ChatGPT ตอบแทน (คนคุยไม่ต้องสลับสมองเอง)
-            print(f"[brains] Claude ตอบไม่ได้ ({str(e)[:80]}) ใช้ {backup} แทน")
+            # Claude Code ล่ม/โควตาเต็ม/ช้าเกิน ก่อนตอบสักคำ → ให้สมองสำรองตอบแทน (คนคุยไม่ต้องสลับสมองเอง)
+            print(f"[brains] Claude Code ตอบไม่ได้ ({str(e)[:80]}) ใช้ {backup} แทน")
             _tl.used = backup
-            yield from _codex(system, history, backup.partition(":")[2], images)
+            if bkind == "codex":
+                yield from _codex(system, history, backup.partition(":")[2], images)
+            else:
+                yield from _antigravity(system, history, backup.partition(":")[2], images)
     elif kind == "codex":
         yield from _codex(system, history, name, images)
     elif kind == "chatgpt":

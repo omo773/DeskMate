@@ -325,9 +325,9 @@ def toggle_scope(on: bool | None = None) -> None:
 
 
 def _brain_allowed(brain_id: str) -> bool:
-    """สมองแพ็กเกจรายเดือน (Claude Code / Codex) เลือกได้เมื่อผู้ใช้กดเปิดใช้และล็อกอินแล้วเท่านั้น"""
+    """สมองที่ต้องล็อกอิน (Claude Code / Codex / Antigravity) เลือกได้เมื่อผู้ใช้กดเปิดใช้และล็อกอินแล้วเท่านั้น"""
     kind = brain_id.partition(":")[0]
-    return kind not in ("claudecode", "codex") or brains.ready(kind)
+    return kind not in ("claudecode", "codex", "antigravity") or brains.ready(kind)
 
 
 
@@ -741,7 +741,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/translate_brain":
             bid = str(data.get("id", ""))
-            if bid.startswith(("builtin:", "ollama:", "claude:", "gemini:", "claudecode:", "codex:")) and _brain_allowed(bid):
+            if bid.startswith(("builtin:", "ollama:", "claude:", "gemini:", "claudecode:", "codex:", "antigravity:")) and _brain_allowed(bid):
                 gametrans.set_brain(bid)
             self._json({"id": gametrans.brain()})
             return
@@ -848,7 +848,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/brains":
             brain_id = str(data.get("id", ""))
-            if brain_id.startswith(("builtin:", "ollama:", "claude:", "gemini:", "claudecode:", "codex:", "chatgpt:")) and _brain_allowed(brain_id):
+            # 1.3.10: เพิ่ม antigravity (1.3.9 ลืม → กดเลือกแล้วไม่เปลี่ยน)
+            if brain_id.startswith(("builtin:", "ollama:", "claude:", "gemini:", "claudecode:", "codex:", "chatgpt:",
+                                    "antigravity:")) and _brain_allowed(brain_id):
                 brains.set_current(brain_id)
                 if brain_id.startswith("builtin:"):
                     engine.use(brain_id.partition(":")[2])

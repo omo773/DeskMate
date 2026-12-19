@@ -56,7 +56,10 @@ setupKeyBox(brainList.querySelector('[data-key="claude"]'), "Claude", "https://c
 setupKeyBox(brainList.querySelector('[data-key="gemini"]'), "Gemini", "https://aistudio.google.com/apikey");
 
 function renderProviders(d) {
-  const current = d.brains.find(b => b.id === d.current)?.group || d.current.split(":")[0];
+  // หาไม่เจอในรายการ (เช่น ล็อกอินหลุด) → เดากลุ่มจากชนิด ให้ป้าย "กำลังใช้" ยังอยู่ (ตรงกับ brains.GROUPS · Codex ตรวจ 1.3.10)
+  const kind = d.current.split(":")[0];
+  const current = d.brains.find(b => b.id === d.current)?.group
+    || ({builtin: "local", ollama: "local", claudecode: "claude", codex: "chatgpt", geminicli: "gemini", antigravity: "gemini"})[kind] || kind;
   for (const section of providers) {
     const group = section.dataset.group;
     const brains = d.brains.filter(b => b.group === group);
