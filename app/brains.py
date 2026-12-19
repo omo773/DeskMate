@@ -367,9 +367,17 @@ GEMINI_CLI_MODELS = [
 
 
 # 🚀 Antigravity (บัญชี Google ส่วนตัว ฟรีมีโควตารายสัปดาห์) — "auto" = ไม่ส่ง --model ให้ Antigravity เลือกรุ่นที่บัญชีใช้ได้เอง
-#   (ชื่อรุ่นจริงเปลี่ยนบ่อย ชื่อผิด = Antigravity ไม่ตอบเลย จึงยังไม่ใส่ชื่อรุ่นตายตัว)
+#   รหัสรุ่นจาก agy models · เก็บ auto ไว้ตัวแรกสำหรับผู้ใช้เดิมและบัญชีที่มีรุ่นให้เลือกต่างกัน
 ANTIGRAVITY_MODELS = [
-    ("auto", "Antigravity", "Gemini ของ Google · ฟรีด้วยบัญชี Google (โควตารายสัปดาห์) · ยังดูรูปไม่ได้"),
+    ("auto", "Antigravity อัตโนมัติ", "Gemini ของ Google · ฟรีด้วยบัญชี Google (โควตารายสัปดาห์) · ยังดูรูปไม่ได้"),
+    ("gemini-helium-low", "Antigravity Helium Low", "ไว กินโควตาน้อย"),
+    ("gemini-helium-medium", "Antigravity Helium Medium", "คิดพอประมาณ เหมาะกับงานทั่วไป"),
+    ("gemini-helium-high", "Antigravity Helium High", "คิดลึกขึ้น กินโควตามากขึ้น"),
+    ("gemini-helium-xhigh", "Antigravity Helium XHigh", "คิดลึกสุด ช้า กินโควตามาก"),
+    ("gemini-4-hydrogen-low", "Antigravity Hydrogen Low", "ไว กินโควตาน้อย"),
+    ("gemini-4-hydrogen-medium", "Antigravity Hydrogen Medium", "คิดพอประมาณ เหมาะกับงานทั่วไป"),
+    ("gemini-4-hydrogen-high", "Antigravity Hydrogen High", "คิดลึกขึ้น กินโควตามากขึ้น"),
+    ("gemini-4-hydrogen-xhigh", "Antigravity Hydrogen XHigh", "คิดลึกสุด ช้า กินโควตามาก"),
 ]
 
 
