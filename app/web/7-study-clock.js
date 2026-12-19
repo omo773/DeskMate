@@ -23,9 +23,14 @@
       <label>เรียน (นาที)<input type="number" min="5" max="120" inputmode="numeric"></label>
       <label>พัก (นาที)<input type="number" min="1" max="60" inputmode="numeric"></label>
     </div>`;
-  const notice = document.createElement("div");
+  const notice = document.createElement("button");
+  notice.type = "button";
   notice.id = "studyNotice";
-  notice.setAttribute("role", "status");
+  notice.setAttribute("aria-live", "polite");
+  notice.onclick = () => {
+    localStorage.setItem(key + ".ack", String(lastAlert));
+    notice.textContent = "";
+  };
   document.body.append(box, notice);
   button.popoverTargetElement = box;
   const [toggle, reset] = box.querySelectorAll("button");
@@ -83,14 +88,20 @@
   }
   let state = read();
   let lastAlert = 0;
-  function alertOnce(s) {
-    if (!s.finished || s.finished === lastAlert || Date.now() - s.finished > 10000) return;
+  async function alertOnce(s) {
+    if (!s.finished || localStorage.getItem(key + ".ack") === String(s.finished)) {
+      notice.textContent = "";
+      return;
+    }
+    if (s.finished === lastAlert) return;
     lastAlert = s.finished;
+    const pet = await fetch("/pet").then(r => r.json()).catch(() => null);
+    if (pet?.running && pet.body === "godot" || read().finished !== s.finished) return;
     const name = document.querySelector("header h1").textContent;
     notice.textContent = name + (s.mode === "rest"
       ? `: ครบ ${s.study} นาทีแล้ว พักสายตา ${s.rest} นาทีนะ`
       : `: พักครบ ${s.rest} นาทีแล้ว มาเรียนต่อกันนะ`);
-    setTimeout(() => notice.textContent = "", 8000);
+    notice.textContent += " · แตะเพื่อรับทราบ";
     if (audio?.state === "running") {
       navigator.locks.request(key + ".sound", () => {
         if (localStorage.getItem(key + ".heard") === String(s.finished)) return;
@@ -133,11 +144,12 @@
   let told = "";
   function tellBody(s) {
     const mode = !s.end && !s.paused ? "idle" : s.mode === "study" ? "study" : "break";
-    const msg = { mode, end: s.end / 1000, left: (s.paused || 0) / 1000, paused: !!s.paused };
+    const msg = { mode, end: s.end / 1000, left: (s.paused || 0) / 1000, paused: !!s.paused,
+      minutes: s.study, rest: s.rest, finished: (s.finished || 0) / 1000 };
     const k = JSON.stringify(msg);
     if (k === told) return;
     told = k;
-    post("/study", msg).catch(() => {});
+    post("/study", msg).catch(() => { if (told === k) told = ""; });
   }
 
   function sync() {
@@ -189,10 +201,10 @@
   });
   reset.onclick = () => update(s => {
     s.mode = "study";
-    s.end = s.paused = 0;
+    s.end = s.paused = s.finished = 0;
   });
   window.addEventListener("storage", e => {
-    if (e.key === key || e.key === null) sync();
+    if (e.key === key || e.key === key + ".ack" || e.key === null) sync();
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) sync();

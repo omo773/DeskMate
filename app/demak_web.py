@@ -812,7 +812,8 @@ class Handler(BaseHTTPRequestHandler):
             mode = data.get("mode") if data.get("mode") in ("study", "break", "idle") else "idle"
             try:
                 STUDY.update(mode=mode, end=float(data.get("end") or 0), left=max(0.0, float(data.get("left") or 0)),
-                             paused=bool(data.get("paused")))
+                             paused=bool(data.get("paused")), minutes=min(120, max(5, int(data.get("minutes", 25)))),
+                             rest=min(60, max(1, int(data.get("rest", 5)))), finished=float(data.get("finished") or 0))
             except (TypeError, ValueError):
                 STUDY.update(mode="idle", end=0.0, left=0.0, paused=False)
             push_event("study", json.dumps(STUDY))
