@@ -2,8 +2,8 @@
 
 Demak.exe = Python + ไลบรารีทั้งหมด (ไม่ค่อยเปลี่ยน)
 โค้ดของเดแม็ก (*.py, demak_web.html) อ่านจากไฟล์ข้างนอกทุกครั้งที่เปิด:
-  1) โฟลเดอร์ app\\ ข้าง Demak.exe   (ชุดแจก)
-  2) โฟลเดอร์เดียวกับ Demak.exe       (โฟลเดอร์ที่โอมเขียนโค้ด)
+  1) โฟลเดอร์ app\\ ข้าง Demak.exe   (ทั้งตอนพัฒนาและชุดแจก)
+  2) โฟลเดอร์เดียวกับ Demak.exe       (ต้นฉบับรุ่นเก่า)
 แก้โค้ดแล้วแค่ปิด-เปิดแอปใหม่ ไม่ต้องสร้าง Demak.exe ใหม่
 ต้องสร้างใหม่ (build_app.ps1) เฉพาะตอนเพิ่มไลบรารีใหม่ หรือเปลี่ยนไอคอน
 ถ้าหาไฟล์โค้ดข้างนอกไม่เจอ จะใช้โค้ดสำรองที่แพ็กไว้ใน Demak.exe แทน
@@ -34,6 +34,8 @@ def main() -> None:
         if sys.stderr is None:  # แอปแบบหน้าต่าง ไม่มีที่ให้พิมพ์ error: เขียนลงไฟล์แทน ไว้ดูตอนมีปัญหา
             log = open(EXE_DIR / "demak_log.txt", "a", encoding="utf-8", buffering=1)
             sys.stdout = sys.stderr = log
+    else:
+        sys.path.insert(0, str(CODE_DIR))
     import demak_app
 
     demak_app.main()

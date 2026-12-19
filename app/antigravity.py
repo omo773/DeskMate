@@ -16,15 +16,14 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import threading
 import time
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT
+from demak_paths import APP_DIR
+
 DATA = APP_DIR / "antigravity"
 EXE = DATA / "agy.exe"
 OFFICIAL = Path(os.environ.get("LOCALAPPDATA", "")) / "agy" / "bin" / "agy.exe"  # ติดตั้งด้วยตัวติดตั้งทางการ

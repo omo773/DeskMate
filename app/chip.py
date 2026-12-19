@@ -8,12 +8,12 @@
 
 import re
 import shutil
-import sys
 import zipfile
 from datetime import datetime
 from pathlib import Path
 
-APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+from demak_paths import APP_DIR
+
 CHIP_FILE = APP_DIR / "demak_chip.txt"  # ชิปที่ใส่อยู่ตอนนี้
 MEMORY_FILE = APP_DIR / "demak_memory.json"  # แชทของชิปที่ใส่อยู่
 BACKUP_DIR = APP_DIR / "backups"

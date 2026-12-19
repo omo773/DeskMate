@@ -20,13 +20,12 @@ import threading
 import urllib.request
 from pathlib import Path
 
-from chip import APP_DIR
+from demak_paths import APP_DIR, LOGIN_DIR
 
 VERSION = "0.74.1"
 INTEGRITY = "sha512-QeBEtT+qh/1nqv+MxV6gGlGNzitJ0X5B2cy77vmAz35vlcwxYYGua1H7KsSn38MUsEceL7IqV7Ok/kgoAb/ZJg=="
 URL = f"https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-{VERSION}.tgz"
-ROOT = Path(__file__).resolve().parent
-NODE = ROOT / "chatgpt_login" / "node.exe"
+NODE = LOGIN_DIR / "node.exe"
 DATA = APP_DIR / "gemini_cli"
 HOME = DATA / "home"
 PKG = DATA / VERSION / "package"

@@ -1,6 +1,6 @@
 ﻿# ตัวติดตั้ง DeskMate แบบสคริปต์ (19 ธ.ค. พี่ของโอมลงด้วยตัวติดตั้ง .exe ไม่ได้ ขอเป็นสคริปต์)
 # ในชุดแจก ไฟล์นี้อยู่ app\install.ps1 · ผู้ใช้ดับเบิลคลิก ติดตั้ง.bat (ข้าง Demak.exe) ซึ่งเรียกไฟล์นี้
-# ทำเหมือน installer.py: ก๊อปไป %LOCALAPPDATA%\Programs\Demak · ทางลัด · ลงทะเบียนถอนได้ · ติดตั้งทับ = อัปเดต ข้อมูลผู้ใช้ไม่หาย
+# ตัวติดตั้ง .exe (installer.py) และ .bat เรียกไฟล์นี้เหมือนกัน: ก๊อปไป %LOCALAPPDATA%\Programs\Demak · ทางลัด · ลงทะเบียนถอนได้ · ติดตั้งทับ = อัปเดต ข้อมูลผู้ใช้ไม่หาย
 # ทดสอบ:  powershell -ExecutionPolicy Bypass -File app\install.ps1 -Dir <โฟลเดอร์> -Links <โฟลเดอร์ทางลัด> -NoRegister -NoRun -Quiet
 # ไฟล์นี้ต้องเป็น UTF-8 มี BOM (PowerShell 5.1 อ่านภาษาไทยไม่ออกถ้าไม่มี)
 # -Update = แอปอัปเดตตัวเอง (updater.py): ชุดเล็กไม่มี Demak.exe ได้ · ไม่ทำทางลัดใหม่ · ลงทะเบียนเฉพาะถ้าเคยลงไว้ที่โฟลเดอร์นี้
@@ -45,14 +45,33 @@ function Show-Box($text, $icon = 'Information') {
 $src = Split-Path $PSScriptRoot -Parent   # โฟลเดอร์ที่แตก zip ไว้ (มี Demak.exe)
 if (-not $Dir) { $Dir = Join-Path $env:LOCALAPPDATA 'Programs\Demak' }
 try {
+  if ((Split-Path $PSScriptRoot -Leaf) -ne 'app' -or (Test-Path -LiteralPath "$src\.git") -or
+      (Test-Path -LiteralPath "$src\launcher.py") -or -not (Test-Path -LiteralPath "$PSScriptRoot\demak_app.py" -PathType Leaf)) {
+    throw "กรุณาติดตั้งจากชุดแจกที่แตกไฟล์แล้ว"
+  }
+  $version = (Get-Content -LiteralPath "$PSScriptRoot\VERSION" -Raw -Encoding ASCII).Trim()
+  if ($version -notmatch '^[0-9]+(\.[0-9]+){1,2}$') { throw "เลขรุ่นของชุดติดตั้งไม่ถูกต้อง" }
   if (-not $Update -and -not (Test-Path "$src\Demak.exe")) { throw "ไม่เจอ Demak.exe ข้าง ๆ ไฟล์ติดตั้ง ลองแตกไฟล์ zip ใหม่ทั้งหมดก่อน" }
   Write-Host "กำลังติดตั้ง DeskMate ไปที่ $Dir"
   Write-Host "รอสักครู่ (ประมาณ 1 นาที) อย่าเพิ่งปิดหน้าต่างนี้..."
   New-Item -ItemType Directory -Force $Dir | Out-Null
-  $Dir = (Resolve-Path $Dir).Path
+  $Dir = (Resolve-Path -LiteralPath $Dir).Path
+  if ((Test-Path -LiteralPath "$Dir\.git") -or (Test-Path -LiteralPath "$Dir\launcher.py")) {
+    throw "เลือกโฟลเดอร์ติดตั้งอื่น เพื่อไม่ให้ทับต้นฉบับที่ใช้พัฒนา"
+  }
+  if ($Update -and -not (Test-Path -LiteralPath "$src\Demak.exe") -and -not (Test-Path -LiteralPath "$Dir\Demak.exe")) {
+    throw "ชุดอัปเดตเล็กใช้กับแอปที่ติดตั้งอยู่แล้ว กรุณาใช้ Demak.zip เพื่อติดตั้งครั้งแรก"
+  }
+  # หากเปิดแบบพกพาแล้ว ห้ามนำข้อมูลจากชุดนั้นไปทับผู้ใช้ในเครื่องปลายทาง
+  if ($src -ne $Dir) {
+    $extra = Get-ChildItem -LiteralPath $src -Force | Where-Object {
+      $_.Name -like 'demak_*' -or $_.Name -in 'chips','chat_images','backups','models','gemini_cli','antigravity','taem_train.jsonl'
+    }
+    if ($extra) { throw "พบข้อมูลผู้ใช้ในชุดติดตั้ง กรุณาแตก ZIP ในโฟลเดอร์ว่างแล้วติดตั้งจากที่นั่น" }
+  }
   # ปิดตัวเก่าที่เปิดอยู่ในโฟลเดอร์นั้นก่อน ไม่งั้นทับไฟล์ไม่ได้
   Get-Process Demak, Godot*, llama-server -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -like "$Dir\*" } | Stop-Process -Force
+    Where-Object { $_.Path -and $_.Path.StartsWith("$Dir\", [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force
   Start-Sleep 1
 
   if ($src -ne $Dir) {
@@ -62,6 +81,7 @@ try {
     if ($LASTEXITCODE -ge 8) { throw "ก๊อปไฟล์ไม่สำเร็จ (รหัส $LASTEXITCODE) ลองปิด DeskMate แล้วติดตั้งใหม่" }
     if (Test-Path "$src\notes") {
       robocopy "$src\notes" "$Dir\notes" /E /XC /XN /XO /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+      if ($LASTEXITCODE -ge 8) { throw "คัดลอกโฟลเดอร์โน้ตไม่สำเร็จ" }
     }
     # ชุดอัปเดตเล็กไม่มีไฟล์นี้: ก๊อปเฉพาะเมื่อมีต้นทาง (Codex ตรวจ 19 ธ.ค.)
     if ((Test-Path "$src\game_dictionary.txt") -and -not (Test-Path "$Dir\game_dictionary.txt")) { Copy-Item "$src\game_dictionary.txt" $Dir }
@@ -83,11 +103,11 @@ try {
 
   # ลงทะเบียนใน "แอปที่ติดตั้ง" ให้ถอนได้ (คีย์เดียวกับตัวติดตั้ง .exe)
   $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Demak'
-  if ($Update -and ((Get-ItemProperty $key -ErrorAction SilentlyContinue).InstallLocation -ne $Dir)) { $NoRegister = $true }
+  if ($Update -and -not $NoRegister -and ((Get-ItemProperty $key -ErrorAction SilentlyContinue).InstallLocation -ne $Dir)) { $NoRegister = $true }
   if (-not $NoRegister) {
     New-Item $key -Force | Out-Null
     $kb = [int]((Get-ChildItem $Dir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
-    $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = '1.3.10'; Publisher = 'DeskMate'
+    $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = $version; Publisher = 'DeskMate'
                DisplayIcon = $exe; InstallLocation = $Dir
                UninstallString = "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Dir\uninstall.ps1`"" }
     foreach ($k in $vals.Keys) { Set-ItemProperty $key $k $vals[$k] }
@@ -98,6 +118,7 @@ try {
 
   if (-not $NoRun) { Start-Process $exe -WorkingDirectory $Dir }
   if ($Update) { Write-Host "อัปเดตเสร็จแล้ว"; exit 0 }
+  if ($Quiet) { Write-Host "ติดตั้งเสร็จแล้ว"; exit 0 }
   Show-Box "ติดตั้งเสร็จแล้ว!`n`nมีทางลัด `"DeskMate`" บนเดสก์ท็อปและเมนู Start`nโฟลเดอร์ที่แตก zip ไว้ ลบทิ้งได้เลย"
 }
 catch {

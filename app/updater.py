@@ -22,9 +22,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from chip import APP_DIR
+from demak_paths import APP_DIR, CODE_DIR
 
-VERSION = "1.3.10"  # เลขรุ่นของแอปนี้ (เปลี่ยนพร้อม install.ps1 / installer.py ทุกครั้งที่ออกรุ่น)
+VERSION = (CODE_DIR / "VERSION").read_text(encoding="ascii").strip()
 REPO = "omo773/DeskMate"
 API = os.environ.get("DEMAK_UPDATE_API") or f"https://api.github.com/repos/{REPO}/releases/latest"  # ตัวแปรนี้ไว้ทดสอบเท่านั้น
 HEADERS = {"User-Agent": "DeskMate-updater", "Accept": "application/vnd.github+json"}
@@ -53,9 +53,9 @@ def can_update() -> str:
     """ว่าง = อัปเดตได้ · ไม่ว่าง = เหตุผล (ภาษาไทย)"""
     if os.environ.get("DEMAK_UPDATE_DIR"):
         return ""
-    if (APP_DIR / ".git").exists():
+    if (APP_DIR / ".git").exists() or (APP_DIR / "launcher.py").exists():
         return "นี่คือโฟลเดอร์เขียนโค้ด อัปเดตด้วย git แทน"
-    if not (APP_DIR / "app" / "demak_app.py").is_file() or not (APP_DIR / "Demak.exe").is_file():
+    if not all((APP_DIR / name).is_file() for name in ("app/demak_app.py", "app/install.ps1", "Demak.exe")):
         return "อัปเดตอัตโนมัติใช้ได้กับแอปที่ติดตั้งแล้วเท่านั้น"
     return ""
 

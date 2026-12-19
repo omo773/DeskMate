@@ -5,12 +5,11 @@
 """
 
 import json
-import sys
 import time
 from datetime import datetime
-from pathlib import Path
 
-APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+from demak_paths import APP_DIR
+
 FILE = APP_DIR / "demak_feedback.json"
 KEEP = 200  # เก็บคะแนนล่าสุดกี่อัน
 SHOW_BAD = 6  # ให้เดแม็กอ่านตัวอย่างที่ไม่ชอบกี่อัน

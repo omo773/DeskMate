@@ -1,6 +1,6 @@
 """เดแม็ก — ผู้ช่วย AI ส่วนตัว รันบนเครื่องด้วย Ollama (ฟรี ไม่ต้องใช้อินเทอร์เน็ต)
 
-วิธีใช้:  python demak.py
+วิธีใช้:  python app/demak.py
 สมองที่ 2:
   พิมพ์ "จำไว้ว่า ..." เพื่อจดโน้ต  แล้วถามทีหลังได้เลย เดแม็กจะค้นให้เอง
   วางไฟล์ .txt / .md (เช่น สรุปบทเรียน) ไว้ในโฟลเดอร์ notes ข้าง ๆ โปรแกรม
@@ -16,7 +16,6 @@ import re
 import sys
 import time
 from datetime import datetime
-from pathlib import Path
 
 import ollama
 
@@ -27,11 +26,10 @@ import feedback
 import skills
 import websearch
 from brain import Brain
+from demak_paths import APP_DIR
 
 MODEL = "qwen3.5:4b"
 NAME = chip.name()  # ชื่อมาจากชิปหลัก (demak_chip.txt)
-# ถ้ารันเป็นแอป (.exe) ให้เก็บความจำไว้ข้าง ๆ ไฟล์ .exe ไม่งั้นเก็บข้างไฟล์ .py
-APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 MEMORY_FILE = APP_DIR / "demak_memory.json"
 MAX_TURNS = 20  # จำข้อความล่าสุดกี่คู่ (กันเครื่องช้าเมื่อคุยยาว)
 OPTIONS = {"num_ctx": 8192}  # ขนาด "หน้าต่างความจำ" ของโมเดล พอให้อ่านผลค้นเน็ตได้ครบ

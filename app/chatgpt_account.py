@@ -4,11 +4,11 @@ import os
 import shutil
 import subprocess
 import threading
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-HELPER = ROOT / "chatgpt_login" / "runtime.mjs"
-NODE = ROOT / "chatgpt_login" / "node.exe"
+from demak_paths import LOGIN_DIR
+
+HELPER = LOGIN_DIR / "runtime.mjs"
+NODE = LOGIN_DIR / "node.exe"
 _lock = threading.Lock()
 _login_thread = None
 _login_error = ""

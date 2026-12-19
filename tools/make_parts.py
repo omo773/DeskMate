@@ -1,7 +1,7 @@
 """สร้างชิ้นส่วนร่างเดแม็กแบบชั่วคราว (pet/parts/*.png) ไว้ให้เห็นระบบร่างขยับได้ก่อน
 เจ้าของจะวาดของจริงเองใน Aseprite แล้ววางทับไฟล์ชื่อเดิม  (รันซ้ำ = เขียนทับด้วยตัวชั่วคราว ระวัง!)
-    python make_parts.py          สร้างเฉพาะไฟล์ที่ยังไม่มี
-    python make_parts.py --force  เขียนทับทุกไฟล์
+    python tools/make_parts.py          สร้างเฉพาะไฟล์ที่ยังไม่มี
+    python tools/make_parts.py --force  เขียนทับทุกไฟล์
 """
 
 import sys
@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 W, H = 40, 44
-OUT = Path(__file__).resolve().parent / "pet" / "parts"
+OUT = Path(__file__).resolve().parents[1] / "pet" / "parts"
 DARK, OUTL, HEAD, HEAD_HI = (15, 17, 21, 255), (27, 30, 46, 255), (124, 156, 255, 255), (190, 205, 255, 255)
 BODY, BODY_DK, BODY_HI = (160, 128, 255, 255), (128, 98, 222, 255), (196, 176, 255, 255)
 CYAN, CYAN_DK, WHITE = (127, 240, 255, 255), (60, 150, 175, 255), (240, 252, 255, 255)

@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from demak import APP_DIR
+from demak_paths import APP_DIR, CODE_DIR
 
 PET_DIR = APP_DIR / "pet"
 PID_FILE = PET_DIR / ".pid"  # ตัวเดิน Python เขียนเลขโปรเซสของตัวเองไว้ที่นี่
@@ -102,7 +102,7 @@ def start() -> None:
     if getattr(sys, "frozen", False):  # Demak.exe --pet
         cmd = [sys.executable, "--pet"]
     else:
-        cmd = [sys.executable, str(APP_DIR / "pet.py")]
+        cmd = [sys.executable, str(CODE_DIR / "pet.py")]
     subprocess.Popen(cmd, cwd=APP_DIR, env=fresh_env(), creationflags=subprocess.CREATE_NO_WINDOW)
 
 

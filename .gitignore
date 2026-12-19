@@ -32,6 +32,7 @@ models/
 engine/
 chatgpt_login/node.exe
 engine_gpu/
+godot_engine/
 
 # ---------- ไฟล์ที่สร้างขึ้นใหม่ได้ทุกครั้ง ----------
 # แอปที่สร้างด้วย build_app.ps1 และชุดแจกจาก make_release.ps1
@@ -42,6 +43,14 @@ build/
 release/
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+/.siwc-inspect/
+/.release-check*/
+/.release-test/
+/.node-shasums.txt
+/.verify-account.py
+/pet/.pid
 
 # Live2D: ปลั๊กอิน (โหลดมาจาก GitHub) ตัวเครื่องยนต์ Live2D และโมเดล ห้ามแจกต่อ
 godot/addons/gd_cubism/

@@ -1,5 +1,5 @@
 extends Node2D
-## ร่างแต้ม 8 ท่า (Codex วาดใน drafts/taem-poses.html, Claude ตัดเป็นชั้นด้วย make_taem_poses.py 18 ธ.ค.)
+## ร่างแต้ม 8 ท่า (Codex วาดใน drafts/taem-poses.html, Claude ตัดเป็นชั้นด้วย tools/make_taem_poses.py 18 ธ.ค.)
 ## แต่ละอารมณ์เป็น "ท่า" ของตัวเอง (ท่ามือ เอียงหัว ของประกอบ) วางซ้อน 4 ชั้นจากหลังไปหน้า:
 ##   under (ตัว หัว ตาขาว) → pupils (ตาดำ เลือกรูปตามทิศที่มองเมาส์) → over (เปลือกตา คิ้ว แว่น ผม แขน) → mouth
 ## ใช้ร่วมกับ main.gd แบบเดียวกับ rig.gd: setup / tick / set_emotion / emotion / icon_image

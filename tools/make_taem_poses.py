@@ -1,6 +1,6 @@
 """ตัดแต้ม 8 ท่า (drafts/taem-poses.html ของ Codex) เป็นรูปชั้น ๆ ให้ร่าง Godot (godot/pose_rig.gd) ใช้
 
-ใช้: python make_taem_poses.py            (ผลลัพธ์อยู่ใน pet/taem)
+ใช้: python tools/make_taem_poses.py            (ผลลัพธ์อยู่ใน pet/taem)
 วาดทุกชั้นลงหน้าเดียวเป็นตาราง แล้วให้ Edge ถ่ายรูปครั้งเดียว แล้วตัดเป็นชิ้น
 ชั้นของแต่ละท่า: under (ตัว หัว ตาขาว) · pupils_X_Y (ตาดำ มองไปทาง X,Y = -1/0/1) · over (เปลือกตา คิ้ว แว่น ผมหน้า แขน)
 under_blink / over_blink (ตอนกะพริบ) · mouth / mouth_half / mouth_open (ปากปกติ / พูดเบา / พูดดัง)
@@ -8,7 +8,7 @@ under_blink / over_blink (ตอนกะพริบ) · mouth / mouth_half / m
 import json, pathlib, re, subprocess, sys, tempfile
 from PIL import Image
 
-APP = pathlib.Path(__file__).resolve().parent
+APP = pathlib.Path(__file__).resolve().parents[1]
 SRC = APP / "drafts" / "taem-poses.html"
 OUT = APP / "pet" / "taem"
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"

@@ -1,6 +1,6 @@
 """เดแม็กตัวเดิน — เดินเล่นบนหน้าจอ คุยด้วยได้ ใช้สมองและความจำเดียวกับแอปเดแม็ก
 
-วิธีใช้:  python pet.py   (หรือ Demak.exe --pet)
+วิธีใช้:  python app/pet.py   (หรือ Demak.exe --pet)
   คลิกที่ตัว        = คุยกับเดแม็ก
   ลากตัว            = ยกไปวางที่อื่น (ปล่อยแล้วมันจะตกลงพื้น)
   คลิกขวาที่ตัว     = เมนู
@@ -26,6 +26,7 @@ except Exception:
     pass
 
 from demak import APP_DIR, NAME, REPLACE, chat_stream, load_history, load_settings
+from demak_paths import CODE_DIR
 from petctl import MUTEX_NAME, PET_DIR, PID_FILE, fresh_env
 
 KEY = "#ff00fe"  # สีนี้จะโปร่งใส (ห้ามใช้สีนี้ในตัวเดแม็ก)
@@ -304,7 +305,7 @@ class Pet:
         if getattr(sys, "frozen", False):  # เป็น Demak.exe อยู่แล้ว เปิดตัวเองแบบหน้าต่างแชท
             subprocess.Popen([sys.executable], cwd=APP_DIR, env=fresh_env())
         else:
-            subprocess.Popen([sys.executable, str(APP_DIR / "demak_app.py")], cwd=APP_DIR)
+            subprocess.Popen([sys.executable, str(CODE_DIR / "demak_app.py")], cwd=APP_DIR)
 
     def speak(self, text: str):
         """พูดคำตอบออกเสียง (ถ้าเปิดเสียงไว้ด้วยปุ่ม 🔊 ในแอป) ขยับปากระหว่างพูด"""
