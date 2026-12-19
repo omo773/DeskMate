@@ -63,7 +63,8 @@ try {
     if (Test-Path "$src\notes") {
       robocopy "$src\notes" "$Dir\notes" /E /XC /XN /XO /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     }
-    if (-not (Test-Path "$Dir\game_dictionary.txt")) { Copy-Item "$src\game_dictionary.txt" $Dir }
+    # ชุดอัปเดตเล็กไม่มีไฟล์นี้: ก๊อปเฉพาะเมื่อมีต้นทาง (Codex ตรวจ 19 ธ.ค.)
+    if ((Test-Path "$src\game_dictionary.txt") -and -not (Test-Path "$Dir\game_dictionary.txt")) { Copy-Item "$src\game_dictionary.txt" $Dir }
   }
   # ไฟล์ที่โหลดจากเน็ตติดป้าย "มาจากอินเทอร์เน็ต" Windows จะเตือนทุกครั้งที่เปิด: ปลดป้ายให้
   Get-ChildItem $Dir -Recurse -File -Include *.exe, *.dll, *.ps1, *.py, *.html |
@@ -86,7 +87,7 @@ try {
   if (-not $NoRegister) {
     New-Item $key -Force | Out-Null
     $kb = [int]((Get-ChildItem $Dir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
-    $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = '1.3.6'; Publisher = 'DeskMate'
+    $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = '1.3.7'; Publisher = 'DeskMate'
                DisplayIcon = $exe; InstallLocation = $Dir
                UninstallString = "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Dir\uninstall.ps1`"" }
     foreach ($k in $vals.Keys) { Set-ItemProperty $key $k $vals[$k] }

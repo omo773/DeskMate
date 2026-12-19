@@ -220,7 +220,7 @@ def list_brains() -> list[dict]:
     if ready("codex"):
         for model, name, note in CODEX_MODELS:
             out.append({"id": f"codex:{model}", "label": name, "kind": "cloud", "note": note})
-    if ready("geminicli"):
+    if ready("geminicli") and not gemini_login.CLOSED:  # Google ปิดแบบล็อกอินฟรีแล้ว (19 ธ.ค., ดู gemini_login.CLOSED)
         for model, name, note in GEMINI_CLI_MODELS:
             out.append({"id": f"geminicli:{model}", "label": name, "kind": "gemini", "note": note})
     # Claude แบบคีย์ API: โผล่เมื่อใส่กุญแจแล้ว (19 ธ.ค.) หรือกำลังเลือกใช้อยู่
@@ -486,6 +486,8 @@ def _geminicli(system, history, model="flash", images=None):
         if got and not err:  # ตอบแล้วแต่ไม่มีบรรทัดสรุปผล (โปรแกรมถูกปิดกลางทาง/เกินเวลา)
             err = "คำตอบขาดกลางทาง (ช้าเกินไปหรือเน็ตหลุด)"
         low = (err + " " + stderr).lower()
+    if "no longer supported" in low or "antigravity" in low:
+        raise BrainError("Google ปิดการใช้ Gemini ฟรีด้วยบัญชีส่วนตัวแบบนี้แล้ว: ไปที่ปุ่มสมอง → Gemini → ใส่กุญแจ API (มีแบบฟรี) แทน")
     if "quota" in low or "429" in low or "exhausted" in low:
         raise BrainError("โควตาฟรีของ Gemini วันนี้หมดแล้ว พรุ่งนี้ใช้ได้ใหม่ หรือสลับไปใช้สมองอื่นก่อน")
     if "auth" in low or "login" in low or "credential" in low or "401" in low:

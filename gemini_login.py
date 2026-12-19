@@ -60,8 +60,14 @@ def env() -> dict:
             "GEMINI_CLI_NO_RELAUNCH": "true"}
 
 
+# 19 ธ.ค. 2026: Google ตอบ "This client is no longer supported for Gemini Code Assist for individuals ... migrate to
+# Antigravity" — ปิดการใช้ฟรีด้วยบัญชีส่วนตัวผ่าน Gemini CLI ฝั่งเซิร์ฟเวอร์ (รุ่นล่าสุด 0.74.1 ก็โดน) → ซ่อนปุ่มล็อกอิน
+# ซ่อนสมอง geminicli ให้ไปใช้กุญแจ API (ยังมีแบบฟรี) แทน · ถ้า Google เปิดกลับมา เปลี่ยนเป็น False แล้วลองใหม่
+CLOSED = True
+
+
 def info() -> dict:
-    return {"installed": installed(), "logged_in": logged_in(), **status}
+    return {"installed": installed(), "logged_in": logged_in(), "closed": CLOSED, **status}
 
 
 def _install() -> None:

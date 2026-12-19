@@ -174,6 +174,13 @@ async function renderGemLogin() {
   let st = {};
   try { st = await fetch("/geminicli/status").then(r => r.json()); } catch { return; }
   const busy = st.state === "installing" || st.state === "login";
+  if (st.closed) {  // Google ปิดแบบล็อกอินฟรีแล้ว (19 ธ.ค. 2026) → ชี้ไปกุญแจ API ข้างล่าง
+    box.innerHTML = `
+      <b>ล็อกอินบัญชี Google ใช้ไม่ได้แล้ว</b>
+      <p class="muted">Google ปิดการใช้ Gemini ฟรีด้วยบัญชีส่วนตัวแบบนี้แล้ว (ธ.ค. 2026) · ใช้กุญแจ API ข้างล่างแทน มีแบบฟรีให้ใช้</p>
+      ${st.logged_in ? `<div class="brain-actions"><button type="button" class="ghost" data-gem="logout">ลบข้อมูลล็อกอินเก่า</button></div>` : ""}`;
+    return;
+  }
   box.innerHTML = `
     <b>ใช้ Gemini ฟรีด้วยบัญชี Google</b>
     <p class="muted">${st.on && st.logged_in ? "เชื่อมแล้ว ใช้อยู่ ✓"

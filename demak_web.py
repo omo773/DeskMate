@@ -683,8 +683,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 th = gametrans.scope_translate(line["en"]).get("text") or "(ไม่เจอข้อความที่แปลได้)"
-            except Exception as e:
-                th = f"แปลไม่สำเร็จ: {type(e).__name__}"
+            except Exception as e:  # ไม่บันทึกข้อความผิดพลาดเป็นคำแปล → ปุ่มแปลยังอยู่ กดใหม่ได้ (Codex ตรวจ 19 ธ.ค.)
+                self._json({"th": f"แปลไม่สำเร็จ ลองกดแปลใหม่ ({type(e).__name__})", "error": True})
+                return
             with scope_lock:
                 lines = scope_lines()
                 for l in lines:

@@ -173,7 +173,9 @@ document.getElementById("scopeList").addEventListener("click", async e => {
     e.target.disabled = true;
     e.target.textContent = "กำลังแปล…";
     try {
-      const th = (await post("/scope/th", { id })).th;
+      const r = await post("/scope/th", { id });
+      if (r.error) { e.target.disabled = false; e.target.textContent = "แปลอีกครั้ง"; e.target.title = r.th; return; }
+      const th = r.th;
       if (line.isConnected) e.target.parentElement.textContent = th;
       else loadScopeLines();
     } catch { e.target.disabled = false; e.target.textContent = "แปลอีกครั้ง"; }

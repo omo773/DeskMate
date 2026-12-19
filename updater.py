@@ -24,7 +24,7 @@ from pathlib import Path
 
 from chip import APP_DIR
 
-VERSION = "1.3.6"  # เลขรุ่นของแอปนี้ (เปลี่ยนพร้อม install.ps1 / installer.py ทุกครั้งที่ออกรุ่น)
+VERSION = "1.3.7"  # เลขรุ่นของแอปนี้ (เปลี่ยนพร้อม install.ps1 / installer.py ทุกครั้งที่ออกรุ่น)
 REPO = "omo773/DeskMate"
 API = os.environ.get("DEMAK_UPDATE_API") or f"https://api.github.com/repos/{REPO}/releases/latest"  # ตัวแปรนี้ไว้ทดสอบเท่านั้น
 HEADERS = {"User-Agent": "DeskMate-updater", "Accept": "application/vnd.github+json"}
@@ -119,7 +119,8 @@ def start() -> str:
     with _lock:
         if status.get("state") in ("downloading", "installing"):
             return ""
-        if status.get("state") != "available":
+        # "error" + มีข้อมูลรุ่นใหม่ = ปุ่ม "ลองอีกครั้ง" (Codex ตรวจ 19 ธ.ค.)
+        if status.get("state") not in ("available", "error") or not status.get("info"):
             return "ยังไม่มีรุ่นใหม่ให้อัปเดต"
         info = status["info"]
         status.update(state="downloading", got=0, total=info["file"].get("size", 0), msg="")
