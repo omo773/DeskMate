@@ -174,7 +174,7 @@ document.getElementById("trainDraft").addEventListener("click", async () => {
   const user = trainUser.value.trim();
   if (!user) { trainStatus.textContent = "พิมพ์ข้อ 1 ก่อนนะ"; return; }
   const btn = document.getElementById("trainDraft"); btn.disabled = true;
-  trainStatus.textContent = "สมองในเครื่องกำลังคิด… (ไม่ใช้ Claude/ChatGPT)";
+  trainStatus.textContent = "สมองในเครื่องกำลังคิด… (ไม่ใช้ Claude Code หรือ Codex)";
   try {
     const r = await fetch("/train/drafts", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ user }) }).then(r => r.json());

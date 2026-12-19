@@ -18,6 +18,7 @@ import ollama
 
 import brains
 import chatgpt_account
+import antigravity
 import gemini_login
 import saver
 import chip
@@ -473,6 +474,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json(chatgpt_account.status())
         elif self.path == "/saver":  # 💰 ประหยัดสุด (Codex, 1.3.5)
             self._json(saver.get_status())
+        elif self.path == "/antigravity/status":  # 🚀 1.3.9 Antigravity บัญชี Google (+ บอกว่ามีล็อกอิน Gemini เก่าค้างไหม)
+            self._json({**antigravity.info(), **brains.link_info("antigravity"),
+                        "old_gemini": gemini_login.logged_in()})
         elif self.path == "/geminicli/status":  # 1.3.5 Gemini บัญชี Google
             self._json({**gemini_login.info(), **brains.link_info("geminicli")})
         elif self.path == "/chatgpt/models":
@@ -499,7 +503,7 @@ class Handler(BaseHTTPRequestHandler):
                 "keys": brains.keys(),  # ค่ายไหนใส่กุญแจแล้ว {"claude": bool, "gemini": bool}
                 "translate_brain": gametrans.brain(),
                 "pulling": brains.pulling,
-                "links": {k: brains.link_info(k) for k in ("claudecode", "codex", "geminicli")},
+                "links": {k: brains.link_info(k) for k in ("claudecode", "codex", "geminicli", "antigravity")},
             })
         elif self.path == "/chip":
             self._json({"text": chip.read_text(), "name": chip.name(), "sees": chip.persona(),
@@ -518,12 +522,22 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(length) or b"{}")
 
-        if self.path in ("/geminicli/login", "/geminicli/logout", "/saver", "/brains/link"):
+        if self.path in ("/geminicli/login", "/geminicli/logout", "/antigravity/login", "/antigravity/logout",
+                         "/saver", "/brains/link"):
             # เปิดเบราว์เซอร์/ลบข้อมูลล็อกอิน/เปลี่ยนสมอง: รับเฉพาะจากหน้าแอปเอง (กันเว็บอื่นแอบสั่ง · Codex รีวิว 1.3.5)
             if self.headers.get("Origin", "") != f"http://127.0.0.1:{self.server.server_port}" \
                     or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
                 self._json({"ok": False}, 403)
                 return
+        if self.path in ("/antigravity/login", "/antigravity/logout"):
+            msg = ""
+            if self.path == "/antigravity/login":
+                antigravity.start_login()
+            else:
+                msg = antigravity.logout()
+                brains.set_link("antigravity", False)
+            self._json({"ok": not msg, "msg": msg, **antigravity.info()})
+            return
         if self.path in ("/geminicli/login", "/geminicli/logout"):
             msg = ""
             if self.path == "/geminicli/login":
@@ -599,7 +613,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if self.path == "/brains/link":
             kind = str(data.get("kind", ""))
-            if kind not in ("claudecode", "codex", "geminicli"):
+            if kind not in ("claudecode", "codex", "geminicli", "antigravity"):
                 self._json({"ok": False, "msg": "ไม่รู้จักสมองนี้"}, 400)
                 return
             msg = brains.set_link(kind, bool(data.get("on")))

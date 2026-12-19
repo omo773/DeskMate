@@ -12,9 +12,9 @@ let lastBrain;
 function setupKeyBox(box, name, url) {
   const provider = box.dataset.key;
   box.innerHTML = `
-    <p class="muted"><a href="${url}" target="_blank" rel="noopener noreferrer">สร้างกุญแจ ${name}</a> แล้วคัดลอกมาวางที่นี่ เก็บไว้ในเครื่องนี้เท่านั้น อย่าส่งให้ใคร</p>
+    <p class="muted"><a href="${url}" target="_blank" rel="noopener noreferrer">สร้างกุญแจ ${name} API</a> แล้วคัดลอกมาวางที่นี่ เก็บไว้ในเครื่องนี้เท่านั้น อย่าส่งให้ใคร</p>
     <div class="addnote">
-      <input type="password" aria-label="กุญแจ API ของ ${name}" placeholder="วางกุญแจ API" autocomplete="off" spellcheck="false">
+      <input type="password" aria-label="กุญแจ ${name} API" placeholder="วางกุญแจ API" autocomplete="off" spellcheck="false">
       <button type="button">บันทึก</button>
     </div>
     <div class="brain-actions"><small role="status" class="muted"></small>
@@ -24,7 +24,7 @@ function setupKeyBox(box, name, url) {
   const [save, remove] = box.querySelectorAll("button");
   const status = box.querySelector("[role=status]");
   async function update(del) {
-    if (del && !confirm(`ลบกุญแจ ${name} ออกจากเครื่องนี้ไหม?`)) return;
+    if (del && !confirm(`ลบกุญแจ ${name} API ออกจากเครื่องนี้ไหม?`)) return;
     const key = del ? "" : input.value.trim();
     if (!del && !key) {
       status.textContent = "วางกุญแจก่อนกดบันทึก";
@@ -89,9 +89,9 @@ async function loadBrains() {
     const ready = account.status === "connected" && account.sharing;
     document.getElementById("chatgptLogin").hidden = ready || account.status === "connecting" || account.status === "unavailable";
     document.getElementById("chatgptLogout").hidden = account.status !== "connected";
-    document.getElementById("chatgptStatus").textContent = ready ? "เชื่อมบัญชีแล้ว" + (account.name ? " · " + account.name : "") + " · ใช้แพ็กเกจ ChatGPT"
+    document.getElementById("chatgptStatus").textContent = ready ? "เชื่อมบัญชีแล้ว" + (account.name ? " · " + account.name : "") + " · ใช้แพ็กเกจของบัญชี ChatGPT"
       : account.status === "connecting" ? "กำลังรอลงชื่อเข้าใช้ในเบราว์เซอร์…"
-      : account.status === "unavailable" ? "ตัวเชื่อม ChatGPT ยังไม่พร้อม"
+      : account.status === "unavailable" ? "ยังเชื่อมบัญชี ChatGPT เพื่อใช้ Codex ไม่ได้"
       : account.error ? "เชื่อมไม่สำเร็จ ลองลงชื่อเข้าใช้อีกครั้ง"
       : account.status === "connected" ? "ลงชื่อเข้าใช้แล้ว แต่ยังไม่ได้อนุญาตใช้แพ็กเกจ"
       : "ลงชื่อเข้าใช้และอนุญาตใช้แพ็กเกจก่อนเลือกสมอง";
@@ -99,7 +99,7 @@ async function loadBrains() {
       const response = await fetch("/chatgpt/models");
       if (response.ok) {
         const models = await response.json();
-        d.brains.push(...models.map(m => ({id: "chatgpt:" + m.slug, label: m.displayName + " (บัญชีที่เชื่อม)", kind: "cloud", group: "chatgpt", note: "ใช้แพ็กเกจ ChatGPT · ข้อความ"})));
+        d.brains.push(...models.map(m => ({id: "chatgpt:" + m.slug, label: m.displayName + " (บัญชีที่เชื่อม)", kind: "cloud", group: "chatgpt", note: "ใช้แพ็กเกจของบัญชี ChatGPT · ข้อความ"})));
       } else {
         document.getElementById("chatgptStatus").textContent = "เชื่อมบัญชีแล้ว แต่โหลดรายชื่อสมองไม่ได้ ลองใหม่อีกครั้ง";
       }
@@ -166,31 +166,26 @@ async function loadBrains() {
   document.getElementById("pullStatus").textContent = p;
   return d;
 }
-// 🔑 1.3.5 Gemini ด้วยบัญชี Google (ฟรี ไม่ต้องใช้กุญแจ) — ดู gemini_login.py
+// 🚀 1.3.9 Antigravity ด้วยบัญชี Google (ฟรี มีโควตารายสัปดาห์) — ดู antigravity.py
+//   (1.3.5 เคยใช้ Gemini CLI แต่ Google ปิดสำหรับบัญชีส่วนตัวแล้ว: ถ้ายังมีล็อกอินเก่าค้าง มีปุ่มลบให้)
 let gemPoll = 0;
 async function renderGemLogin() {
   const box = document.getElementById("gemLogin");
   if (!box) return;
   let st = {};
-  try { st = await fetch("/geminicli/status").then(r => r.json()); } catch { return; }
+  try { st = await fetch("/antigravity/status").then(r => r.json()); } catch { return; }
   const busy = st.state === "installing" || st.state === "login";
-  if (st.closed) {  // Google ปิดแบบล็อกอินฟรีแล้ว (19 ธ.ค. 2026) → ชี้ไปกุญแจ API ข้างล่าง
-    box.innerHTML = `
-      <b>ล็อกอินบัญชี Google ใช้ไม่ได้แล้ว</b>
-      <p class="muted">Google ปิดการใช้ Gemini ฟรีด้วยบัญชีส่วนตัวแบบนี้แล้ว (ธ.ค. 2026) · ใช้กุญแจ API ข้างล่างแทน มีแบบฟรีให้ใช้</p>
-      ${st.logged_in ? `<div class="brain-actions"><button type="button" class="ghost" data-gem="logout">ลบข้อมูลล็อกอินเก่า</button></div>` : ""}`;
-    return;
-  }
   box.innerHTML = `
-    <b>ใช้ Gemini ฟรีด้วยบัญชี Google</b>
+    <b>ใช้ Antigravity ฟรีด้วยบัญชี Google</b>
     <p class="muted">${st.on && st.logged_in ? "เชื่อมแล้ว ใช้อยู่ ✓"
       : st.logged_in ? "ล็อกอินแล้ว กดใช้ได้เลย"
-      : "ไม่ต้องใช้กุญแจ ล็อกอิน Gmail ส่วนตัวก็ใช้ได้ (มีโควตาฟรีต่อวัน) · บัญชีบริษัท/โรงเรียนใช้แบบฟรีไม่ได้"}</p>
+      : "ไม่ต้องใช้กุญแจ ล็อกอิน Gmail ส่วนตัวก็ใช้ได้ (ฟรี มีโควตารายสัปดาห์) · ครั้งแรกแอปจะโหลดตัวเชื่อมของ Google ให้ (~330 MB รอสักครู่)"}</p>
     <div class="brain-actions">
       ${st.logged_in
         ? `<button type="button" class="${st.on ? "ghost" : "solid"}" data-gem="${st.on ? "off" : "on"}">${st.on ? "เลิกใช้" : "ใช้"}</button>
            <button type="button" class="ghost" data-gem="logout">ออกจากบัญชี</button>`
         : `<button type="button" class="solid" data-gem="login" ${busy ? "disabled" : ""}>${busy ? "กำลังเชื่อม…" : "เชื่อมบัญชี Google"}</button>`}
+      ${st.old_gemini ? `<button type="button" class="ghost" data-gem="oldout">ลบล็อกอิน Gemini เก่า</button>` : ""}
     </div>
     <small class="muted" role="status"></small>`;
   box.querySelector("[role=status]").textContent = st.msg || "";
@@ -202,14 +197,18 @@ document.getElementById("gemLogin")?.addEventListener("click", async e => {
   if (!b) return;
   e.stopPropagation();
   const act = b.dataset.gem;
-  if (act === "login") { b.disabled = true; b.textContent = "กำลังเชื่อม…"; await post("/geminicli/login", {}); }
+  if (act === "login") { b.disabled = true; b.textContent = "กำลังเชื่อม…"; await post("/antigravity/login", {}); }
   else if (act === "logout") {
-    if (!confirm("ออกจากบัญชี Google ใน DeskMate ไหม?")) return;
+    if (!confirm("ออกจากบัญชี Google ของ Antigravity ไหม?")) return;
+    const r = await post("/antigravity/logout", {});
+    if (r.msg) alert(r.msg);
+  }
+  else if (act === "oldout") {
     const r = await post("/geminicli/logout", {});
     if (r.msg) alert(r.msg);
   }
   else {
-    const r = await post("/brains/link", { kind: "geminicli", on: act === "on" });
+    const r = await post("/brains/link", { kind: "antigravity", on: act === "on" });
     if (r.msg) alert(r.msg);
   }
   loadBrains();
@@ -365,7 +364,7 @@ async function checkEngine(start) {
     const low = s.ram_gb && s.ram_gb < 8;
     const ram = document.getElementById("engineRam");
     ram.textContent = s.ram_gb ? (low
-      ? `เครื่องนี้มีแรม ${s.ram_gb} GB น้อยเกินไปสำหรับสมองในตัว (ควรมี 8 GB ขึ้นไป) แนะนำใช้ Claude / ChatGPT / Gemini แทน`
+      ? `เครื่องนี้มีแรม ${s.ram_gb} GB น้อยเกินไปสำหรับสมองในตัว (ควรมี 8 GB ขึ้นไป) แนะนำใช้ Claude Code / Codex / Antigravity แทน`
       : `เครื่องนี้มีแรม ${s.ram_gb} GB พอใช้สมองในตัวได้`) : "";
     ram.style.color = low ? "var(--danger, #ff8a80)" : "";
     clearInterval(engineTimer); engineTimer = null;

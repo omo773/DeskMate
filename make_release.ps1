@@ -122,7 +122,7 @@ DeskMate — ผู้ช่วย AI ส่วนตัว "แต้ม" (แ�
 $personal = "demak_chip*", "chips", "demak_memory*", "demak_notes*", "demak_settings*", "demak_feedback*",
             "demak_secrets*", "chat_images", "taem_train*", "demak_port*", "place.cfg", ".pid", "*.zip", "avatar.*", "background.*", "สี.txt", "สรุป*", "*.gguf", "*.part",
             "*Cubism*", "*.moc3", "*.model3.json", "demak_log*",
-            "demak_*.json", "demak_*.tmp", "oauth_creds.json", "google_accounts.json", "gemini-credentials*"  # ข้อมูลผู้ใช้ทุกอย่างของแอปชื่อ demak_*.json (สโคป มิเตอร์โทเคน คำแปลที่จำไว้ ฯลฯ) — ชุดแจกไม่มีสักไฟล์  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
+            "demak_*.json", "demak_*.tmp", "oauth_creds.json", "google_accounts.json", "gemini-credentials*", "agy.exe"  # ข้อมูลผู้ใช้ทุกอย่างของแอปชื่อ demak_*.json (สโคป มิเตอร์โทเคน คำแปลที่จำไว้ ฯลฯ) — ชุดแจกไม่มีสักไฟล์  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
 $leak = Get-ChildItem $out -Recurse -Force -Include $personal |
   Where-Object { $_.FullName -notlike "*\pet\taem\avatar.png" }  # รูปหน้าแต้ม ไม่ใช่รูปส่วนตัว
 if ($leak) { Write-Host "หยุด: มีไฟล์ส่วนตัวหลุดเข้าไป:"; $leak.FullName; exit 1 }

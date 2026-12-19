@@ -101,11 +101,13 @@ def label(brain_id: str) -> str:
     if kind == "claudecode":
         return next((l for m, l, _ in CLAUDE_CODE_MODELS if m == name), name)
     if kind == "codex":
-        return next((l for m, l, _ in CODEX_MODELS if m == name), "ChatGPT (แพ็กเกจรายเดือน)")
+        return next((l for m, l, _ in CODEX_MODELS if m == name), "Codex")
     if kind == "chatgpt":
         return "ChatGPT " + name + " (บัญชีที่เชื่อม)"
     if kind == "geminicli":
         return next((l for m, l, _ in GEMINI_CLI_MODELS if m == name), "Gemini (บัญชี Google)")
+    if kind == "antigravity":
+        return next((l for m, l, _ in ANTIGRAVITY_MODELS if m == name), "Antigravity")
     return name
 
 
@@ -127,15 +129,19 @@ def _login_file(kind: str):
 
 
 def link_info(kind: str) -> dict:
-    if kind == "geminicli":  # 1.3.5: Gemini บัญชี Google (gemini_login.py)
+    if kind == "geminicli":  # 1.3.5: Gemini บัญชี Google (gemini_login.py) — Google ปิดแล้ว
         import gemini_login
         installed, logged = gemini_login.installed(), gemini_login.logged_in()
+    elif kind == "antigravity":  # 🚀 1.3.9: Antigravity ด้วยบัญชี Google (antigravity.py)
+        import antigravity
+        installed = antigravity.installed()
+        logged = installed and antigravity.logged_in()
     else:
         installed = bool(claude_code_exe() if kind == "claudecode" else codex_exe())
         logged = installed and _login_file(kind).is_file()
     s = _read(SETTINGS_FILE)
     on = s.get("linked", {}).get(kind)
-    if on is None and kind == "geminicli":  # ล็อกอินผ่านปุ่มในแอปแล้ว = อยากใช้
+    if on is None and kind in ("geminicli", "antigravity"):  # ล็อกอินผ่านปุ่มในแอปแล้ว = อยากใช้
         on = logged
     if on is None:  # ยังไม่เคยกด: ถ้ากำลังใช้สมองนี้อยู่ ถือว่าเปิดไว้แล้ว (กันสมองหายกลางคัน)
         on = s.get("brain", "").startswith(kind + ":")
@@ -149,7 +155,7 @@ def ready(kind: str) -> bool:
 
 def set_link(kind: str, on: bool) -> str:
     """เปิด/ปิดสมองแพ็กเกจรายเดือน คืนข้อความบอกผู้ใช้ถ้าเปิดไม่ได้ ("" = สำเร็จ)"""
-    app = {"claudecode": "Claude Code", "geminicli": "Gemini"}.get(kind, "Codex")
+    app = {"claudecode": "Claude Code", "geminicli": "Gemini", "antigravity": "Antigravity"}.get(kind, "Codex")
     if on:
         i = link_info(kind)
         if not i["installed"]:
@@ -171,7 +177,7 @@ def set_link(kind: str, on: bool) -> str:
 # สมองในตัวช้าเกินไป: ใช้ได้แค่ 🎮 แปลเกม · เปลี่ยนเป็น Claude / ChatGPT แล้วสกิลอื่นเด้งมาเอง
 # งานดูจอ (👁️ อ่านจอ / 🖱️ ให้ช่วยทำบนจอ) ต้องเป็นสมองที่ดูรูปได้: Claude แพ็กเกจ, Codex, Claude API
 # (ChatGPT แบบเชื่อมบัญชีในแอปยังรับรูปไม่ได้ เลยได้แค่ ค้นเน็ต/โหมดครู)
-EYES_NEED = "ต้องใช้สมอง Claude หรือ ChatGPT (Codex) ก่อน สมองในตัวช้าเกินไปสำหรับงานดูจอ เปลี่ยนสมองที่ปุ่ม 🧩"
+EYES_NEED = "ต้องใช้สมอง Claude Code หรือ Codex ก่อน สมองในตัวช้าเกินไปสำหรับงานดูจอ เปลี่ยนสมองที่ปุ่ม 🧩"
 
 
 def smart(brain_id: str | None = None) -> bool:
@@ -224,6 +230,9 @@ def list_brains() -> list[dict]:
     if ready("geminicli") and not gemini_login.CLOSED:  # Google ปิดแบบล็อกอินฟรีแล้ว (19 ธ.ค., ดู gemini_login.CLOSED)
         for model, name, note in GEMINI_CLI_MODELS:
             out.append({"id": f"geminicli:{model}", "label": name, "kind": "gemini", "note": note})
+    if ready("antigravity"):
+        for model, name, note in ANTIGRAVITY_MODELS:
+            out.append({"id": f"antigravity:{model}", "label": name, "kind": "gemini", "note": note})
     # Claude แบบคีย์ API: โผล่เมื่อใส่กุญแจแล้ว (19 ธ.ค.) หรือกำลังเลือกใช้อยู่
     for model, name, note in CLAUDE_MODELS:
         if has_key() or current() == f"claude:{model}":
@@ -237,14 +246,14 @@ def list_brains() -> list[dict]:
 
 
 GROUPS = {"builtin": "local", "ollama": "local", "claude": "claude", "claudecode": "claude",
-          "codex": "chatgpt", "chatgpt": "chatgpt", "gemini": "gemini", "geminicli": "gemini"}
+          "codex": "chatgpt", "chatgpt": "chatgpt", "gemini": "gemini", "geminicli": "gemini", "antigravity": "gemini"}
 
 
 # ---------- Claude ผ่าน Claude Code (ใช้แพ็กเกจรายเดือนของเจ้าของ ไม่ต้องมีคีย์) ----------
 CLAUDE_CODE_MODELS = [
-    ("opus", "Claude Opus (แพ็กเกจรายเดือน)", "ฉลาดที่สุด ใช้โควตาเยอะสุด"),
-    ("sonnet", "Claude Sonnet (แพ็กเกจรายเดือน)", "ฉลาดและเร็ว"),
-    ("haiku", "Claude Haiku (แพ็กเกจรายเดือน)", "เร็วที่สุด ประหยัดโควตาสุด"),
+    ("opus", "Claude Code Opus", "ฉลาดที่สุด ใช้โควตาเยอะสุด"),
+    ("sonnet", "Claude Code Sonnet", "ฉลาดและเร็ว"),
+    ("haiku", "Claude Code Haiku", "เร็วที่สุด ประหยัดโควตาสุด"),
 ]
 
 
@@ -335,7 +344,7 @@ def _claude_code(system, history, model, images=None):
     if "login" in low or "auth" in low:
         raise BrainError("Claude Code ยังไม่ได้ล็อกอิน: เปิด PowerShell แล้วพิมพ์  claude auth login  (ด้วยบัญชีแพ็กเกจรายเดือน)")
     if "limit" in low or "quota" in low:
-        raise BrainError("โควตาแพ็กเกจ Claude เต็มชั่วคราว รอสักพักแล้วลองใหม่ หรือสลับไปใช้ qwen")
+        raise BrainError("โควตา Claude Code เต็มชั่วคราว รอสักพักแล้วลองใหม่ หรือสลับไปใช้ qwen")
     if not (out or err):
         raise BrainError("Claude Code ตอบช้าเกินไปหรือไม่ตอบ ลองใหม่อีกครั้ง")
     raise BrainError(f"Claude Code ตอบไม่ได้: {(err or out).strip()[:200]}")
@@ -344,9 +353,9 @@ def _claude_code(system, history, model, images=None):
 # ---------- ChatGPT ผ่าน Codex (ใช้แพ็กเกจ ChatGPT Plus ของเจ้าของ ไม่ต้องมีคีย์) ----------
 # ใช้แพ็กเกจ ChatGPT Plus ของเจ้าของ ดูภาพ/อ่านจอได้ · ตอบทีเดียวตอนคิดเสร็จ (คิดแบบเบา ๆ ให้เร็ว)
 CODEX_MODELS = [
-    ("gpt-6.3-astra", "ChatGPT Astra 6.3 (แพ็กเกจรายเดือน)", "ฉลาดที่สุด ~8 วิ · อ่านจอได้"),
-    ("gpt-6.2-sol", "ChatGPT Sol 6.2 (แพ็กเกจรายเดือน)", "ฉลาดและเร็ว ~6 วิ · อ่านจอได้"),
-    ("gpt-6-luna", "ChatGPT Luna 6 (แพ็กเกจรายเดือน)", "เร็วที่สุด ประหยัดสุด ~6 วิ · อ่านจอได้"),
+    ("gpt-6.3-astra", "Codex Astra 6.3", "ฉลาดที่สุด ~8 วิ · อ่านจอได้"),
+    ("gpt-6.2-sol", "Codex Sol 6.2", "ฉลาดและเร็ว ~6 วิ · อ่านจอได้"),
+    ("gpt-6-luna", "Codex Luna 6", "เร็วที่สุด ประหยัดสุด ~6 วิ · อ่านจอได้"),
 ]
 
 
@@ -354,6 +363,13 @@ CODEX_MODELS = [
 GEMINI_CLI_MODELS = [
     ("flash", "Gemini Flash (บัญชี Google)", "เร็ว ฟรีด้วยบัญชี Google (มีโควตาต่อวัน) · ดูรูปได้"),
     ("auto", "Gemini อัตโนมัติ (บัญชี Google)", "Gemini เลือกรุ่นเอง เรื่องยากใช้ Pro · ฟรีมีโควตา · ช้ากว่านิด"),
+]
+
+
+# 🚀 Antigravity (บัญชี Google ส่วนตัว ฟรีมีโควตารายสัปดาห์) — "auto" = ไม่ส่ง --model ให้ Antigravity เลือกรุ่นที่บัญชีใช้ได้เอง
+#   (ชื่อรุ่นจริงเปลี่ยนบ่อย ชื่อผิด = Antigravity ไม่ตอบเลย จึงยังไม่ใส่ชื่อรุ่นตายตัว)
+ANTIGRAVITY_MODELS = [
+    ("auto", "Antigravity", "Gemini ของ Google · ฟรีด้วยบัญชี Google (โควตารายสัปดาห์) · ยังดูรูปไม่ได้"),
 ]
 
 
@@ -393,7 +409,7 @@ def _codex(system, history, model="", images=None):
 
     exe = codex_exe()
     if not exe:
-        raise BrainError("ยังไม่ได้ติดตั้ง Codex (ตัวเชื่อม ChatGPT)")
+        raise BrainError("ยังไม่ได้ติดตั้ง Codex")
     turns = history[-8:]
     convo = "\n\n".join(("ผู้ใช้: " if m["role"] == "user" else "คุณ: ") + m["content"] for m in turns[:-1])
     prompt = (f"<คำสั่งของคุณ>\n{system}\n\nตอบเป็นข้อความคุยกันเท่านั้น ไม่ต้องใช้เครื่องมือ ไม่ต้องรันคำสั่ง ไม่ต้องอ่านไฟล์\n</คำสั่งของคุณ>\n\n"
@@ -413,7 +429,7 @@ def _codex(system, history, model="", images=None):
             r = subprocess.run(args, input=prompt.encode("utf-8"), capture_output=True, cwd=empty, timeout=180,
                                creationflags=subprocess.CREATE_NO_WINDOW)
         except subprocess.TimeoutExpired:
-            raise BrainError("ChatGPT ตอบช้าเกินไป ลองใหม่อีกครั้ง")
+            raise BrainError("Codex ตอบช้าเกินไป ลองใหม่อีกครั้ง")
     texts, errs = [], []
     for line in r.stdout.decode("utf-8", "replace").splitlines():
         try:
@@ -432,8 +448,8 @@ def _codex(system, history, model="", images=None):
     if "login" in low or "auth" in low or "401" in low:
         raise BrainError("Codex ยังไม่ได้ล็อกอิน: เปิด PowerShell แล้วพิมพ์  codex login  (ด้วยบัญชี ChatGPT)")
     if "limit" in low or "quota" in low or "429" in low:
-        raise BrainError("โควตา ChatGPT เต็มชั่วคราว รอสักพักแล้วลองใหม่ หรือสลับไปใช้ Claude")
-    raise BrainError("ChatGPT ตอบไม่ได้: " + (" ".join(errs) or low)[:200])
+        raise BrainError("โควตา Codex เต็มชั่วคราว รอสักพักแล้วลองใหม่ หรือสลับไปใช้ Claude Code")
+    raise BrainError("Codex ตอบไม่ได้: " + (" ".join(errs) or low)[:200])
 
 
 def _geminicli(system, history, model="flash", images=None):
@@ -494,6 +510,52 @@ def _geminicli(system, history, model="flash", images=None):
     if "auth" in low or "login" in low or "credential" in low or "401" in low:
         raise BrainError("บัญชี Google หลุด: ไปที่ปุ่มสมอง → Gemini → เชื่อมบัญชี Google อีกครั้ง")
     raise BrainError("Gemini ตอบไม่ได้: " + (err or low.strip() or "ไม่มีคำตอบ (ช้าเกินไปหรือเน็ตหลุด)")[:200])
+
+
+def _antigravity(system, history, model="auto", images=None):
+    """ถาม Gemini ผ่าน Antigravity CLI ด้วยบัญชี Google (antigravity.py) ส่งคำตอบทีละชิ้น"""
+    import antigravity
+
+    if not antigravity.installed() or not antigravity.logged_in():
+        raise BrainError("ยังไม่ได้เชื่อม Antigravity: ไปที่ปุ่มสมอง → Antigravity → เชื่อมบัญชี Google")
+    turns = history[-8:]
+
+    def text(m):
+        c = m["content"]
+        return c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
+    convo = "\n\n".join(("ผู้ใช้: " if m["role"] == "user" else "คุณ: ") + text(m) for m in turns[:-1])
+    # Antigravity ไม่มีช่องคำสั่งระบบ → ใส่ไว้หัวข้อความ · ไม่ให้ใช้เครื่องมือ (โหมด plan + โฟลเดอร์ว่างอยู่แล้ว)
+    prompt = ("คำสั่งของคุณ (ทำตามนี้):\n" + system
+              + "\n\nตอบเป็นข้อความคุยกันเท่านั้น ไม่ต้องใช้เครื่องมือ ไม่ต้องวางแผน ไม่ต้องอ่านไฟล์"
+              + (f"\n\nบทสนทนาก่อนหน้า:\n{convo}" if convo else "")
+              + "\n\nข้อความล่าสุดของผู้ใช้:\n" + (text(turns[-1]) if turns else "")
+              + ("\n(ผู้ใช้แนบรูปมาด้วย แต่คุณดูรูปไม่ได้ บอกผู้ใช้สั้น ๆ ให้สลับไปสมองที่ดูรูปได้)" if images else ""))
+    got, err, res = False, "", None
+    for kind, val in antigravity.ask(prompt, model):
+        if kind == "text":
+            got = True
+            yield val
+        elif kind == "result":
+            res = val
+        else:
+            err = val
+    if res is not None:
+        u = res.get("usage") or {}
+        _exact(u.get("input_tokens"), u.get("output_tokens"))
+        if res.get("status") == "SUCCESS":
+            if not got and res.get("response"):  # บางรุ่นไม่ส่งทีละชิ้น ส่งทีเดียวตอนจบ
+                yield str(res["response"])
+            return
+        e = res.get("error")
+        err = (e.get("message") if isinstance(e, dict) else e) or f"สถานะ {res.get('status')}"
+    if got and not err:
+        err = "คำตอบขาดกลางทาง (ช้าเกินไปหรือเน็ตหลุด)"
+    low = str(err).lower()
+    if "authentication required" in low or "login" in low or "sign in" in low or "unauthenticated" in low:
+        raise BrainError("บัญชี Google หลุด: ไปที่ปุ่มสมอง → Antigravity → เชื่อมบัญชี Google อีกครั้ง")
+    if "quota" in low or "rate limit" in low or "429" in low or "exhausted" in low:
+        raise BrainError("โควตาฟรีของ Antigravity สัปดาห์นี้หมดแล้ว (รีเซ็ตทุกสัปดาห์) สลับไปใช้สมองอื่นก่อนนะคะ")
+    raise BrainError("Antigravity ตอบไม่ได้: " + str(err)[:200])
 
 
 def pull(name: str) -> None:
@@ -620,6 +682,8 @@ def _route(system: str, history: list[dict], brain_id: str | None = None, images
         yield from _gemini(system, history, name, images)
     elif kind == "geminicli":
         yield from _geminicli(system, history, name, images)
+    elif kind == "antigravity":
+        yield from _antigravity(system, history, name, images)
     elif kind == "claudecode":
         got = False
         try:
