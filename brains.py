@@ -220,6 +220,7 @@ def list_brains() -> list[dict]:
     if ready("codex"):
         for model, name, note in CODEX_MODELS:
             out.append({"id": f"codex:{model}", "label": name, "kind": "cloud", "note": note})
+    import gemini_login  # นำเข้าในฟังก์ชันแบบเดียวกับที่อื่นในไฟล์นี้ (1.3.7 ลืม → รายการสมองพังบนเครื่องที่ล็อกอิน Google ไว้)
     if ready("geminicli") and not gemini_login.CLOSED:  # Google ปิดแบบล็อกอินฟรีแล้ว (19 ธ.ค., ดู gemini_login.CLOSED)
         for model, name, note in GEMINI_CLI_MODELS:
             out.append({"id": f"geminicli:{model}", "label": name, "kind": "gemini", "note": note})

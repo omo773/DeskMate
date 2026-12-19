@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 
 APP = "DeskMate"
-VERSION = "1.3.7"
+VERSION = "1.3.8"
 REG_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Demak"
 # ไฟล์ในชุดแจกที่ผู้ใช้อาจแก้เองแล้ว: ถ้ามีอยู่แล้วไม่ทับ
 KEEP_IF_EXISTS = {"game_dictionary.txt"}
