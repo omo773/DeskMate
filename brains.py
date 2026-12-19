@@ -104,6 +104,8 @@ def label(brain_id: str) -> str:
         return next((l for m, l, _ in CODEX_MODELS if m == name), "ChatGPT (แพ็กเกจรายเดือน)")
     if kind == "chatgpt":
         return "ChatGPT " + name + " (บัญชีที่เชื่อม)"
+    if kind == "geminicli":
+        return next((l for m, l, _ in GEMINI_CLI_MODELS if m == name), "Gemini (บัญชี Google)")
     return name
 
 
@@ -125,12 +127,19 @@ def _login_file(kind: str):
 
 
 def link_info(kind: str) -> dict:
-    installed = bool(claude_code_exe() if kind == "claudecode" else codex_exe())
+    if kind == "geminicli":  # 1.3.5: Gemini บัญชี Google (gemini_login.py)
+        import gemini_login
+        installed, logged = gemini_login.installed(), gemini_login.logged_in()
+    else:
+        installed = bool(claude_code_exe() if kind == "claudecode" else codex_exe())
+        logged = installed and _login_file(kind).is_file()
     s = _read(SETTINGS_FILE)
     on = s.get("linked", {}).get(kind)
+    if on is None and kind == "geminicli":  # ล็อกอินผ่านปุ่มในแอปแล้ว = อยากใช้
+        on = logged
     if on is None:  # ยังไม่เคยกด: ถ้ากำลังใช้สมองนี้อยู่ ถือว่าเปิดไว้แล้ว (กันสมองหายกลางคัน)
         on = s.get("brain", "").startswith(kind + ":")
-    return {"installed": installed, "logged_in": installed and _login_file(kind).is_file(), "on": bool(on)}
+    return {"installed": installed, "logged_in": logged, "on": bool(on)}
 
 
 def ready(kind: str) -> bool:
@@ -140,7 +149,7 @@ def ready(kind: str) -> bool:
 
 def set_link(kind: str, on: bool) -> str:
     """เปิด/ปิดสมองแพ็กเกจรายเดือน คืนข้อความบอกผู้ใช้ถ้าเปิดไม่ได้ ("" = สำเร็จ)"""
-    app = "Claude Code" if kind == "claudecode" else "Codex"
+    app = {"claudecode": "Claude Code", "geminicli": "Gemini"}.get(kind, "Codex")
     if on:
         i = link_info(kind)
         if not i["installed"]:
@@ -172,7 +181,7 @@ def smart(brain_id: str | None = None) -> bool:
 
 def fast_eyes(brain_id: str | None = None) -> bool:
     kind = (brain_id or current()).partition(":")[0]
-    if kind in ("codex", "claudecode"):
+    if kind in ("codex", "claudecode", "geminicli"):
         return ready(kind)
     return kind in KEY_NAMES and has_key(kind)
 
@@ -211,6 +220,9 @@ def list_brains() -> list[dict]:
     if ready("codex"):
         for model, name, note in CODEX_MODELS:
             out.append({"id": f"codex:{model}", "label": name, "kind": "cloud", "note": note})
+    if ready("geminicli"):
+        for model, name, note in GEMINI_CLI_MODELS:
+            out.append({"id": f"geminicli:{model}", "label": name, "kind": "gemini", "note": note})
     # Claude แบบคีย์ API: โผล่เมื่อใส่กุญแจแล้ว (19 ธ.ค.) หรือกำลังเลือกใช้อยู่
     for model, name, note in CLAUDE_MODELS:
         if has_key() or current() == f"claude:{model}":
@@ -224,7 +236,7 @@ def list_brains() -> list[dict]:
 
 
 GROUPS = {"builtin": "local", "ollama": "local", "claude": "claude", "claudecode": "claude",
-          "codex": "chatgpt", "chatgpt": "chatgpt", "gemini": "gemini"}
+          "codex": "chatgpt", "chatgpt": "chatgpt", "gemini": "gemini", "geminicli": "gemini"}
 
 
 # ---------- Claude ผ่าน Claude Code (ใช้แพ็กเกจรายเดือนของเจ้าของ ไม่ต้องมีคีย์) ----------
@@ -337,6 +349,13 @@ CODEX_MODELS = [
 ]
 
 
+# 🔑 Gemini ด้วยบัญชี Google (Gemini CLI) — ชื่อย่อของ Gemini CLI เอง ไม่ต้องตามชื่อรุ่นจริง (มันเลือกรุ่นล่าสุดให้)
+GEMINI_CLI_MODELS = [
+    ("flash", "Gemini Flash (บัญชี Google)", "เร็ว ฟรีด้วยบัญชี Google (มีโควตาต่อวัน) · ดูรูปได้"),
+    ("auto", "Gemini อัตโนมัติ (บัญชี Google)", "Gemini เลือกรุ่นเอง เรื่องยากใช้ Pro · ฟรีมีโควตา · ช้ากว่านิด"),
+]
+
+
 # 🧩 หน้าที่ของแต่ละสมอง (แก้ได้ใน demak_settings.json คีย์ "roles")
 #   คุยหลัก = สมองที่เลือกในหน้าเลือกสมอง (Claude Opus: เริ่มพูดไวสุด ~2 วิ)
 #   แปลเกม = สมองแปลเกม (Claude Haiku เปิดค้างไว้ ~1 วิ)
@@ -414,6 +433,64 @@ def _codex(system, history, model="", images=None):
     if "limit" in low or "quota" in low or "429" in low:
         raise BrainError("โควตา ChatGPT เต็มชั่วคราว รอสักพักแล้วลองใหม่ หรือสลับไปใช้ Claude")
     raise BrainError("ChatGPT ตอบไม่ได้: " + (" ".join(errs) or low)[:200])
+
+
+def _geminicli(system, history, model="flash", images=None):
+    """ถาม Gemini ด้วยบัญชี Google ผ่าน Gemini CLI (gemini_login.py) ส่งคำตอบทีละชิ้น"""
+    import json
+    import tempfile
+    from pathlib import Path
+
+    import gemini_login
+
+    if not gemini_login.installed() or not gemini_login.logged_in():
+        raise BrainError("ยังไม่ได้เชื่อมบัญชี Google: ไปที่ปุ่มสมอง → Gemini → เชื่อมบัญชี Google")
+    turns = history[-8:]
+    def text(m):
+        c = m["content"]
+        return c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
+    convo = "\n\n".join(("ผู้ใช้: " if m["role"] == "user" else "คุณ: ") + text(m) for m in turns[:-1])
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:  # โฟลเดอร์ว่าง: Gemini อ่านได้แค่รูปที่แนบ
+        sysfile = Path(work) / "system.md"
+        sysfile.write_text(system + "\n\nตอบเป็นข้อความคุยกันเท่านั้น ไม่ต้องใช้เครื่องมือ", encoding="utf-8")
+        refs = ""
+        for i, png in enumerate(images or []):
+            (Path(work) / f"img{i}.png").write_bytes(png)
+            refs += f" @img{i}.png"
+        prompt = ((f"บทสนทนาก่อนหน้า:\n{convo}\n\n" if convo else "")
+                  + "ข้อความล่าสุดของผู้ใช้:\n" + (text(turns[-1]) if turns else ""))
+        p = gemini_login.run(prompt, ask=("ดูรูปที่แนบ:" + refs) if refs else "", model=model or "flash", cwd=work,
+                             system_file=str(sysfile), timeout=180)
+        got, err, ok = False, "", False
+        try:
+            for line in p.stdout:
+                try:
+                    m = json.loads(line)
+                except ValueError:
+                    continue
+                if m.get("type") == "message" and m.get("role") == "assistant" and m.get("content"):
+                    got = True
+                    yield m["content"]
+                elif m.get("type") == "result":
+                    st = m.get("stats") or {}
+                    _exact(st.get("input_tokens") or st.get("input"), st.get("output_tokens") or st.get("output"))
+                    ok = m.get("status") == "success"
+                    if not ok:
+                        err = str((m.get("error") or {}).get("message") or "")
+                elif m.get("type") == "error":
+                    err = str(m.get("message") or m)
+        finally:
+            stderr = gemini_login.done(p)  # Gemini CLI แตกตัวลูกได้: ปิดทั้งกอ
+        if got and ok:
+            return
+        if got and not err:  # ตอบแล้วแต่ไม่มีบรรทัดสรุปผล (โปรแกรมถูกปิดกลางทาง/เกินเวลา)
+            err = "คำตอบขาดกลางทาง (ช้าเกินไปหรือเน็ตหลุด)"
+        low = (err + " " + stderr).lower()
+    if "quota" in low or "429" in low or "exhausted" in low:
+        raise BrainError("โควตาฟรีของ Gemini วันนี้หมดแล้ว พรุ่งนี้ใช้ได้ใหม่ หรือสลับไปใช้สมองอื่นก่อน")
+    if "auth" in low or "login" in low or "credential" in low or "401" in low:
+        raise BrainError("บัญชี Google หลุด: ไปที่ปุ่มสมอง → Gemini → เชื่อมบัญชี Google อีกครั้ง")
+    raise BrainError("Gemini ตอบไม่ได้: " + (err or low.strip() or "ไม่มีคำตอบ (ช้าเกินไปหรือเน็ตหลุด)")[:200])
 
 
 def pull(name: str) -> None:
@@ -538,6 +615,8 @@ def _route(system: str, history: list[dict], brain_id: str | None = None, images
         yield from _claude(system, history, name, images)
     elif kind == "gemini":
         yield from _gemini(system, history, name, images)
+    elif kind == "geminicli":
+        yield from _geminicli(system, history, name, images)
     elif kind == "claudecode":
         got = False
         try:

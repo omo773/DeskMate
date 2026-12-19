@@ -79,6 +79,7 @@ function renderProviders(d) {
 async function loadBrains() {
   const d = await fetch("/brains").then(r => r.json());
   // โชว์รายการก่อนเลย ไม่ต้องรอเช็กบัญชี ChatGPT (ช้า ~5 วิ) แล้วค่อยวาดใหม่ตอนเช็กเสร็จ
+  renderGemLogin();
   document.getElementById("brainName").textContent = d.current_label;
   document.getElementById("currentBrain").textContent = "ตอนนี้: " + d.current_label;
   renderProviders(d);
@@ -148,6 +149,7 @@ async function loadBrains() {
     if (expanded && box.querySelector("details")) box.querySelector("details").open = true;
     box.querySelector("[role=status]").textContent = message;
   }
+  renderGemLogin();
   document.getElementById("brainName").textContent = d.current_label;
   document.getElementById("brainName2").textContent = "ตอนนี้: " + d.current_label;
   document.getElementById("currentBrain").textContent = "ตอนนี้: " + d.current_label;
@@ -164,6 +166,49 @@ async function loadBrains() {
   document.getElementById("pullStatus").textContent = p;
   return d;
 }
+// 🔑 1.3.5 Gemini ด้วยบัญชี Google (ฟรี ไม่ต้องใช้กุญแจ) — ดู gemini_login.py
+let gemPoll = 0;
+async function renderGemLogin() {
+  const box = document.getElementById("gemLogin");
+  if (!box) return;
+  let st = {};
+  try { st = await fetch("/geminicli/status").then(r => r.json()); } catch { return; }
+  const busy = st.state === "installing" || st.state === "login";
+  box.innerHTML = `
+    <b>ใช้ Gemini ฟรีด้วยบัญชี Google</b>
+    <p class="muted">${st.on && st.logged_in ? "เชื่อมแล้ว ใช้อยู่ ✓"
+      : st.logged_in ? "ล็อกอินแล้ว กดใช้ได้เลย"
+      : "ไม่ต้องใช้กุญแจ ล็อกอิน Gmail ส่วนตัวก็ใช้ได้ (มีโควตาฟรีต่อวัน) · บัญชีบริษัท/โรงเรียนใช้แบบฟรีไม่ได้"}</p>
+    <div class="brain-actions">
+      ${st.logged_in
+        ? `<button type="button" class="${st.on ? "ghost" : "solid"}" data-gem="${st.on ? "off" : "on"}">${st.on ? "เลิกใช้" : "ใช้"}</button>
+           <button type="button" class="ghost" data-gem="logout">ออกจากบัญชี</button>`
+        : `<button type="button" class="solid" data-gem="login" ${busy ? "disabled" : ""}>${busy ? "กำลังเชื่อม…" : "เชื่อมบัญชี Google"}</button>`}
+    </div>
+    <small class="muted" role="status"></small>`;
+  box.querySelector("[role=status]").textContent = st.msg || "";
+  clearTimeout(gemPoll);
+  if (busy && document.body.classList.contains("model-open")) gemPoll = setTimeout(loadBrains, 2000);
+}
+document.getElementById("gemLogin")?.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-gem]");
+  if (!b) return;
+  e.stopPropagation();
+  const act = b.dataset.gem;
+  if (act === "login") { b.disabled = true; b.textContent = "กำลังเชื่อม…"; await post("/geminicli/login", {}); }
+  else if (act === "logout") {
+    if (!confirm("ออกจากบัญชี Google ใน DeskMate ไหม?")) return;
+    const r = await post("/geminicli/logout", {});
+    if (r.msg) alert(r.msg);
+  }
+  else {
+    const r = await post("/brains/link", { kind: "geminicli", on: act === "on" });
+    if (r.msg) alert(r.msg);
+  }
+  loadBrains();
+  loadFeatures();
+});
+
 function openModel() {
   closeSet();
   document.body.classList.add("model-open");

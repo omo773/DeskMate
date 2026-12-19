@@ -18,6 +18,8 @@ import ollama
 
 import brains
 import chatgpt_account
+import gemini_login
+import saver
 import chip
 import engine
 import feedback
@@ -469,6 +471,10 @@ class Handler(BaseHTTPRequestHandler):
                                    "status": voice.eleven_status()}})
         elif self.path == "/chatgpt/status":
             self._json(chatgpt_account.status())
+        elif self.path == "/saver":  # 💰 ประหยัดสุด (Codex, 1.3.5)
+            self._json(saver.get_status())
+        elif self.path == "/geminicli/status":  # 1.3.5 Gemini บัญชี Google
+            self._json({**gemini_login.info(), **brains.link_info("geminicli")})
         elif self.path == "/chatgpt/models":
             result = chatgpt_account.call("models")
             self._json(result.get("result", []) if result.get("ok") else [], 200 if result.get("ok") else 503)
@@ -493,7 +499,7 @@ class Handler(BaseHTTPRequestHandler):
                 "keys": brains.keys(),  # ค่ายไหนใส่กุญแจแล้ว {"claude": bool, "gemini": bool}
                 "translate_brain": gametrans.brain(),
                 "pulling": brains.pulling,
-                "links": {k: brains.link_info(k) for k in ("claudecode", "codex")},
+                "links": {k: brains.link_info(k) for k in ("claudecode", "codex", "geminicli")},
             })
         elif self.path == "/chip":
             self._json({"text": chip.read_text(), "name": chip.name(), "sees": chip.persona(),
@@ -511,6 +517,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(length) or b"{}")
+
+        if self.path in ("/geminicli/login", "/geminicli/logout", "/saver", "/brains/link"):
+            # เปิดเบราว์เซอร์/ลบข้อมูลล็อกอิน/เปลี่ยนสมอง: รับเฉพาะจากหน้าแอปเอง (กันเว็บอื่นแอบสั่ง · Codex รีวิว 1.3.5)
+            if self.headers.get("Origin", "") != f"http://127.0.0.1:{self.server.server_port}" \
+                    or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+                self._json({"ok": False}, 403)
+                return
+        if self.path in ("/geminicli/login", "/geminicli/logout"):
+            msg = ""
+            if self.path == "/geminicli/login":
+                gemini_login.start_login()
+            else:
+                msg = gemini_login.logout()
+                brains.set_link("geminicli", False)
+            self._json({"ok": not msg, "msg": msg, **gemini_login.info()})
+            return
 
         if self.path in ("/chatgpt/login", "/chatgpt/logout"):
             origin = self.headers.get("Origin", "")
@@ -571,9 +593,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True, **st, "version": updater.VERSION, "auto": load_settings().get("update_check", True)})
             return
 
+        if self.path == "/saver":
+            self._json(saver.post(data))
+            return
+
         if self.path == "/brains/link":
             kind = str(data.get("kind", ""))
-            if kind not in ("claudecode", "codex"):
+            if kind not in ("claudecode", "codex", "geminicli"):
                 self._json({"ok": False, "msg": "ไม่รู้จักสมองนี้"}, 400)
                 return
             msg = brains.set_link(kind, bool(data.get("on")))

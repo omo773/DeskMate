@@ -21,6 +21,7 @@ from pathlib import Path
 import ollama
 
 import brains
+import saver
 import chip
 import feedback
 import skills
@@ -226,7 +227,10 @@ def chat_stream(history: list[dict], text: str, web: bool = False, extra: str = 
     try:
         try:
             # คิดด้วยสมองที่เลือกไว้ (ในเครื่อง / คลาวด์ Ollama / Claude) — ตัวตนมาจากชิปเหมือนเดิม
-            for piece in brains.stream(system, model_history, images=images or None, context=context):
+            # 💰 ประหยัดสุด (1.3.5, saver.py): คุยเล่นสั้น ๆ ให้สมองในตัวตอบ · ค้นเน็ต/รูป/ความสามารถเสริม = สมองหลักเสมอ
+            # (ส่ง context="" ให้ saver เพราะแชททุกข้อความมีโน้ต/เวลาแนบอยู่แล้ว ไม่ได้แปลว่ายาก)
+            use = None if (sk or query or images or doc_names) else saver.pick(brains.current(), model_history)
+            for piece in brains.stream(system, model_history, use, images=images or None, context=context):
                 answer += piece
                 yield piece
         except brains.BrainError as e:

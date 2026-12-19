@@ -352,11 +352,13 @@
       <details name="provider" data-group="gemini">
         <summary>Gemini<small></small></summary>
         <div class="brain-options"></div>
-        <div class="brain-setup">
+        <div class="brain-setup" id="gemLogin"></div><!-- 1.3.5: บัญชี Google ฟรี (web/4-brain.js renderGemLogin) -->
+        <details class="brain-setup">
+          <summary class="muted" style="cursor:pointer">ขั้นสูง: ใช้กุญแจ API แทน</summary>
           <b>ใช้กุญแจ API ของ Gemini</b>
           <p class="muted">มีแบบฟรีให้ลอง · Gemini 3.1 Pro ต้องเปิดจ่ายเงินก่อน</p>
           <div data-key="gemini"></div>
-        </div>
+        </details>
       </details>
     </div>
     <p class="muted">เปลี่ยนสมองได้ตลอด ชิป ความจำ และโน้ตของ{{NAME}}ยังอยู่เหมือนเดิม</p>
@@ -434,6 +436,7 @@
 <!--#include web/5-chip-settings.js-->
 <!--#include web/7-study-clock.js-->
 <!--#include web/8-update.js-->
+<!--#include web/9-saver.js-->
 </script>
 <script>
 <!--#include web/6-side-theme.js-->
