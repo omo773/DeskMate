@@ -475,6 +475,7 @@ class Handler(BaseHTTPRequestHandler):
                 "current_label": brains.label(cur),
                 "brains": brains.list_brains(),
                 "has_key": brains.has_key(),
+                "keys": brains.keys(),  # ค่ายไหนใส่กุญแจแล้ว {"claude": bool, "gemini": bool}
                 "translate_brain": gametrans.brain(),
                 "pulling": brains.pulling,
                 "links": {k: brains.link_info(k) for k in ("claudecode", "codex")},
@@ -665,7 +666,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/translate_brain":
             bid = str(data.get("id", ""))
-            if bid.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:")) and _brain_allowed(bid):
+            if bid.startswith(("builtin:", "ollama:", "claude:", "gemini:", "claudecode:", "codex:")) and _brain_allowed(bid):
                 gametrans.set_brain(bid)
             self._json({"id": gametrans.brain()})
             return
@@ -772,7 +773,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/brains":
             brain_id = str(data.get("id", ""))
-            if brain_id.startswith(("builtin:", "ollama:", "claude:", "claudecode:", "codex:", "chatgpt:")) and _brain_allowed(brain_id):
+            if brain_id.startswith(("builtin:", "ollama:", "claude:", "gemini:", "claudecode:", "codex:", "chatgpt:")) and _brain_allowed(brain_id):
                 brains.set_current(brain_id)
                 if brain_id.startswith("builtin:"):
                     engine.use(brain_id.partition(":")[2])
@@ -780,8 +781,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"current": brains.current(), "current_label": brains.label(brains.current())})
             return
         if self.path == "/brains/key":
-            brains.set_key(str(data.get("key", "")))  # ว่าง = ลบรหัสทิ้ง
-            self._json({"has_key": brains.has_key()})
+            provider = str(data.get("provider", "claude"))
+            if provider not in brains.KEY_NAMES:
+                self._json({"error": "ไม่รู้จักค่ายนี้"}, 400)
+                return
+            brains.set_key(str(data.get("key", "")), provider)  # ว่าง = ลบรหัสทิ้ง
+            self._json({"has_key": brains.has_key(), "keys": brains.keys()})
             return
         if self.path == "/brains/pull":
             name = str(data.get("name", "")).strip()

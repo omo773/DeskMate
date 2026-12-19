@@ -83,7 +83,7 @@ try {
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Demak'
     New-Item $key -Force | Out-Null
     $kb = [int]((Get-ChildItem $Dir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
-    $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = '1.1'; Publisher = 'DeskMate'
+    $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = '1.2'; Publisher = 'DeskMate'
                DisplayIcon = $exe; InstallLocation = $Dir
                UninstallString = "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Dir\uninstall.ps1`"" }
     foreach ($k in $vals.Keys) { Set-ItemProperty $key $k $vals[$k] }

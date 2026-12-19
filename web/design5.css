@@ -47,6 +47,39 @@
   #plusBtn:hover { background: var(--tint); color: var(--text); }
   #send { background: var(--accent); color: var(--ink); border-radius: 10px; }
   .drawer { background: var(--panel); }
+  #modelDrawer .body { overflow-wrap: anywhere; }
+  #modelDrawer .addnote .pick { min-width: 0; flex: 1; }
+  #currentBrain { margin: 0 0 12px; color: var(--accent); font-size: 16px; font-weight: 700; }
+  #brainList { font-size: 15px; }
+  #brainList > details {
+    border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 8px;
+    background: var(--bg); padding: 0 12px;
+  }
+  #brainList > details.current { border-color: var(--rim); }
+  #brainList summary { cursor: pointer; padding: 10px 0; }
+  #brainList > details > summary { display: flex; align-items: center; gap: 9px; font-weight: 700; }
+  #brainList > details > summary::before {
+    content: ""; width: 6px; height: 6px; border: solid var(--soft); border-width: 0 2px 2px 0;
+    transform: rotate(-45deg); margin-right: 3px;
+  }
+  #brainList > details[open] > summary::before { transform: rotate(45deg); }
+  #brainList summary small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--soft); }
+  #brainList .current > summary small, #brainList a, #brainList summary:hover,
+  #brainList .brain.on .tag { color: var(--accent); }
+  #brainList .brain {
+    width: 100%; font: inherit; color: inherit; text-align: left; background: var(--panel);
+    padding: 8px 10px; line-height: 1.45;
+  }
+  #brainList .brain:hover { border-color: var(--rim); }
+  #brainList .brain.on { background: var(--tint); border-color: var(--accent); }
+  #brainList .brain small { display: block; color: var(--soft); }
+  .brain-setup { border-top: 1px solid var(--line); padding: 10px 0; }
+  details.brain-setup { padding: 0; }
+  details.brain-setup[open] { padding-bottom: 10px; }
+  .brain-setup p { margin: 4px 0 8px; }
+  .brain-setup code { white-space: normal; overflow-wrap: anywhere; }
+  .brain-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .brain-actions small { flex: 1; }
   #engineBar { background: var(--panel); }
   /* ตัวเลือกสีใน ⚙️ */
   #voiceMini::before { display: none; }  /* ไอคอนเสียงใหม่เป็น SVG ข้างในปุ่มแล้ว */

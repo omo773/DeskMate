@@ -154,7 +154,7 @@
       และใช้แรมประมาณ 5 GB ขณะคุย</small>
     <small id="engineRam"></small>
     <button type="button" id="engineGet">โหลดสมองในตัว</button>
-    <button type="button" id="engineCloud">ใช้ Claude / ChatGPT แทน</button>
+    <button type="button" id="engineCloud">ใช้ Claude / ChatGPT / Gemini แทน</button>
   </div>
   <div class="wrap" id="engineProg">
     <b><svg class="icon" aria-hidden="true"><use href="#brain"/></svg> กำลังโหลดสมองของ{{NAME}}</b> <span id="engineText">กำลังเริ่ม…</span>
@@ -290,25 +290,54 @@
 <aside id="modelDrawer" class="drawer" aria-label="เลือกสมอง">
   <div class="top"><h2><svg class="icon" aria-hidden="true"><use href="#brain"/></svg> เลือกสมอง</h2><button id="closeModel" title="ปิด">×</button></div>
   <div class="body">
-    <p class="muted" style="margin-top:0">สมองคือตัวคิด เปลี่ยนได้ตลอด ส่วนชิป ความจำ และโน้ต ยังเป็นของ{{NAME}}เหมือนเดิม</p>
-    <div id="chatgptConnect" style="margin:12px 0;padding:14px;border:1px solid #ffcbad38;border-radius:14px">
-      <b>เชื่อมบัญชี ChatGPT</b>
-      <p class="muted" id="chatgptStatus">กำลังตรวจการเชื่อมต่อ…</p>
-      <button id="chatgptLogin" type="button">ลงชื่อเข้าใช้ ChatGPT</button>
-      <button id="chatgptLogout" type="button" hidden>ยกเลิกการเชื่อมบัญชี</button>
-      <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ดูการใช้แพ็กเกจ</a>
-      <p class="muted">บัญชีที่เข้าเงื่อนไขสามารถใช้แพ็กเกจหรือเครดิต ChatGPT ของตัวเองได้ · การเชื่อมใหม่นี้รองรับข้อความ</p>
+    <p id="currentBrain" aria-live="polite">กำลังดูสมองที่ใช้…</p>
+    <div id="brainList">
+      <details name="provider" data-group="local">
+        <summary>สมองในเครื่อง<small></small></summary>
+        <div class="brain-options"></div>
+        <details class="brain-setup">
+          <summary>เพิ่มสมองจาก Ollama</summary>
+          <p class="muted">เลือกชื่อจาก <a href="https://ollama.com/search?c=cloud" target="_blank" rel="noopener noreferrer">รายชื่อสมอง Ollama</a> แล้วพิมพ์ด้านล่าง ถ้าชื่อมีคำว่า cloud ให้ลงชื่อเข้าใช้ในแอป Ollama ก่อน</p>
+          <div class="addnote">
+            <input id="pullInput" placeholder="ชื่อสมอง">
+            <button id="pullBtn">โหลด</button>
+          </div>
+          <p class="muted" id="pullStatus"></p>
+        </details>
+      </details>
+      <details name="provider" data-group="claude">
+        <summary>Claude<small></small></summary>
+        <div class="brain-options"></div>
+        <div class="brain-setup" data-plan="claudecode" hidden></div>
+        <details class="brain-setup">
+          <summary>ขั้นสูง: ใช้กุญแจ API</summary>
+          <p class="muted">ไม่ต้องใส่ถ้าใช้แพ็กเกจรายเดือน · จ่ายตามใช้</p>
+          <div data-key="claude"></div>
+        </details>
+      </details>
+      <details name="provider" data-group="chatgpt">
+        <summary>ChatGPT<small></small></summary>
+        <div class="brain-options"></div>
+        <div class="brain-setup" id="chatgptConnect">
+          <b>เชื่อมบัญชี ChatGPT</b>
+          <p class="muted" id="chatgptStatus">กำลังตรวจการเชื่อมต่อ…</p>
+          <button id="chatgptLogin" class="solid" type="button">ลงชื่อเข้าใช้ ChatGPT</button>
+          <button id="chatgptLogout" class="ghost" type="button" hidden>ยกเลิกการเชื่อมบัญชี</button>
+          <p class="muted">ใช้ได้เฉพาะข้อความ · <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ดูการใช้แพ็กเกจ</a></p>
+        </div>
+        <div class="brain-setup" data-plan="codex" hidden></div>
+      </details>
+      <details name="provider" data-group="gemini">
+        <summary>Gemini<small></small></summary>
+        <div class="brain-options"></div>
+        <div class="brain-setup">
+          <b>ใช้กุญแจ API ของ Gemini</b>
+          <p class="muted">มีแบบฟรีให้ลอง · Gemini 3.1 Pro ต้องเปิดจ่ายเงินก่อน</p>
+          <div data-key="gemini"></div>
+        </div>
+      </details>
     </div>
-    <div id="planLinks" style="margin:12px 0;padding:14px;border:1px solid #ffcbad38;border-radius:14px" hidden>
-      <b>ใช้แพ็กเกจรายเดือนผ่านโปรแกรมในเครื่อง</b>
-      <p class="muted" style="margin:4px 0 8px">สำหรับคนที่มีแพ็กเกจรายเดือนของ Claude หรือ ChatGPT อยู่แล้ว
-        และติดตั้งโปรแกรมของเขาในเครื่องนี้ (แอปแชต Claude/ChatGPT ธรรมดาใช้ไม่ได้) · ล็อกอินโปรแกรมนั้นก่อน แล้วกด "ใช้" สมองจะขึ้นในรายการด้านล่าง</p>
-      <div id="planLinkList"></div>
-      <p class="muted" id="planLinkMsg"></p>
-      <button type="button" class="ghost" id="planRecheck">ตรวจอีกครั้ง</button>
-    </div>
-    <div id="brainList"></div>
-    <p class="muted">สมองในตัวคุยและแปลเกมได้ · Claude / ChatGPT เพิ่มการค้นเน็ต โหมดครู อ่านจอ และช่วยทำบนจอ (ChatGPT แบบเชื่อมบัญชีในแอปยังอ่านจอไม่ได้)</p>
+    <p class="muted">เปลี่ยนสมองได้ตลอด ชิป ความจำ และโน้ตของ{{NAME}}ยังอยู่เหมือนเดิม</p>
 
     <h3><svg class="icon" aria-hidden="true"><use href="#speaker"/></svg> เสียงของ{{NAME}}</h3>
     <div class="addnote">
@@ -342,27 +371,6 @@
     <h3>ขนาดของ{{NAME}}บนหน้าจอ</h3>
     <div id="sizeList" style="display:flex;gap:8px;flex-wrap:wrap"></div>
     <p class="muted" id="noGodot" hidden>ไม่เจอโปรแกรม Godot ที่มากับ DeskMate ลองติดตั้ง DeskMate ใหม่ ระหว่างนี้ใช้ตัวเดินแบบเดิมไปก่อน</p>
-
-    <!-- 🔑 กุญแจ API (18 ธ.ค. โอม: ทำแค่ช่องใส่กุญแจ ยังไม่บอกว่าใช้กับสมองไหน เดี๋ยวงง ค่อยต่อทีหลัง)
-         ตอนนี้เก็บเป็นกุญแจของ Anthropic (brains.set_key → demak_secrets.json ไม่เข้า git ไม่เข้าชุดแจก) -->
-    <div id="keyBox">
-    <h3><svg class="icon" aria-hidden="true"><use href="#key"/></svg> กุญแจ API</h3>
-    <p class="muted">ใส่กุญแจ API ของคุณเอง เก็บไว้ในเครื่องนี้เท่านั้น ห้ามให้ใครเห็น</p>
-    <div class="addnote">
-      <input id="keyInput" type="password" placeholder="วางกุญแจ API ตรงนี้" autocomplete="off" spellcheck="false">
-      <button id="saveKey">บันทึก</button>
-    </div>
-    <p class="muted"><span id="keyStatus"></span> <button class="ghost" id="delKey" hidden>ลบกุญแจ</button></p>
-    </div>
-
-    <h3>เพิ่มสมองจาก Ollama</h3>
-    <p class="muted">พิมพ์ชื่อโมเดลแล้วกดโหลด สมองคลาวด์ของ Ollama (ชื่อมีคำว่า cloud) ต้องเปิดแอป Ollama แล้ว Sign in ก่อน
-      ดูรายชื่อได้ที่ <a href="https://ollama.com/search?c=cloud">ollama.com/search?c=cloud</a></p>
-    <div class="addnote">
-      <input id="pullInput" placeholder="ชื่อโมเดล">
-      <button id="pullBtn">โหลด</button>
-    </div>
-    <p class="muted" id="pullStatus"></p>
   </div>
 </aside>
 

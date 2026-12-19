@@ -1,11 +1,87 @@
 // ----- 🧩 เลือกสมอง -----
-const ICON = { local: icon("laptop"), cloud: icon("cloud"), claude: icon("spark") };
+const ICON = { local: icon("laptop"), cloud: icon("cloud"), claude: icon("spark"), gemini: icon("spark") };
 const post = (url, data) => fetch(url, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}),
 }).then(r => r.json());
 
+const brainList = document.getElementById("brainList");
+const providers = brainList.querySelectorAll("[data-group]");
+let lastBrain;
+
+// สร้างช่องเพียงครั้งเดียว เพื่อให้พิมพ์ต่อได้ระหว่างตรวจบัญชีหรือโหลด Ollama
+function setupKeyBox(box, name, url) {
+  const provider = box.dataset.key;
+  box.innerHTML = `
+    <p class="muted"><a href="${url}" target="_blank" rel="noopener noreferrer">สร้างกุญแจ ${name}</a> แล้วคัดลอกมาวางที่นี่ เก็บไว้ในเครื่องนี้เท่านั้น อย่าส่งให้ใคร</p>
+    <div class="addnote">
+      <input type="password" aria-label="กุญแจ API ของ ${name}" placeholder="วางกุญแจ API" autocomplete="off" spellcheck="false">
+      <button type="button">บันทึก</button>
+    </div>
+    <div class="brain-actions"><small role="status" class="muted"></small>
+      <button type="button" class="ghost" hidden>ลบกุญแจ</button>
+    </div>`;
+  const input = box.querySelector("input");
+  const [save, remove] = box.querySelectorAll("button");
+  const status = box.querySelector("[role=status]");
+  async function update(del) {
+    if (del && !confirm(`ลบกุญแจ ${name} ออกจากเครื่องนี้ไหม?`)) return;
+    const key = del ? "" : input.value.trim();
+    if (!del && !key) {
+      status.textContent = "วางกุญแจก่อนกดบันทึก";
+      input.focus();
+      return;
+    }
+    input.value = "";
+    save.disabled = remove.disabled = true;
+    try {
+      const result = await post("/brains/key", { provider, key });
+      if (result.keys?.[provider] !== !del) throw new Error();
+      showKeyState(box, !del);
+      loadFeatures();
+      await loadBrains();
+    } catch {
+      status.textContent = "ตรวจสถานะกุญแจไม่ได้ ลองอีกครั้ง";
+    } finally {
+      save.disabled = remove.disabled = false;
+    }
+  }
+  save.onclick = () => update(false);
+  remove.onclick = () => update(true);
+}
+function showKeyState(box, saved) {
+  box.querySelector("[role=status]").textContent = saved ? "บันทึกกุญแจแล้ว" : "ยังไม่ได้ใส่กุญแจ";
+  box.querySelector(".ghost").hidden = !saved;
+}
+setupKeyBox(brainList.querySelector('[data-key="claude"]'), "Claude", "https://console.anthropic.com");
+setupKeyBox(brainList.querySelector('[data-key="gemini"]'), "Gemini", "https://aistudio.google.com/apikey");
+
+function renderProviders(d) {
+  const current = d.brains.find(b => b.id === d.current)?.group || d.current.split(":")[0];
+  for (const section of providers) {
+    const group = section.dataset.group;
+    const brains = d.brains.filter(b => b.group === group);
+    const active = group === current;
+    section.classList.toggle("current", active);
+    if (lastBrain !== d.current) section.open = active;
+    section.querySelector("summary small").textContent = active ? "กำลังใช้"
+      : brains.length ? brains.length + " รุ่น" : "ยังไม่ได้ตั้งค่า";
+    section.querySelector(".brain-options").innerHTML = brains.map(b => `
+      <button type="button" class="brain ${b.id === d.current ? "on" : ""}" data-id="${escHtml(b.id)}" aria-pressed="${b.id === d.current}">
+        <span class="tag">${ICON[b.kind] || icon("brain")}</span>
+        <span><b>${escHtml(b.label)}</b><small>${escHtml(b.note)}</small></span>
+      </button>`).join("");
+    const box = section.querySelector("[data-key]");
+    if (box) showKeyState(box, d.keys[group]);
+  }
+  lastBrain = d.current;
+}
+
 async function loadBrains() {
   const d = await fetch("/brains").then(r => r.json());
+  // โชว์รายการก่อนเลย ไม่ต้องรอเช็กบัญชี ChatGPT (ช้า ~5 วิ) แล้วค่อยวาดใหม่ตอนเช็กเสร็จ
+  document.getElementById("brainName").textContent = d.current_label;
+  document.getElementById("currentBrain").textContent = "ตอนนี้: " + d.current_label;
+  renderProviders(d);
   let account;
   try {
     account = await fetch("/chatgpt/status").then(r => r.json());
@@ -22,7 +98,7 @@ async function loadBrains() {
       const response = await fetch("/chatgpt/models");
       if (response.ok) {
         const models = await response.json();
-        d.brains.push(...models.map(m => ({id: "chatgpt:" + m.slug, label: m.displayName + " (บัญชีที่เชื่อม)", kind: "cloud", note: "ใช้แพ็กเกจ ChatGPT · ข้อความ"})));
+        d.brains.push(...models.map(m => ({id: "chatgpt:" + m.slug, label: m.displayName + " (บัญชีที่เชื่อม)", kind: "cloud", group: "chatgpt", note: "ใช้แพ็กเกจ ChatGPT · ข้อความ"})));
       } else {
         document.getElementById("chatgptStatus").textContent = "เชื่อมบัญชีแล้ว แต่โหลดรายชื่อสมองไม่ได้ ลองใหม่อีกครั้ง";
       }
@@ -50,29 +126,34 @@ async function loadBrains() {
           <li>กลับมาที่นี่ กด "ตรวจอีกครั้ง" แล้วกด "ใช้"</li>
         </ol>
       </details>`;
-  const links = Object.entries(d.links || {});
-  document.getElementById("planLinks").hidden = !links.length;
-  document.getElementById("planLinkList").innerHTML = links.map(([k, i]) => {
+  for (const box of brainList.querySelectorAll("[data-plan]")) {
+    const k = box.dataset.plan;
+    const i = d.links?.[k];
+    box.hidden = !i;
+    if (!i) continue;
     const st = !i.installed ? `ยังไม่มี ${PLAN[k].app} ในเครื่องนี้`
       : i.on ? (i.logged_in ? "ใช้อยู่" : `ล็อกอินหลุด เปิด ${PLAN[k].app} แล้วล็อกอินใหม่`)
       : (i.logged_in ? "ล็อกอินแล้ว กดใช้ได้เลย" : `ยังไม่ได้ล็อกอิน ${PLAN[k].app}`);
-    return `
-    <div style="display:flex;align-items:flex-start;gap:10px;margin:8px 0">
-      <span style="flex:1"><b>${PLAN[k].name}</b> <small class="muted">· ${st}</small><br><small class="muted">${PLAN[k].need}</small>${howTo(k, i)}</span>
-      ${i.installed ? `<button type="button" class="${i.on ? "ghost" : ""}" data-link="${k}" data-on="${i.on ? "" : "1"}">${i.on ? "เลิกใช้" : "ใช้"}</button>` : ""}
-    </div>`;
-  }).join("");
+    const expanded = box.querySelector("details")?.open;
+    const message = box.querySelector("[role=status]")?.textContent || "";
+    box.innerHTML = `
+      <b>ใช้แพ็กเกจผ่าน ${PLAN[k].app}</b>
+      <p class="muted">${st}</p>
+      ${i.on && i.logged_in ? "" : `<p class="muted">${PLAN[k].need}</p>${howTo(k, i)}`}
+      <div class="brain-actions">
+        ${i.installed ? `<button type="button" class="${i.on ? "ghost" : "solid"}" data-link="${k}" data-on="${i.on ? "" : "1"}">${i.on ? "เลิกใช้" : "ใช้"}</button>` : ""}
+        <button type="button" class="ghost" data-recheck>ตรวจอีกครั้ง</button>
+      </div>
+      <small class="muted" role="status"></small>`;
+    if (expanded && box.querySelector("details")) box.querySelector("details").open = true;
+    box.querySelector("[role=status]").textContent = message;
+  }
   document.getElementById("brainName").textContent = d.current_label;
   document.getElementById("brainName2").textContent = "ตอนนี้: " + d.current_label;
-  document.getElementById("brainList").innerHTML = d.brains.map(b => `
-    <div class="brain ${b.id === d.current ? "on" : ""}" data-id="${esc(b.id)}">
-      <span class="tag">${ICON[b.kind] || icon("brain")}</span>
-      <span><b>${esc(b.label)}</b><small>${esc(b.note)}${b.id.startsWith("claude:") && !d.has_key ? " · ต้องใส่รหัสก่อน" : ""}</small></span>
-    </div>`).join("");
-  document.getElementById("keyStatus").textContent = d.has_key ? "ใส่กุญแจแล้ว (วางอันใหม่แล้วกดบันทึกเพื่อเปลี่ยน)" : "ยังไม่ได้ใส่กุญแจ";
-  document.getElementById("delKey").hidden = !d.has_key;
+  document.getElementById("currentBrain").textContent = "ตอนนี้: " + d.current_label;
+  renderProviders(d);
   document.getElementById("transBrain").innerHTML = d.brains.filter(b => !b.id.startsWith("chatgpt:")).map(b =>
-    `<option value="${esc(b.id)}" ${b.id === d.translate_brain ? "selected" : ""}>${esc(b.label)}</option>`).join("");
+    `<option value="${escHtml(b.id)}" ${b.id === d.translate_brain ? "selected" : ""}>${esc(b.label)}</option>`).join("");
   const pet = await fetch("/pet").then(r => r.json());
   document.getElementById("noGodot").hidden = pet.godot;
   const SIZES = [[0.5, "เล็กมาก"], [0.65, "เล็ก"], [0.8, "กลาง"], [1, "ใหญ่ (เดิม)"]];
@@ -83,7 +164,14 @@ async function loadBrains() {
   document.getElementById("pullStatus").textContent = p;
   return d;
 }
-function openModel() { closeSet(); document.body.classList.add("model-open"); loadBrains(); loadVoices(); }
+function openModel() {
+  closeSet();
+  document.body.classList.add("model-open");
+  document.querySelector("#modelDrawer .body").scrollTop = 0;
+  for (const section of providers) section.open = section.classList.contains("current");
+  loadBrains();
+  loadVoices();
+}
 function closeModel() { document.body.classList.remove("model-open"); input.focus(); }
 document.getElementById("brainPick").addEventListener("click", openModel);
 document.getElementById("closeModel").addEventListener("click", closeModel);
@@ -97,12 +185,14 @@ document.getElementById("chatgptLogout").addEventListener("click", async () => {
   if (!result.ok) alert("ยกเลิกการเชื่อมไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง");
   loadBrains();
 });
-document.getElementById("planRecheck").addEventListener("click", async () => {
-  document.getElementById("planLinkMsg").textContent = "";
-  await loadBrains();
-  document.getElementById("planLinkMsg").textContent = "ตรวจแล้ว ✓";
-});
-document.getElementById("planLinkList").addEventListener("click", async e => {
+brainList.addEventListener("click", async e => {
+  const plan = e.target.closest("[data-plan]");
+  if (!plan) return;
+  if (e.target.closest("[data-recheck]")) {
+    await loadBrains();
+    plan.querySelector("[role=status]").textContent = "ตรวจแล้ว ✓";
+    return;
+  }
   const cp = e.target.closest("button[data-copy]");
   if (cp) {
     try { await navigator.clipboard.writeText(cp.dataset.copy); cp.textContent = "คัดลอกแล้ว ✓"; }
@@ -112,11 +202,11 @@ document.getElementById("planLinkList").addEventListener("click", async e => {
   const btn = e.target.closest("button[data-link]");
   if (!btn) return;
   const r = await post("/brains/link", { kind: btn.dataset.link, on: !!btn.dataset.on });
-  document.getElementById("planLinkMsg").textContent = r.msg || "";
+  plan.querySelector("[role=status]").textContent = r.msg || "";
   loadBrains();
   loadFeatures();
 });
-document.getElementById("brainList").addEventListener("click", async e => {
+brainList.addEventListener("click", async e => {
   const el = e.target.closest(".brain");
   if (!el) return;
   await post("/brains", { id: el.dataset.id });
@@ -182,18 +272,6 @@ document.getElementById("sizeList").addEventListener("click", async e => {
   loadBrains();
   setTimeout(syncPet, 2500);
 });
-document.getElementById("saveKey").addEventListener("click", async () => {
-  const box = document.getElementById("keyInput");
-  if (!box.value.trim()) { document.getElementById("keyStatus").textContent = "วางกุญแจก่อนแล้วค่อยกดบันทึก"; return; }
-  await post("/brains/key", { key: box.value });
-  box.value = "";  // ไม่โชว์กุญแจค้างไว้บนจอ
-  loadBrains();
-});
-document.getElementById("delKey").addEventListener("click", async () => {
-  if (!confirm("ลบกุญแจ API ออกจากเครื่องนี้ไหม?")) return;
-  await post("/brains/key", { key: "" });
-  loadBrains();
-});
 document.getElementById("pullBtn").addEventListener("click", async () => {
   const box = document.getElementById("pullInput");
   if (!box.value.trim()) return;
@@ -235,7 +313,7 @@ async function checkEngine(start) {
     const low = s.ram_gb && s.ram_gb < 8;
     const ram = document.getElementById("engineRam");
     ram.textContent = s.ram_gb ? (low
-      ? `เครื่องนี้มีแรม ${s.ram_gb} GB น้อยเกินไปสำหรับสมองในตัว (ควรมี 8 GB ขึ้นไป) แนะนำใช้ Claude / ChatGPT แทน`
+      ? `เครื่องนี้มีแรม ${s.ram_gb} GB น้อยเกินไปสำหรับสมองในตัว (ควรมี 8 GB ขึ้นไป) แนะนำใช้ Claude / ChatGPT / Gemini แทน`
       : `เครื่องนี้มีแรม ${s.ram_gb} GB พอใช้สมองในตัวได้`) : "";
     ram.style.color = low ? "var(--danger, #ff8a80)" : "";
     clearInterval(engineTimer); engineTimer = null;

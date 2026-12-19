@@ -4,6 +4,7 @@
   builtin:<ชื่อ>  สมองในตัวเดแม็ก (engine.py) ไม่ต้องมี Ollama — ค่าเริ่มต้นของเดแม็กตัวใหม่
   ollama:<ชื่อ>   โมเดลใน Ollama (ในเครื่อง ฟรี / หรือโมเดลคลาวด์ของ Ollama ที่ชื่อมีคำว่า cloud)
   claude:<ชื่อ>   Claude ผ่าน Claude API (คิดเงินตามการใช้ จากเครดิตที่เติมไว้ใน console.anthropic.com)
+  gemini:<ชื่อ>   Gemini ผ่าน Gemini API ของ Google (กุญแจจาก aistudio.google.com มีแบบฟรีให้ลอง)
 """
 
 import json
@@ -28,6 +29,14 @@ CLAUDE_MODELS = [
     ("claude-sonnet-5-5", "Claude Sonnet 5.5", "ฉลาดและเร็ว ราคากลาง ๆ"),
     ("claude-haiku-5-5", "Claude Haiku 5.5", "เร็วและถูกที่สุด"),
 ]
+# Gemini (19 ธ.ค. เช็กกับหน้าเว็บทางการ aistudio.google.com/docs/models): เอาแค่ 3 ตัว รายการจะได้ไม่ยาว
+GEMINI_MODELS = [
+    ("gemini-3.8-flash", "Gemini 3.8 Flash", "ฉลาดและเร็ว ใช้แบบฟรีได้"),
+    ("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", "เร็วและถูกที่สุด"),
+    ("gemini-3.1-pro-preview", "Gemini 3.1 Pro", "ฉลาดที่สุด ต้องเปิดจ่ายเงินก่อน (ไม่มีแบบฟรี)"),
+]
+# ช่องเก็บกุญแจแต่ละค่ายใน demak_secrets.json
+KEY_NAMES = {"claude": "anthropic_api_key", "gemini": "gemini_api_key"}
 # รุ่นที่รองรับ "สมองสำรอง": ถ้า Claude ปฏิเสธจะตอบด้วยเหตุผลด้านความปลอดภัย ระบบของ Anthropic จะลองรุ่นอื่นให้เอง
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5"}
 
@@ -63,16 +72,21 @@ def set_current(brain_id: str) -> None:
     _write(SETTINGS_FILE, s)
 
 
-def has_key() -> bool:
-    return bool(_read(SECRETS_FILE).get("anthropic_api_key"))
+def has_key(provider: str = "claude") -> bool:
+    return bool(_read(SECRETS_FILE).get(KEY_NAMES[provider]))
 
 
-def set_key(key: str) -> None:
+def keys() -> dict:
+    """ค่ายไหนใส่กุญแจแล้วบ้าง (ไม่ส่งตัวกุญแจออกไป)"""
+    return {p: has_key(p) for p in KEY_NAMES}
+
+
+def set_key(key: str, provider: str = "claude") -> None:
     s = _read(SECRETS_FILE)
     if key.strip():
-        s["anthropic_api_key"] = key.strip()
+        s[KEY_NAMES[provider]] = key.strip()
     else:
-        s.pop("anthropic_api_key", None)
+        s.pop(KEY_NAMES[provider], None)
     _write(SECRETS_FILE, s)
 
 
@@ -82,6 +96,8 @@ def label(brain_id: str) -> str:
         return engine.MODELS.get(name, engine.MODELS[engine.DEFAULT])["label"]
     if kind == "claude":
         return next((l for m, l, _ in CLAUDE_MODELS if m == name), name) + " (API)"
+    if kind == "gemini":
+        return next((l for m, l, _ in GEMINI_MODELS if m == name), name) + " (API)"
     if kind == "claudecode":
         return next((l for m, l, _ in CLAUDE_CODE_MODELS if m == name), name)
     if kind == "codex":
@@ -158,7 +174,7 @@ def fast_eyes(brain_id: str | None = None) -> bool:
     kind = (brain_id or current()).partition(":")[0]
     if kind in ("codex", "claudecode"):
         return ready(kind)
-    return kind == "claude" and has_key()
+    return kind in KEY_NAMES and has_key(kind)
 
 
 def local_brain() -> str:
@@ -198,8 +214,17 @@ def list_brains() -> list[dict]:
     # Claude แบบคีย์ API: โผล่เมื่อใส่กุญแจแล้ว (19 ธ.ค.) หรือกำลังเลือกใช้อยู่
     for model, name, note in CLAUDE_MODELS:
         if has_key() or current() == f"claude:{model}":
-            out.append({"id": f"claude:{model}", "label": name + " (API)", "kind": "claude", "note": note + " · จ่ายแยกด้วยคีย์ API"})
+            out.append({"id": f"claude:{model}", "label": name + " (API)", "kind": "claude", "note": note + " · จ่ายตามใช้ด้วยกุญแจ API"})
+    for model, name, note in GEMINI_MODELS:
+        if has_key("gemini") or current() == f"gemini:{model}":
+            out.append({"id": f"gemini:{model}", "label": name + " (API)", "kind": "gemini", "note": note + " · ใช้กุญแจ Gemini"})
+    for b in out:  # 🗂️ กลุ่มตามค่าย ให้หน้าเลือกสมองพับเป็นหมวด ไม่ยาวเป็นหางว่าว
+        b["group"] = GROUPS.get(b["id"].partition(":")[0], "other")
     return out
+
+
+GROUPS = {"builtin": "local", "ollama": "local", "claude": "claude", "claudecode": "claude",
+          "codex": "chatgpt", "chatgpt": "chatgpt", "gemini": "gemini"}
 
 
 # ---------- Claude ผ่าน Claude Code (ใช้แพ็กเกจรายเดือนของเจ้าของ ไม่ต้องมีคีย์) ----------
@@ -434,6 +459,8 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
             raise BrainError(str(e)) from e
     elif kind == "claude":
         yield from _claude(system, history, name, images)
+    elif kind == "gemini":
+        yield from _gemini(system, history, name, images)
     elif kind == "claudecode":
         got = False
         try:
@@ -480,6 +507,67 @@ def _ollama(system, history, model, images=None):
         raise BrainError("เชื่อมต่อ Ollama ไม่ได้ เปิดโปรแกรม Ollama ก่อนนะคะ") from e
 
 
+def _gemini(system, history, model, images=None):
+    """Gemini API (Google) แบบส่งทีละคำ · ใช้ httpx ที่มากับไลบรารี anthropic อยู่แล้ว ไม่ต้องสร้างแอปใหม่"""
+    import base64
+
+    import httpx
+
+    key = _read(SECRETS_FILE).get(KEY_NAMES["gemini"])
+    if not key:
+        raise BrainError("ยังใช้ Gemini ไม่ได้: ใส่กุญแจ Gemini ในหน้าเลือกสมองก่อน")
+    contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": str(m["content"])}]}
+                for m in history if m["role"] in ("user", "assistant")]
+    while contents and contents[0]["role"] != "user":  # ข้อความแรกต้องเป็นของผู้ใช้
+        contents.pop(0)
+    if images and contents:
+        contents[-1]["parts"] = [{"inline_data": {"mime_type": "image/png", "data": base64.b64encode(img).decode()}}
+                                 for img in images] + contents[-1]["parts"]
+    body = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
+            "generationConfig": {"maxOutputTokens": 8000}}
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
+    try:
+        with httpx.stream("POST", url, json=body, headers={"x-goog-api-key": key}, timeout=httpx.Timeout(120, connect=15)) as r:
+            if r.status_code != 200:
+                r.read()
+                try:
+                    err = r.json().get("error", {})
+                except ValueError:
+                    err = {}
+                msg = str(err.get("message", ""))
+                if r.status_code in (400, 401, 403) and ("API key" in msg or "API_KEY" in str(err)):
+                    raise BrainError("ยังใช้ Gemini ไม่ได้: กุญแจไม่ถูกต้อง ใส่กุญแจใหม่ในหน้าเลือกสมอง")
+                if r.status_code == 403:
+                    raise BrainError("กุญแจ Gemini นี้ไม่มีสิทธิ์ใช้รุ่นนี้")
+                if r.status_code == 404:
+                    raise BrainError(f"ไม่พบรุ่น {model}")
+                if r.status_code == 429:
+                    raise BrainError("ใช้ Gemini ถี่เกินไป หรือโควตาฟรีหมด รอสักครู่แล้วลองใหม่ (รุ่น Pro ต้องเปิดจ่ายเงินก่อน)")
+                raise BrainError(f"Gemini มีปัญหา ({r.status_code}) {msg[:120]}".strip())
+            blocked = False
+            for line in r.iter_lines():
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    chunk = json.loads(line[5:])
+                except ValueError:
+                    continue
+                for c in chunk.get("candidates", []):
+                    for part in c.get("content", {}).get("parts", []):
+                        if part.get("text") and not part.get("thought"):
+                            yield part["text"]
+                    if c.get("finishReason") in ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST"):
+                        blocked = True
+                if chunk.get("promptFeedback", {}).get("blockReason"):
+                    blocked = True
+            if blocked:
+                yield "\n\n(Gemini ขอไม่ตอบเรื่องนี้)"
+    except httpx.TimeoutException as e:
+        raise BrainError("Gemini ตอบช้าเกินไป ลองใหม่อีกครั้ง") from e
+    except httpx.HTTPError as e:
+        raise BrainError("ต่ออินเทอร์เน็ตไม่ได้ (สมอง Gemini ต้องใช้เน็ต)") from e
+
+
 def _claude(system, history, model, images=None):
     key = _read(SECRETS_FILE).get("anthropic_api_key")
     # ไม่มีรหัสในแอป: ให้ SDK หาเอง (ตัวแปร ANTHROPIC_API_KEY หรือการล็อกอินด้วย `ant auth login`)
@@ -514,9 +602,9 @@ def _claude(system, history, model, images=None):
         if final.stop_reason == "refusal":
             yield "\n\n(Claude ขอไม่ตอบเรื่องนี้)"
     except anthropic.AuthenticationError as e:
-        raise BrainError("ยังใช้ Claude ไม่ได้: ไม่มีรหัส หรือรหัสไม่ถูกต้อง ใส่รหัสใหม่ในหน้าเลือกสมอง") from e
+        raise BrainError("ยังใช้ Claude ไม่ได้: กุญแจไม่ถูกต้อง ใส่กุญแจใหม่ในหน้าเลือกสมอง") from e
     except anthropic.PermissionDeniedError as e:
-        raise BrainError("รหัส Claude นี้ไม่มีสิทธิ์ใช้รุ่นนี้") from e
+        raise BrainError("กุญแจ Claude นี้ไม่มีสิทธิ์ใช้รุ่นนี้") from e
     except anthropic.NotFoundError as e:
         raise BrainError(f"ไม่พบรุ่น {model}") from e
     except anthropic.RateLimitError as e:
@@ -534,4 +622,4 @@ def _claude(system, history, model, images=None):
     except TypeError as e:  # SDK แจ้งแบบนี้เมื่อไม่มีรหัส/ไม่ได้ล็อกอินเลย
         if "authentication" not in str(e):
             raise
-        raise BrainError("ยังใช้ Claude ไม่ได้: ใส่รหัส Claude ในหน้าเลือกสมองก่อน") from e
+        raise BrainError("ยังใช้ Claude ไม่ได้: ใส่กุญแจ Claude ในหน้าเลือกสมองก่อน") from e
