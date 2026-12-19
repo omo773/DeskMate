@@ -899,10 +899,12 @@ func _process(d: float) -> void:
 
 func _update_passthrough() -> void:
 	# ให้รับคลิกเฉพาะตัวเดแม็กและกรอบคำพูด ส่วนอื่นคลิกทะลุไปโดนโปรแกรมข้างหลังได้
+	# ⚠️ บน Windows ส่วนที่อยู่นอกกรอบนี้จะ "ไม่ถูกวาด" ด้วย: อะไรที่อยากให้เห็นต้องอยู่ในรายการข้างล่าง
+	# (1.3.1: ลืมใส่ป้ายเวลา ป้ายเลยหายบนจอจริง ทั้งที่ทดสอบในภาพจำลองเห็น)
 	var r := sprite_rect()
 	if pressed:  # กำลังลาก: ให้ทั้งหน้าต่างรับเมาส์ จะได้ไม่หลุด
 		r = Rect2(Vector2.ZERO, Vector2(W, H))
-	for c in [bubble, input]:
+	for c in [bubble, input, clock_box]:
 		if c.visible:
 			r = r.merge(c.get_global_rect())
 	if r == last_passthrough:
