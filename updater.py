@@ -43,8 +43,8 @@ def parse(tag: str) -> tuple:
     return tuple(out)
 
 
-def newer(tag: str, than: str = VERSION) -> bool:
-    a, b = parse(tag), parse(than)
+def newer(tag: str, than: str | None = None) -> bool:
+    a, b = parse(tag), parse(than or VERSION)
     n = max(len(a), len(b))
     return a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
 
