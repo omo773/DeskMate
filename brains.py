@@ -302,6 +302,10 @@ def _claude_code(system, history, model, images=None):
                         yield d["text"]
                 elif kind == "result":
                     failed = bool(m.get("is_error"))
+                    u = m.get("usage") or {}
+                    if u:  # 📊 โทเคนจริง (รวมส่วนที่ Claude จำไว้ให้)
+                        _exact(u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+                               + u.get("cache_creation_input_tokens", 0), u.get("output_tokens", 0))
                     final = str(m.get("result") or "")
             proc.wait(10)
         finally:
@@ -427,12 +431,83 @@ def pull(name: str) -> None:
 
 
 # ---------- คิด ----------
+_tl = threading.local()  # 📊 สมองที่ตอบจริง + โทเคนจริงที่ค่ายบอกมา (ถ้ามี) ของคำขอนี้
+
+
+def _exact(tokens_in, tokens_out) -> None:
+    """สมองบอกจำนวนโทเคนจริงมา: จดไว้ให้มิเตอร์ใช้แทนตัวเลขประมาณ"""
+    try:
+        _tl.exact = (int(tokens_in or 0), int(tokens_out or 0))
+    except (TypeError, ValueError):
+        pass
+
+
 def stream(system: str, history: list[dict], brain_id: str | None = None, images: list[bytes] | None = None,
+           context: str = ""):
+    """ด่านกลาง: ทุกงานที่ใช้สมองผ่านตรงนี้ (แชท แปลเกม ทำบนจอ) → นับโทเคนลงมิเตอร์ แล้วส่งต่อให้ _route
+    (ของที่ช่วยประหยัดโทเคนในอนาคต เช่น ย่อแชทเก่า ย่อรูป ใส่ที่นี่ที่เดียวได้ผลทุกค่าย)"""
+    import usage
+
+    _tl.exact, _tl.used = None, None
+    if (brain_id or current()).partition(":")[0] not in ("builtin", "ollama"):
+        history = _trim(history)  # 💰 สมองออนไลน์คิดโทเคน: ตัดแชทเก่าที่ยาวเกิน (สมองในเครื่องฟรี ส่งครบเหมือนเดิม)
+    out = []
+    try:
+        for piece in _route(system, history, brain_id, images, context):
+            out.append(piece)
+            yield piece
+    finally:
+        if out:  # ตอบได้อย่างน้อยบางส่วน = คิดโทเคนไปแล้ว
+            try:
+                if _tl.exact:
+                    t_in, t_out, exact = *_tl.exact, True
+                else:
+                    sent = system + context + "".join(str(m.get("content", "")) for m in history)
+                    t_in = usage.estimate(sent) + usage.IMAGE_TOKENS * len(images or [])
+                    t_out, exact = usage.estimate("".join(out)), False
+                usage.record(_tl.used or brain_id or current(), t_in, t_out, exact)
+            except Exception as e:  # noqa: BLE001 — มิเตอร์พังต้องไม่ทำให้แชทพัง
+                print(f"[usage] จดไม่ได้: {e}")
+
+
+# 💰 ประหยัดโทเคน (รุ่น 1.3) — ใช้กับสมองออนไลน์ทุกค่าย
+KEEP_RECENT = 6        # ข้อความล่าสุดกี่ข้อความที่ส่งครบทุกตัวอักษร
+OLD_CHARS = 600        # ข้อความเก่ากว่านั้น ตัดเหลือเท่านี้ (โค้ดยาว ๆ ในคำตอบเก่ากินโทเคนมาก)
+HISTORY_BUDGET = 5000  # แชทย้อนหลังรวมไม่เกินประมาณกี่โทเคน (เกินแล้วทิ้งข้อความเก่าสุดก่อน)
+
+
+def _trim(history: list[dict]) -> list[dict]:
+    import usage
+
+    out = []
+    for i, m in enumerate(history):
+        text = str(m.get("content", ""))
+        if i < len(history) - KEEP_RECENT and len(text) > OLD_CHARS:
+            m = {**m, "content": text[:OLD_CHARS] + " …(ข้อความเก่า ตัดให้สั้นเพื่อประหยัด)"}
+        out.append(m)
+    while len(out) > KEEP_RECENT and sum(usage.estimate(str(m.get("content", ""))) for m in out) > HISTORY_BUDGET:
+        out.pop(0)
+    while out and out[0].get("role") != "user":  # ข้อความแรกต้องเป็นของผู้ใช้
+        out.pop(0)
+    return out
+
+
+def _ctx_in_last(history: list[dict], context: str) -> list[dict]:
+    """ข้อมูลที่เปลี่ยนทุกคำถาม (โน้ต ผลค้นเน็ต) ใส่ท้ายคำถามล่าสุด แทนการต่อท้ายชิป
+    → ส่วนชิปเหมือนเดิมทุกครั้ง ค่ายสมองจำไว้ได้ (แคช) คิดโทเคนถูกลง/ตอบเร็วขึ้น"""
+    if not context.strip() or not history or history[-1].get("role") != "user":
+        return history
+    last = history[-1]
+    return history[:-1] + [{**last, "content": f"{last['content']}\n\n[ข้อมูลประกอบคำถามนี้]\n{context.strip()}"}]
+
+
+def _route(system: str, history: list[dict], brain_id: str | None = None, images: list[bytes] | None = None,
            context: str = ""):
     """ส่งข้อความให้สมองที่เลือก แล้วส่งคำตอบออกมาทีละชิ้น
     images = รูป (PNG) ที่แนบไปกับข้อความล่าสุด ให้สมองที่มองเห็นได้ดู (เช่น ภาพหน้าจอ)
     context = ข้อมูลที่เปลี่ยนทุกคำถาม (โน้ต ผลค้นเน็ต) สมองในตัวจะได้รับแยก ส่วนสมองอื่นต่อท้าย system"""
     brain_id = brain_id or current()
+    _tl.used = brain_id
     kind, _, name = brain_id.partition(":")
     # 🧩 แบ่งหน้าที่ (18 ธ.ค. โอมให้เลือก): Claude แพ็กเกจดูภาพไม่ได้ → งานดูจอ/ดูรูปส่งให้ ChatGPT เอง
     if images and kind == "claudecode":
@@ -440,7 +515,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
         if vision and ready("codex") and vision.partition(":")[0] not in ("claudecode", "builtin"):
             got = False
             try:
-                for piece in stream(system, history, vision, images, context):
+                for piece in _route(system, history, vision, images, context):
                     if piece:
                         got = True
                     yield piece
@@ -449,7 +524,9 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
                 if got:
                     raise
         # ไม่มี Codex หรือยังไม่ทันตอบ → Claude ดูรูปเอง (18 ธ.ค. ส่งรูปให้ Claude แพ็กเกจได้แล้ว)
-    if kind != "builtin":
+    if kind in ("claude", "gemini", "claudecode"):
+        history = _ctx_in_last(history, context)  # 💰 ชิปคงที่ → แคชได้
+    elif kind != "builtin":
         system += context
     if kind == "builtin":
         engine.use(name if brain_id.startswith("builtin:") else engine.DEFAULT)
@@ -473,6 +550,7 @@ def stream(system: str, history: list[dict], brain_id: str | None = None, images
                 raise
             # Claude ล่ม/โควตาเต็ม/ช้าเกิน ก่อนตอบสักคำ → ให้ ChatGPT ตอบแทน (คนคุยไม่ต้องสลับสมองเอง)
             print(f"[brains] Claude ตอบไม่ได้ ({str(e)[:80]}) ใช้ {backup} แทน")
+            _tl.used = backup
             yield from _codex(system, history, backup.partition(":")[2], images)
     elif kind == "codex":
         yield from _codex(system, history, name, images)
@@ -560,6 +638,10 @@ def _gemini(system, history, model, images=None):
                         blocked = True
                 if chunk.get("promptFeedback", {}).get("blockReason"):
                     blocked = True
+                um = chunk.get("usageMetadata")
+                if um:  # 📊 โทเคนจริงจาก Google (ก้อนท้ายมีครบ)
+                    _exact(um.get("promptTokenCount", 0),
+                           um.get("candidatesTokenCount", 0) + um.get("thoughtsTokenCount", 0))
             if blocked:
                 yield "\n\n(Gemini ขอไม่ตอบเรื่องนี้)"
     except httpx.TimeoutException as e:
@@ -586,7 +668,8 @@ def _claude(system, history, model, images=None):
     args = dict(
         model=model,
         max_tokens=8000,
-        system=system,
+        # 💰 ชิปเหมือนเดิมทุกข้อความ: ให้ Claude จำไว้ (ส่วนที่จำไว้คิดราคาแค่ ~10%)
+        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         messages=msgs,
         output_config={"effort": "low"},  # คุยเล่น/ถามตอบ: effort ต่ำพอ และตอบเร็ว
     )
@@ -599,6 +682,8 @@ def _claude(system, history, model, images=None):
             for text in s.text_stream:
                 yield text
             final = s.get_final_message()
+        u = final.usage
+        _exact(u.input_tokens + (u.cache_read_input_tokens or 0) + (u.cache_creation_input_tokens or 0), u.output_tokens)
         if final.stop_reason == "refusal":
             yield "\n\n(Claude ขอไม่ตอบเรื่องนี้)"
     except anthropic.AuthenticationError as e:

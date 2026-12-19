@@ -93,6 +93,28 @@ async function setScope(on) {
 }
 // ----- 🎯 แท็บแปลเกม: บทพูดที่สโคปเก็บมา (แยกจากแชท กดแปลทีละบท ลบได้) -----
 let scopeLast = -1, tab = "chat";
+let scopeRevision = -1, scopeBusy = [], scopeSaving = false, scopeRead = 0;
+let scopeSaveError = "";
+const scopeOptions = document.createElement("div");
+scopeOptions.className = "scopeOptions";
+scopeOptions.innerHTML = '<label><input type="checkbox" disabled> แปลบทใหม่เอง</label><span role="status"></span>';
+document.getElementById("scopeList").before(scopeOptions);
+const scopeAuto = scopeOptions.querySelector("input");
+const scopeMessage = scopeOptions.querySelector("span");
+scopeAuto.addEventListener("change", async () => {
+  scopeSaving = scopeAuto.disabled = true;
+  try {
+    const result = await post("/scope/auto", { on: scopeAuto.checked });
+    if (result.auto !== scopeAuto.checked) throw new Error();
+    scopeSaveError = "";
+  } catch {
+    scopeAuto.checked = !scopeAuto.checked;
+    scopeSaveError = "บันทึกไม่ได้ ลองอีกครั้ง";
+  } finally {
+    scopeMessage.textContent = scopeSaveError;
+    scopeSaving = scopeAuto.disabled = false;
+  }
+});
 function setTab(t) {
   tab = t;
   document.body.classList.toggle("tab-scope", t === "scope");
@@ -109,11 +131,22 @@ async function syncScope() {
   const tg = document.getElementById("scopeToggle");
   tg.innerHTML = scopeOn ? icon("stop") + " ปิดสโคป" : icon("target") + " เปิดสโคป";
   tg.classList.toggle("on", scopeOn);
-  if (s.last !== scopeLast && tab === "scope") loadScopeLines();
+  if (!scopeSaving && typeof s.auto === "boolean") {
+    scopeAuto.disabled = false;
+    scopeAuto.checked = s.auto;
+    scopeMessage.textContent = scopeSaveError || s.autoError || "";
+  }
+  const busy = s.busy || [];
+  const changed = s.revision !== scopeRevision || busy.join() !== scopeBusy.join();
+  scopeBusy = busy;
+  if ((changed || s.last !== scopeLast) && tab === "scope") loadScopeLines(s.revision);
 }
-async function loadScopeLines() {
+async function loadScopeLines(revision = scopeRevision) {
+  const read = ++scopeRead;
   let lines = [];
   try { lines = await fetch("/scope/lines").then(r => r.json()); } catch { return; }
+  if (read !== scopeRead) return;
+  scopeRevision = revision;
   const box = document.getElementById("scopeList"), wrap = document.getElementById("scopeLog");
   const atBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 60;
   const newer = lines.length && lines[lines.length - 1].id !== scopeLast;
@@ -122,10 +155,10 @@ async function loadScopeLines() {
     <div class="sline" data-id="${l.id}">
       <button type="button" class="x" title="ลบบทนี้" aria-label="ลบบทนี้"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
       <div class="en" lang="en">${escHtml(l.en)}</div>
-      <div class="th">${l.th ? escHtml(l.th) : `<button type="button" class="sbtn tr">แปล</button>`}</div>
+      <div class="th">${l.th ? escHtml(l.th) : scopeBusy.includes(l.id) ? "กำลังแปล…" : `<button type="button" class="sbtn tr">แปล</button>`}</div>
       <div class="t">${escHtml(l.t || "")}</div>
     </div>`).join("")
-    : `<div class="sempty">ยังไม่มีบทพูด<br>เปิดสโคปแล้วเล็งที่ช่องบทพูดในเกม<br>บทพูดภาษาอังกฤษจะเด้งมาที่นี่ กดแปลเฉพาะบทที่อยากรู้</div>`;
+    : `<div class="sempty">ยังไม่มีบทพูด<br>เปิดสโคปแล้วลากกรอบรอบบทพูดในเกม<br>ถ้าบทไหนยังไม่มีคำแปล กดแปลใต้บทนั้นได้เลย</div>`;
   if (newer || atBottom) wrap.scrollTop = wrap.scrollHeight;
 }
 document.getElementById("scopeList").addEventListener("click", async e => {
@@ -141,7 +174,8 @@ document.getElementById("scopeList").addEventListener("click", async e => {
     e.target.textContent = "กำลังแปล…";
     try {
       const th = (await post("/scope/th", { id })).th;
-      e.target.parentElement.textContent = th;
+      if (line.isConnected) e.target.parentElement.textContent = th;
+      else loadScopeLines();
     } catch { e.target.disabled = false; e.target.textContent = "แปลอีกครั้ง"; }
   }
 });

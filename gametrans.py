@@ -1,14 +1,18 @@
 """🎮 สกิลแปลเกม (เฟส 1: กดปุ่มแล้วแปล)
 
 กด Ctrl+Alt+T (หรือเมนูในถาดไอคอน) → ถ่ายจอ → อ่านภาษาอังกฤษบนจอ (OCR ของ Windows)
-→ ให้สมองแปลเป็นไทย (ค่าเริ่มต้น Claude) → ร่างเดแม็กโชว์ในกรอบคำพูด
+→ ให้สมองแปลเป็นไทย (ค่าเริ่มต้นสมองในตัว) → ร่างเดแม็กโชว์ในกรอบคำพูด
 
 พจนานุกรมเกม: แก้ไฟล์ game_dictionary.txt (บรรทัดละคำ: คำอังกฤษ = คำไทย)
 """
 
 import ctypes
+import hashlib
+import json
 import re
 import subprocess
+import threading
+from collections import OrderedDict
 from ctypes import wintypes
 
 import brains
@@ -17,6 +21,10 @@ import petctl
 from chip import APP_DIR
 
 DICT_FILE = APP_DIR / "game_dictionary.txt"
+CACHE_FILE = APP_DIR / "demak_transcache.json"
+CACHE_MAX = 2000
+_cache = None
+_translate_lock = threading.Lock()
 DEFAULT_BRAIN = "builtin:qwen3.5-4b"  # ค่าเริ่มต้นของเดแม็กตัวใหม่ = สมองในตัว เปลี่ยนเป็น Claude ได้ใน 🧩
 
 # เกม/ระบบกันโกงที่ห้ามจับภาพจอระหว่างเล่น (เสี่ยงโดนแบน) — เจอโปรแกรมพวกนี้เปิดอยู่ สกิลจะไม่ทำงาน
@@ -70,7 +78,7 @@ def dictionary() -> dict[str, str]:
     if not DICT_FILE.exists():
         DICT_FILE.write_text(DEFAULT_DICT, encoding="utf-8")
     out = {}
-    for line in DICT_FILE.read_text(encoding="utf-8").splitlines():
+    for line in DICT_FILE.read_text(encoding="utf-8-sig").splitlines():
         if line.strip().startswith("#") or "=" not in line:
             continue
         en, _, th = line.partition("=")
@@ -117,20 +125,79 @@ def read_screen_text() -> str:
     return "\n".join(lines)[:2500]
 
 
+def _memory():
+    global _cache
+    if _cache is None:
+        _cache = OrderedDict()
+        try:
+            saved = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+            if isinstance(saved, dict):
+                for key, value in saved.items():
+                    if isinstance(value, str) and value.strip():
+                        _cache[key] = value
+                        if len(_cache) > CACHE_MAX:
+                            _cache.popitem(last=False)
+        except (OSError, ValueError, RecursionError):
+            pass
+    return _cache
+
+
+def _normal(text):
+    return " ".join(text.casefold().split())
+
+
 def translate(text: str) -> tuple[str, str]:
-    """แปลข้อความ คืน (คำแปล, หมายเหตุ)"""
+    with _translate_lock:
+        return _translate(text, scope=False)
+
+
+def _translate(text, scope):
+    """เรียกภายใต้ _translate_lock เท่านั้น ทั้งจอกับสโคปใช้คำแปลสั้นร่วมกัน"""
     words = dictionary()
-    used = {en: th for en, th in words.items() if re.search(re.escape(en), text, re.I)}
-    system = TRANSLATE_PROMPT
+    source = _normal(text)
+    for en, th in words.items():
+        if _normal(en) == source:
+            return th, ""
+    # ทั้งจอหลายบรรทัดอาจตัดเมนูทิ้ง จึงไม่ใช้ผลนั้นกับบทพูด
+    short = len(source) <= 240 and (scope or "\n" not in text.strip())
+    mode = "line" if short else ("scope" if scope else "screen")
+    key = hashlib.sha256(json.dumps([mode, words, source], ensure_ascii=False).encode()).hexdigest()
+    cache = _memory()
+    if key in cache:
+        cache.move_to_end(key)
+        return cache[key], ""
+    reply = warm.ask(text) if scope else None
+    note = ""
+    if reply is None:
+        prompt = SCOPE_PROMPT if scope or mode == "line" else TRANSLATE_PROMPT
+        used = {en: th for en, th in words.items() if _normal(en) in source}
+        reply, note = _ask(text, prompt, used)
+    if source and reply.strip() and len(reply) <= 4000 and not _scope_no_text(reply):
+        cache[key] = reply
+        if len(cache) > CACHE_MAX:
+            cache.popitem(last=False)
+        try:
+            brains._write(CACHE_FILE, cache)
+        except OSError:
+            pass  # เก็บในหน่วยความจำได้แม้เขียนไฟล์ไม่ได้
+    return reply, note
+
+
+def _ask(text, system, used):
     if used:
         system += "\nใช้คำแปลตามพจนานุกรมเกมของผู้ใช้นี้เสมอ:\n" + "\n".join(f"- {en} = {th}" for en, th in used.items())
     msgs = [{"role": "user", "content": text}]
     note = ""
+    selected = brain()
+    if selected.startswith("builtin:") and not brains.engine.ready(selected.partition(":")[2]):
+        installed = brains.engine.installed()
+        if installed:
+            selected = "builtin:" + installed[0]
     try:
-        reply = "".join(brains.stream(system, msgs, brain_id=brain()))
+        reply = "".join(brains.stream(system, msgs, brain_id=selected))
     except brains.BrainError as e:
         fallback = brains.local_brain()
-        if brain() == fallback:
+        if selected == fallback or selected.startswith("builtin:"):
             raise
         note = f"(ใช้ qwen แปลแทน เพราะ: {e})"
         reply = "".join(brains.stream(system, msgs, brain_id=fallback))
@@ -288,12 +355,86 @@ def _scope_no_text(reply: str) -> bool:
 
 
 def scope_translate(text: str) -> dict:
-    """🎯 แปลบทพูดที่สโคปเก็บมา (กดปุ่ม 🇹🇭 แปล) คืน {"text": คำแปล}
-    ใช้ Claude ที่เปิดค้างไว้ก่อน (เร็ว) ไม่ได้ค่อยแปลแบบเดิม"""
-    reply = warm.ask(text)
-    note = ""
-    if reply is None:
-        reply, note = translate(text)
+    with _translate_lock:
+        return _scope_result(text)
+
+
+def _scope_result(text):
+    reply, note = _translate(text, scope=True)
     if _scope_no_text(reply):
         return {"text": ""}
     return {"text": f"{plain(reply)}\n{note}".strip()}
+
+
+class ScopeAuto:
+    """ใช้กุญแจเดียวกับประวัติสโคป ปล่อยก่อนรอสมองเสมอ"""
+
+    def __init__(self, lock, load, save):
+        self.lock, self.load, self.save = lock, load, save
+        self.pending = self.active = None
+        self.running = False
+        self.revision = 0
+        self.error = ""
+
+    def _enabled(self):
+        settings = brains._read(brains.SETTINGS_FILE)
+        local = settings.get("translate_brain", DEFAULT_BRAIN).startswith("builtin:")
+        return settings.get("scope_auto", local)
+
+    def status(self):
+        with self.lock:
+            return {"auto": self._enabled(), "revision": self.revision, "autoError": self.error,
+                    "busy": [l["id"] for l in (self.active, self.pending) if l]}
+
+    def set_enabled(self, on):
+        with self.lock:
+            settings = brains._read(brains.SETTINGS_FILE)
+            if isinstance(on, bool):
+                settings["scope_auto"] = on
+                try:
+                    brains._write(brains.SETTINGS_FILE, settings)
+                except OSError:
+                    return {"error": True}
+                self.error = ""
+                if not on:
+                    self.pending = None
+        return self.status()
+
+    def added(self, line):
+        """เรียกใน scope_lock ทันทีหลังบันทึกบทใหม่ เก็บบทที่รอไว้แค่บทเดียว"""
+        self.pending = line.copy() if self._enabled() else None
+        self.error = ""
+        if self.pending and not self.running:
+            self.running = True
+            threading.Thread(target=self._work, daemon=True).start()
+
+    def _work(self):
+        while True:
+            with self.lock:
+                self.active = None
+                if not self.pending:
+                    self.running = False
+                    return
+            try:
+                # ถ้ารอคนกดแปลเองหรือแปลทั้งจออยู่ ให้หยิบบทล่าสุดหลังรอเสร็จ
+                with _translate_lock:
+                    with self.lock:
+                        line, self.pending = self.pending, None
+                        if not line or not self._enabled() or line not in self.load():
+                            continue
+                        self.active = line
+                    th = _scope_result(line["en"])["text"]
+                with self.lock:
+                    lines = self.load()
+                    # คนเล่นอาจล้างประวัติ (เลขบทเริ่มใหม่) หรือกดแปลเองแล้ว
+                    if th and line in lines:
+                        lines[lines.index(line)]["th"] = th
+                        self.save(lines)
+                        self.revision += 1
+            except Exception:
+                with self.lock:
+                    if self.pending or not self._enabled():
+                        continue
+                    self.error = "แปลเองไม่สำเร็จ ลองกดแปลอีกครั้ง"
+                    if brain().startswith("builtin:") and not brains.engine.installed():
+                        self.error = "โหลดสมองในตัวที่หน้าแชทก่อน แล้วค่อยกดแปล"

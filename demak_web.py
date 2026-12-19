@@ -261,6 +261,9 @@ def scope_save(lines: list[dict]) -> None:
     tmp.replace(SCOPE_FILE)
 
 
+scope_auto = gametrans.ScopeAuto(scope_lock, scope_lines, scope_save)  # 🔁 สโคปแปลบทใหม่เอง (รุ่น 1.3, Codex)
+
+
 def scope_add(en: str) -> None:
     from datetime import datetime
 
@@ -269,6 +272,7 @@ def scope_add(en: str) -> None:
         lines.append({"id": (lines[-1]["id"] + 1) if lines else 1, "en": en, "th": "",
                       "t": datetime.now().strftime("%d/%m %H:%M")})
         scope_save(lines)
+        scope_auto.added(lines[-1])
 
 
 def scope_on() -> bool:
@@ -424,7 +428,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/scope":
             lines = scope_lines()
             self._json({"on": scope_on(), "note": SCOPE["note"], "count": len(lines),
-                        "last": lines[-1]["id"] if lines else 0})
+                        "last": lines[-1]["id"] if lines else 0, **scope_auto.status()})
         elif self.path == "/scope/lines":
             self._json(scope_lines())
         elif self.path == "/code":
@@ -468,6 +472,17 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/chatgpt/models":
             result = chatgpt_account.call("models")
             self._json(result.get("result", []) if result.get("ok") else [], 200 if result.get("ok") else 503)
+        elif self.path == "/update":  # 🔔 อัปเดตอัตโนมัติ (รุ่น 1.3) หน้าแชทถามทุกครั้งที่เปิด
+            import updater
+            on = load_settings().get("update_check", True)
+            if on and updater.status.get("state") == "idle":
+                updater.status["state"] = "checking"
+                threading.Thread(target=updater.check, daemon=True).start()  # เช็กวันละครั้ง (จำไว้ในไฟล์)
+            st = {k: v for k, v in updater.status.items() if k != "pid"}
+            self._json({**st, "version": updater.VERSION, "auto": on, "just_updated": updater.just_updated()})
+        elif self.path == "/usage":  # 📊 มิเตอร์โทเคน (รุ่น 1.3)
+            import usage
+            self._json(usage.summary(brains.label))
         elif self.path == "/brains":
             cur = brains.current()
             self._json({
@@ -540,6 +555,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": str(e) or type(e).__name__}, 400)
             return
 
+        if self.path == "/update":
+            import updater
+            act = str(data.get("action", ""))
+            if act == "auto":  # สวิตช์ใน ⚙️: เช็กรุ่นใหม่อัตโนมัติ
+                save_setting("update_check", bool(data.get("on")))
+            elif act == "check":
+                updater.check(force=True)
+            elif act == "start":
+                msg = updater.start()
+                if msg:
+                    self._json({"ok": False, "msg": msg})
+                    return
+            st = {k: v for k, v in updater.status.items() if k != "pid"}
+            self._json({"ok": True, **st, "version": updater.VERSION, "auto": load_settings().get("update_check", True)})
+            return
+
         if self.path == "/brains/link":
             kind = str(data.get("kind", ""))
             if kind not in ("claudecode", "codex"):
@@ -601,6 +632,9 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("type") in ("mini_thinking", "mini_reply", "mini_reply_live", "mini_live"):
                 push_event(data["type"], str(data.get("text", "")))
             self._json({"ok": True})
+            return
+        if self.path == "/scope/auto":
+            self._json(scope_auto.set_enabled(data.get("on")))
             return
         if self.path == "/scope/text":
             # สโคปส่งบทพูดภาษาอังกฤษในกรอบมา: เก็บไว้ในกล่องแปลเกมเลย ยังไม่แปล (เร็ว ไม่เปลืองสมอง) อยากรู้ค่อยกดแปล

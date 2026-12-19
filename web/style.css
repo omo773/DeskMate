@@ -282,6 +282,15 @@
   #scopeToggle.on { background: var(--tint); }
   #scopeToggle:hover, .tr:hover { filter: brightness(1.15); }
   #scopeList { display: grid; gap: 12px; }
+  .scopeOptions {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+    margin: 0 4px 10px; font-size: 15px; color: var(--soft);
+  }
+  .scopeOptions label {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 34px;
+    cursor: pointer; color: var(--warm);
+  }
+  .scopeOptions input { margin: 0; width: 18px; height: 18px; accent-color: var(--warm); cursor: pointer; }
   .sline {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; position: relative;
     background: var(--surface); border: 1px solid var(--edge); border-radius: 18px;

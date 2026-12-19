@@ -7,6 +7,9 @@ demak_settings.json
 demak_feedback.json
 demak_scope.json
 demak_secrets.json
+demak_usage.json
+demak_transcache.json
+demak_update.json
 demak_port.txt
 *.tmp
 # ไฟล์สำรองชิป และโน้ต/บทเรียนที่วางไว้

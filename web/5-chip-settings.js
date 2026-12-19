@@ -127,7 +127,24 @@ function closeBrain() { document.body.classList.remove("brain-open"); input.focu
 document.getElementById("brainBtn").addEventListener("click", openBrain);
 document.getElementById("closeBrain").addEventListener("click", closeBrain);
 // ----- ⚙️ หน้าตั้งค่า -----
-function openSet() { document.body.classList.add("set-open"); loadFeatures(); syncPet(); syncVoice(); }
+function openSet() { document.body.classList.add("set-open"); loadFeatures(); syncPet(); syncVoice(); loadUsage(); }
+// 📊 มิเตอร์โทเคน (รุ่น 1.3): วันนี้ใช้สมองไหนไปเท่าไร · ตัวเลขจาก /usage (นับที่ด่านกลาง brains.stream)
+let usageRange = "today";
+const fmtTok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + " ล้าน" : n >= 1000 ? (n / 1000).toFixed(1) + " พัน" : String(n);
+async function loadUsage() {
+  let u;
+  try { u = await fetch("/usage").then(r => r.json()); } catch { return; }
+  const rows = u[usageRange] || [];
+  document.getElementById("usageWhen").textContent = usageRange === "today" ? "วันนี้" : "7 วันล่าสุด";
+  document.getElementById("usageWeek").textContent = usageRange === "today" ? "ดู 7 วัน" : "ดูวันนี้";
+  const total = rows.filter(r => !r.free).reduce((a, r) => a + r.in + r.out, 0);
+  document.getElementById("usageBox").innerHTML = rows.length ? rows.map(r => `
+    <div class="row"><span class="tx">${esc(r.label)}
+      <small>${r.n} ครั้ง · ส่งไป ${fmtTok(r.in)} · ตอบกลับ ${fmtTok(r.out)} โทเคน${r.estimated ? " (ประมาณ)" : ""}${r.free ? " · ฟรี" : ""}</small></span></div>`).join("")
+    + (total ? `<div class="row"><span class="tx"><b>รวมสมองออนไลน์ ${fmtTok(total)} โทเคน</b></span></div>` : "")
+    : `<div class="row"><span class="tx"><small>${usageRange === "today" ? "ยังไม่ได้ใช้สมองวันนี้" : "ยังไม่ได้ใช้สมองใน 7 วันนี้"}</small></span></div>`;
+}
+document.getElementById("usageWeek").addEventListener("click", () => { usageRange = usageRange === "today" ? "week" : "today"; loadUsage(); });
 function closeSet() { document.body.classList.remove("set-open"); }
 document.getElementById("setBtn").addEventListener("click", openSet);
 document.getElementById("closeSet").addEventListener("click", () => { closeSet(); input.focus(); });

@@ -3,7 +3,8 @@
 # ทำเหมือน installer.py: ก๊อปไป %LOCALAPPDATA%\Programs\Demak · ทางลัด · ลงทะเบียนถอนได้ · ติดตั้งทับ = อัปเดต ข้อมูลผู้ใช้ไม่หาย
 # ทดสอบ:  powershell -ExecutionPolicy Bypass -File app\install.ps1 -Dir <โฟลเดอร์> -Links <โฟลเดอร์ทางลัด> -NoRegister -NoRun -Quiet
 # ไฟล์นี้ต้องเป็น UTF-8 มี BOM (PowerShell 5.1 อ่านภาษาไทยไม่ออกถ้าไม่มี)
-param([string]$Dir, [string]$Links, [switch]$NoRegister, [switch]$NoRun, [switch]$Quiet)
+# -Update = แอปอัปเดตตัวเอง (updater.py): ชุดเล็กไม่มี Demak.exe ได้ · ไม่ทำทางลัดใหม่ · ลงทะเบียนเฉพาะถ้าเคยลงไว้ที่โฟลเดอร์นี้
+param([string]$Dir, [string]$Links, [switch]$NoRegister, [switch]$NoRun, [switch]$Quiet, [switch]$Update)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 # ทำทางลัดด้วย IShellLinkW (WScript.Shell ทำไม่ได้ถ้าที่อยู่มีภาษาไทย เช่นชื่อผู้ใช้ Windows เป็นภาษาไทย)
@@ -44,7 +45,7 @@ function Show-Box($text, $icon = 'Information') {
 $src = Split-Path $PSScriptRoot -Parent   # โฟลเดอร์ที่แตก zip ไว้ (มี Demak.exe)
 if (-not $Dir) { $Dir = Join-Path $env:LOCALAPPDATA 'Programs\Demak' }
 try {
-  if (-not (Test-Path "$src\Demak.exe")) { throw "ไม่เจอ Demak.exe ข้าง ๆ ไฟล์ติดตั้ง ลองแตกไฟล์ zip ใหม่ทั้งหมดก่อน" }
+  if (-not $Update -and -not (Test-Path "$src\Demak.exe")) { throw "ไม่เจอ Demak.exe ข้าง ๆ ไฟล์ติดตั้ง ลองแตกไฟล์ zip ใหม่ทั้งหมดก่อน" }
   Write-Host "กำลังติดตั้ง DeskMate ไปที่ $Dir"
   Write-Host "รอสักครู่ (ประมาณ 1 นาที) อย่าเพิ่งปิดหน้าต่างนี้..."
   New-Item -ItemType Directory -Force $Dir | Out-Null
@@ -71,6 +72,7 @@ try {
   # ทางลัดบนเดสก์ท็อป + เมนู Start
   $exe = Join-Path $Dir 'Demak.exe'
   if ($Links) { $places = @($Links) }
+  elseif ($Update) { $places = @() }   # อัปเดต: ทางลัดเดิมยังใช้ได้ (ผู้ใช้อาจลบ/ย้ายไว้ ไม่ไปสร้างคืน)
   else { $places = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) }
   foreach ($p in $places) {
     New-Item -ItemType Directory -Force $p | Out-Null
@@ -79,11 +81,12 @@ try {
   }
 
   # ลงทะเบียนใน "แอปที่ติดตั้ง" ให้ถอนได้ (คีย์เดียวกับตัวติดตั้ง .exe)
+  $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Demak'
+  if ($Update -and ((Get-ItemProperty $key -ErrorAction SilentlyContinue).InstallLocation -ne $Dir)) { $NoRegister = $true }
   if (-not $NoRegister) {
-    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Demak'
     New-Item $key -Force | Out-Null
     $kb = [int]((Get-ChildItem $Dir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
-    $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = '1.2'; Publisher = 'DeskMate'
+    $vals = @{ DisplayName = 'DeskMate'; DisplayVersion = '1.3'; Publisher = 'DeskMate'
                DisplayIcon = $exe; InstallLocation = $Dir
                UninstallString = "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Dir\uninstall.ps1`"" }
     foreach ($k in $vals.Keys) { Set-ItemProperty $key $k $vals[$k] }
@@ -93,6 +96,7 @@ try {
   }
 
   if (-not $NoRun) { Start-Process $exe -WorkingDirectory $Dir }
+  if ($Update) { Write-Host "อัปเดตเสร็จแล้ว"; exit 0 }
   Show-Box "ติดตั้งเสร็จแล้ว!`n`nมีทางลัด `"DeskMate`" บนเดสก์ท็อปและเมนู Start`nโฟลเดอร์ที่แตก zip ไว้ ลบทิ้งได้เลย"
 }
 catch {

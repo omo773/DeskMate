@@ -165,6 +165,18 @@
   </div>
 </div>
 
+<!-- 🔔 อัปเดตอัตโนมัติ (รุ่น 1.3): มีรุ่นใหม่บน GitHub → ถามก่อน ไม่อัปเดตเอง (web/8-update.js + updater.py) -->
+<div id="updBar" hidden>
+  <div class="wrap">
+    <b><svg class="icon" aria-hidden="true"><use href="#spark"/></svg> <span id="updTitle">มีรุ่นใหม่</span></b>
+    <small id="updText"></small>
+    <div class="track" id="updTrack" hidden><div id="updFill"></div></div>
+    <details id="updNotesBox" hidden><summary>รุ่นใหม่มีอะไรบ้าง</summary><pre id="updNotes"></pre></details>
+    <button type="button" id="updGo">อัปเดตเลย</button>
+    <button type="button" class="ghost" id="updLater">ไว้ทีหลัง</button>
+  </div>
+</div>
+
 <div id="shade"></div>
 <aside id="setDrawer" class="drawer" aria-label="ตั้งค่า">
   <div class="top"><h2><svg class="icon" aria-hidden="true"><use href="#gear"/></svg> ตั้งค่า</h2><button id="closeSet" title="ปิด">×</button></div>
@@ -188,11 +200,21 @@
       <label class="row"><span class="ic"><svg class="icon" aria-hidden="true"><use href="#thumb"/></svg></span><span class="tx">ให้คะแนนคำตอบ<small>ปุ่มให้คะแนน ใต้คำตอบ {{NAME}}เรียนรู้จากคะแนน</small></span><span class="sw"><input type="checkbox" data-f="rate"><span></span></span></label>
       <label class="row"><span class="ic"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></span><span class="tx">สมุดโน้ต<small>ปุ่มสมุดโน้ต บนหัวแอป</small></span><span class="sw"><input type="checkbox" data-f="notes"><span></span></span></label>
     </div>
+    <h3>📊 การใช้สมอง <span class="muted" id="usageWhen">วันนี้</span></h3>
+    <div class="group" id="usageBox">
+      <div class="row"><span class="tx"><small>ยังไม่ได้ใช้สมองวันนี้</small></span></div>
+    </div>
+    <p class="muted" style="margin:6px 2px 0">โทเคน = หน่วยที่สมองออนไลน์ใช้นับโควตา/คิดเงิน · สมองในเครื่องฟรี ไม่เสียอะไร
+      · <button type="button" class="ghost" id="usageWeek">ดู 7 วัน</button></p>
+
     <h3>ลึกขึ้นอีกนิด</h3>
     <div class="group">
       <div class="row" id="goModel"><span class="ic"><svg class="icon" aria-hidden="true"><use href="#brain"/></svg></span><span class="tx">สมอง เสียง และร่าง<small id="brainName2">…</small></span><span class="go">›</span></div>
       <div class="row" id="trainBtn"><span class="ic"><svg class="icon" aria-hidden="true"><use href="#cap"/></svg></span><span class="tx">สมุดฝึก{{NAME}}<small>เก็บบทคุยไว้ฝึกสมองของ{{NAME}}เอง</small></span><span class="go">›</span></div>
       <div class="row" id="chipBtn"><span class="ic"><svg class="icon" aria-hidden="true"><use href="#plug"/></svg></span><span class="tx">ชิปตัวตน<small>ชื่อ นิสัย กฎ · คะแนน · สำรองชิป</small></span><span class="go">›</span></div>
+      <label class="row"><span class="ic"><svg class="icon" aria-hidden="true"><use href="#spark"/></svg></span><span class="tx">เช็กรุ่นใหม่อัตโนมัติ<small id="updState">รุ่นนี้ …</small></span>
+        <span class="sw"><input type="checkbox" id="updSw"><span></span></span></label>
+      <div class="row" id="updCheck"><span class="ic"><svg class="icon" aria-hidden="true"><use href="#spark"/></svg></span><span class="tx">เช็กรุ่นใหม่ตอนนี้<small>ดูว่ามีรุ่นใหม่บน GitHub ไหม (ถามก่อนอัปเดตเสมอ)</small></span><span class="go">›</span></div>
       <div class="row" id="reset"><span class="ic"><svg class="icon" aria-hidden="true"><use href="#trash"/></svg></span><span class="tx">ล้างแชท<small>โน้ตในสมุดไม่หาย</small></span><span class="go">›</span></div>
     </div>
   </div>
@@ -411,6 +433,7 @@
 <!--#include web/4-brain.js-->
 <!--#include web/5-chip-settings.js-->
 <!--#include web/7-study-clock.js-->
+<!--#include web/8-update.js-->
 </script>
 <script>
 <!--#include web/6-side-theme.js-->

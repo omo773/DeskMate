@@ -121,7 +121,8 @@ DeskMate — ผู้ช่วย AI ส่วนตัว "แต้ม" (แ�
 # ตรวจซ้ำ: ห้ามมีไฟล์ส่วนตัวหลุดไป
 $personal = "demak_chip*", "chips", "demak_memory*", "demak_notes*", "demak_settings*", "demak_feedback*",
             "demak_secrets*", "chat_images", "taem_train*", "demak_port*", "place.cfg", ".pid", "*.zip", "avatar.*", "background.*", "สี.txt", "สรุป*", "*.gguf", "*.part",
-            "*Cubism*", "*.moc3", "*.model3.json", "demak_log*"  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
+            "*Cubism*", "*.moc3", "*.model3.json", "demak_log*",
+            "demak_*.json", "demak_*.tmp"  # ข้อมูลผู้ใช้ทุกอย่างของแอปชื่อ demak_*.json (สโคป มิเตอร์โทเคน คำแปลที่จำไว้ ฯลฯ) — ชุดแจกไม่มีสักไฟล์  # Live2D: ปลั๊กอิน/ตัวเครื่องยนต์/โมเดลตัวอย่าง ห้ามแจกต่อ
 $leak = Get-ChildItem $out -Recurse -Force -Include $personal |
   Where-Object { $_.FullName -notlike "*\pet\taem\avatar.png" }  # รูปหน้าแต้ม ไม่ใช่รูปส่วนตัว
 if ($leak) { Write-Host "หยุด: มีไฟล์ส่วนตัวหลุดเข้าไป:"; $leak.FullName; exit 1 }
@@ -130,3 +131,16 @@ if ((Get-FileHash dist\Demak.exe).Hash -ne (Get-FileHash "$out\Demak.exe").Hash)
 Compress-Archive -Path $out -DestinationPath "release\Demak.zip" -Force
 $mb = [math]::Round((Get-Item "release\Demak.zip").Length / 1MB, 1)
 Write-Host "เสร็จแล้ว: release\Demak.zip ($mb MB) ไม่มีไฟล์ส่วนตัว"
+
+# 🔔 ชุดอัปเดตเล็ก (รุ่น 1.3): เฉพาะโค้ดและรูป ไม่มี Demak.exe / ตัวรันสมอง / Godot / node.exe (ไม่กี่ MB)
+# แอปที่ติดตั้งแล้วโหลดไฟล์นี้ไปอัปเดตตัวเอง (updater.py) · แนบ update.zip เข้า GitHub Release เฉพาะรุ่นที่
+# Demak.exe, engine, godot_engine, node.exe ไม่เปลี่ยน — ถ้าเปลี่ยน อย่าแนบ แอปจะโหลด Demak.zip ชุดเต็มแทน
+$up = Join-Path $PSScriptRoot "release\update\Demak"
+New-Item -ItemType Directory -Force $up | Out-Null
+robocopy $out $up /E /XD "$out\engine" "$out\engine_gpu" "$out\godot_engine" "$out\notes" "$out\theme" `
+  /XF "$out\Demak.exe" "$out\game_dictionary.txt" "node.exe" /NFL /NDL /NJH /NJS /NP | Out-Null
+if (-not (Test-Path "$up\app\install.ps1") -or (Test-Path "$up\Demak.exe")) { Write-Host "หยุด: ชุดอัปเดตเล็กผิด"; exit 1 }
+Compress-Archive -Path $up -DestinationPath "release\update.zip" -Force
+$mb2 = [math]::Round((Get-Item "release\update.zip").Length / 1MB, 1)
+Write-Host "ชุดอัปเดตเล็ก: release\update.zip ($mb2 MB)"
+exit 0  # robocopy ตอบเลข 1 = ก๊อปสำเร็จ ไม่ใช่พัง
