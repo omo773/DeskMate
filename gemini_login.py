@@ -151,7 +151,9 @@ def _login_work() -> None:
         _install()
         status.update(state="login", msg="เปิดหน้าล็อกอิน Google ในเบราว์เซอร์แล้ว เลือกบัญชีแล้วกดยอมรับ แล้วกลับมาที่นี่")
         HOME.mkdir(parents=True, exist_ok=True)
-        _proc = run("ตอบแค่คำว่า ok", model="flash", timeout=300)  # เกิน 5 นาที = ปิดเอง
+        # ก่อนเปิดหน้าล็อกอิน Gemini CLI ถามทางช่องพิมพ์ว่า "Do you want to continue? [Y/n]" → ตอบ y ให้เลย
+        # (1.3.5 แรก: ส่งข้อความถามไปช่องเดียวกัน มันเลยอ่านเป็นคำตอบ "ไม่" แล้วยกเลิก · 1.3.6 แก้)
+        _proc = run("y\n", ask="ตอบแค่คำว่า ok", model="flash", timeout=300)  # เกิน 5 นาที = ปิดเอง
         ok = False
         for line in _proc.stdout:
             try:
@@ -163,6 +165,8 @@ def _login_work() -> None:
         err = done(_proc)
         if not (ok and _proc.returncode == 0 and logged_in()):
             low = err.lower()
+            if "cancelled by user" in low:
+                raise RuntimeError("ยกเลิกการล็อกอินแล้ว กดเชื่อมใหม่ได้เลย")
             if _proc.returncode not in (0, 1) and not low.strip():
                 raise RuntimeError("รอล็อกอินนานเกินไป หรือหน้าล็อกอินถูกปิด กดเชื่อมใหม่อีกครั้ง")
             raise RuntimeError("ยังล็อกอินไม่สำเร็จ ลองกดเชื่อมใหม่ " + _hint(low))
