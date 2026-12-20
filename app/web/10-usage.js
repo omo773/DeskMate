@@ -12,7 +12,7 @@ const paintUsage = (() => {
   popup.id = "usagePopup";
   popup.popover = "auto";
   popup.setAttribute("aria-label", button.title);
-  popup.innerHTML = '<div class="quotaTitle"><strong>การใช้งานวันนี้</strong><button type="button" aria-label="ปิด">×</button></div>';
+  popup.innerHTML = '<div class="quotaTitle"><strong>โควตาคงเหลือ</strong><button type="button" aria-label="ปิด">×</button></div>';
   document.body.append(popup);
   button.popoverTargetElement = popup;
   popup.querySelector("button").onclick = () => popup.hidePopover();
@@ -21,8 +21,8 @@ const paintUsage = (() => {
   const cards = [popup, settings].map(host => {
     const card = document.createElement("div");
     card.className = "quotaCard";
-    card.innerHTML = '<div class="quotaGrid"><div class="tokenRing"><b></b></div><div class="quotaList"></div></div>' +
-      '<p>วงแหวนแสดงโทเคนบัญชีและในเครื่องที่ใช้ผ่านแต้ม · ≈ ค่าประมาณ<br>เขียวคือเชื่อมต่อแล้ว ค่ายอาจไม่แจ้งยอดที่เหลือ</p>' +
+    card.innerHTML = '<div class="quotaGrid"><div class="quotaList"></div></div>' +
+      '<p>วงแหวนแสดงโควตาที่เหลือ · ตัวเลขข้างชื่อคือโทเคนที่ใช้ผ่านแต้ม · ≈ ค่าประมาณ</p>' +
       '<div class="apiMeter"></div>' +
       '<label>เมื่อสมองหลักตอบไม่ได้<select disabled aria-label="วิธีสลับสมองสำรอง">' +
       '<option value="ask">ถามก่อนทุกครั้ง</option><option value="auto">สลับเอง</option></select></label>' +
@@ -51,6 +51,7 @@ const paintUsage = (() => {
     const rows = data.providers;
     const total = rows.reduce((sum, r) => sum + r[period].tokens, 0);
     const list = card.querySelector(".quotaList");
+    const existing = new Map(Array.from(list.querySelectorAll(".limitWheel"), el => [el.dataset.id, el]));
     list.replaceChildren();
     let offset = 0;
     const stops = [];
@@ -75,17 +76,39 @@ const paintUsage = (() => {
         : " · ไม่ทราบเวลารีเซ็ต";
       if (row.state === "ready") detail.textContent = "เชื่อมแล้ว · ไม่ทราบโควตาคงเหลือ";
       if (row.state === "free") detail.textContent = "ใช้ในเครื่อง";
-      if (row.windows?.length) {
-        detail.textContent = row.windows.map(w => {
-          const span = w.minutes % 1440 === 0 ? w.minutes / 1440 + " วัน" : w.minutes % 60 === 0 ? w.minutes / 60 + " ชม." : w.minutes + " นาที";
-          const when = new Date(w.reset * 1000).toLocaleString("th-TH", {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-          return span + " เหลือ " + w.left + "% · รีเซ็ต " + when;
-        }).join("\n");
-        detail.style.whiteSpace = "pre-line";
-      }
       if (row.state === "free") value.textContent = "ฟรี";
       else value.textContent = (estimated ? "≈ " : "") + fmtTok(tokens);
       item.append(title, value, detail);
+      if (row.windows?.length) {
+        detail.remove();
+        const group = document.createElement("div");
+        group.className = "limitGroup";
+        for (const w of [...row.windows].sort((a,b) => a.minutes - b.minutes)) {
+          const id = row.id + "-" + w.minutes;
+          const span = w.minutes % 1440 === 0 ? w.minutes / 1440 + " วัน" : w.minutes % 60 === 0 ? w.minutes / 60 + " ชม." : w.minutes + " นาที";
+          const when = new Date(w.reset * 1000).toLocaleString("th-TH", {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+          const wheel = existing.get(id) || document.createElement("div");
+          wheel.className = "limitWheel";
+          wheel.dataset.id = id;
+          if (!wheel.childElementCount) wheel.innerHTML = '<span></span><div><strong></strong><time></time></div>';
+          const ring = wheel.firstElementChild;
+          const old = Number(wheel.dataset.left ?? 100);
+          wheel.dataset.left = w.left;
+          ring.textContent = w.left + "%";
+          ring.setAttribute("role","meter");
+          ring.setAttribute("aria-label", row.label + " เหลือรอบ " + span);
+          ring.setAttribute("aria-valuenow", w.left);
+          ring.style.setProperty("--arc", w.left + "%");
+          ring.style.setProperty("--color", w.left <= 10 ? "#ef6666" : w.left <= 25 ? "#f6b553" : color);
+          if (old !== w.left && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            ring.animate([{"--arc":old+"%"},{"--arc":w.left+"%"}], {duration:700,easing:"ease-out"});
+          }
+          wheel.querySelector("strong").textContent = "รอบ " + span;
+          wheel.querySelector("time").textContent = "รีเซ็ต " + when;
+          group.append(wheel);
+        }
+        item.append(group);
+      }
       list.append(item);
     }
     const meter = card.querySelector(".apiMeter");
@@ -100,8 +123,8 @@ const paintUsage = (() => {
       meter.append(line);
     }
     const fill = stops.length ? "conic-gradient(" + stops.join(",") + ")" : "var(--line)";
-    card.style.setProperty("--ring", fill);
-    card.querySelector(".tokenRing b").textContent = (rows.some(r => r[period].estimated) ? "≈" : "") + fmtTok(total);
+
+
     const select = card.querySelector("select");
     select.value = data.automatic ? "auto" : "ask";
     select.disabled = false;
@@ -131,7 +154,14 @@ const paintUsage = (() => {
       paint(data, usageRange);
     } catch { cards[0].querySelector("small[role=status]").textContent = "ยังอ่านยอดไม่ได้"; }
   }
-  popup.addEventListener("toggle", () => { if (popup.matches(":popover-open")) refresh(true); });
+  let updateWheels;
+  popup.addEventListener("toggle", () => {
+    clearInterval(updateWheels);
+    if (popup.matches(":popover-open")) {
+      refresh(true);
+      updateWheels = setInterval(() => refresh(true), 61000);
+    }
+  });
   refresh();
 
   // ถามแค่ครั้งที่กำลังส่งจากหน้าต่างนี้ อีกหน้าต่างไม่แย่งคำตอบ
