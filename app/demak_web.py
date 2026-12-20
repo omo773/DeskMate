@@ -330,6 +330,8 @@ def toggle_scope(on: bool | None = None) -> None:
 def _brain_allowed(brain_id: str) -> bool:
     """สมองที่ต้องล็อกอิน (Claude Code / Codex / Antigravity) เลือกได้เมื่อผู้ใช้กดเปิดใช้และล็อกอินแล้วเท่านั้น"""
     kind = brain_id.partition(":")[0]
+    if kind == "openai":
+        return brains.has_key(kind) and brain_id.partition(":")[2] in brains.OPENAI_MODELS
     return kind not in ("claudecode", "codex", "antigravity") or brains.ready(kind)
 
 
@@ -495,7 +497,9 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=updater.check, daemon=True).start()  # เช็กวันละครั้ง (จำไว้ในไฟล์)
             st = {k: v for k, v in updater.status.items() if k != "pid"}
             self._json({**st, "version": updater.VERSION, "auto": on, "just_updated": updater.just_updated()})
-        elif self.path == "/usage":  # 📊 มิเตอร์โทเคน (รุ่น 1.3)
+        elif self.path in ("/usage", "/usage/limits"):
+            if self.path == "/usage/limits" and brains.ready("codex"):
+                usage.refresh_codex(brains.codex_exe())
             self._json(usage.summary(brains.label, brains.ready))
         elif self.path == "/usage/pending":
             self._json(usage.pending())
@@ -529,7 +533,7 @@ class Handler(BaseHTTPRequestHandler):
         data = json.loads(self.rfile.read(length) or b"{}")
 
         if self.path in ("/geminicli/login", "/geminicli/logout", "/antigravity/login", "/antigravity/logout",
-                         "/usage/switch", "/usage/decide", "/side", "/saver", "/brains/link"):
+                         "/brains/key", "/usage/switch", "/usage/decide", "/side", "/saver", "/brains/link"):
             # เปิดเบราว์เซอร์/ลบข้อมูลล็อกอิน/เปลี่ยนสมอง: รับเฉพาะจากหน้าแอปเอง (กันเว็บอื่นแอบสั่ง · Codex รีวิว 1.3.5)
             if self.headers.get("Origin", "") != f"http://127.0.0.1:{self.server.server_port}" \
                     or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -867,7 +871,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/brains":
             brain_id = str(data.get("id", ""))
             # 1.3.10: เพิ่ม antigravity (1.3.9 ลืม → กดเลือกแล้วไม่เปลี่ยน)
-            if brain_id.startswith(("builtin:", "ollama:", "claude:", "gemini:", "claudecode:", "codex:", "chatgpt:",
+            if brain_id.startswith(("openai:", "builtin:", "ollama:", "claude:", "gemini:", "claudecode:", "codex:", "chatgpt:",
                                     "antigravity:")) and _brain_allowed(brain_id):
                 brains.set_current(brain_id)
                 if brain_id.startswith("builtin:"):

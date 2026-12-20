@@ -12,7 +12,7 @@ const paintUsage = (() => {
   popup.id = "usagePopup";
   popup.popover = "auto";
   popup.setAttribute("aria-label", button.title);
-  popup.innerHTML = '<div class="quotaTitle"><strong>โทเคนวันนี้</strong><button type="button" aria-label="ปิด">×</button></div>';
+  popup.innerHTML = '<div class="quotaTitle"><strong>การใช้งานวันนี้</strong><button type="button" aria-label="ปิด">×</button></div>';
   document.body.append(popup);
   button.popoverTargetElement = popup;
   popup.querySelector("button").onclick = () => popup.hidePopover();
@@ -22,14 +22,15 @@ const paintUsage = (() => {
     const card = document.createElement("div");
     card.className = "quotaCard";
     card.innerHTML = '<div class="quotaGrid"><div class="tokenRing"><b></b></div><div class="quotaList"></div></div>' +
-      '<p>วงแหวนแสดงสัดส่วนโทเคนที่ใช้ในแอป · ≈ ค่าประมาณ<br>เขียวคือเชื่อมต่อแล้ว ค่ายอาจไม่แจ้งยอดที่เหลือ</p>' +
+      '<p>วงแหวนแสดงโทเคนบัญชีและในเครื่องที่ใช้ผ่านแต้ม · ≈ ค่าประมาณ<br>เขียวคือเชื่อมต่อแล้ว ค่ายอาจไม่แจ้งยอดที่เหลือ</p>' +
+      '<div class="apiMeter"></div>' +
       '<label>เมื่อสมองหลักตอบไม่ได้<select disabled aria-label="วิธีสลับสมองสำรอง">' +
       '<option value="ask">ถามก่อนทุกครั้ง</option><option value="auto">สลับเอง</option></select></label>' +
       '<small role="status"></small>';
     host.append(card);
     const select = card.querySelector("select");
     select.onchange = async () => {
-      const msg = card.querySelector("small");
+      const msg = card.querySelector("small[role=status]");
       cards.forEach(c => c.querySelector("select").disabled = true);
       try {
         const result = await post("/usage/switch", {automatic: select.value === "auto"});
@@ -72,8 +73,31 @@ const paintUsage = (() => {
       if (row.state === "full") detail.textContent += row.reset
         ? " · รีเซ็ต " + new Date(row.reset * 1000).toLocaleString("th-TH", {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})
         : " · ไม่ทราบเวลารีเซ็ต";
+      if (row.state === "ready") detail.textContent = "เชื่อมแล้ว · ไม่ทราบโควตาคงเหลือ";
+      if (row.state === "free") detail.textContent = "ใช้ในเครื่อง";
+      if (row.windows?.length) {
+        detail.textContent = row.windows.map(w => {
+          const span = w.minutes % 1440 === 0 ? w.minutes / 1440 + " วัน" : w.minutes % 60 === 0 ? w.minutes / 60 + " ชม." : w.minutes + " นาที";
+          const when = new Date(w.reset * 1000).toLocaleString("th-TH", {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+          return span + " เหลือ " + w.left + "% · รีเซ็ต " + when;
+        }).join("\n");
+        detail.style.whiteSpace = "pre-line";
+      }
+      if (row.state === "free") value.textContent = "ฟรี";
+      else value.textContent = (estimated ? "≈ " : "") + fmtTok(tokens);
       item.append(title, value, detail);
       list.append(item);
+    }
+    const meter = card.querySelector(".apiMeter");
+    const heading = document.createElement("b");
+    heading.textContent = "โทเคน API ที่ใช้ผ่านแต้ม · " + (period === "today" ? "วันนี้" : "7 วันล่าสุด");
+    meter.replaceChildren(heading);
+    for (const entry of data.api?.[period] || []) {
+      const line = document.createElement("div");
+      const amount = document.createElement("b");
+      amount.textContent = (entry.estimated ? "≈ " : "") + entry.tokens.toLocaleString("th-TH");
+      line.append(entry.label, amount);
+      meter.append(line);
     }
     const fill = stops.length ? "conic-gradient(" + stops.join(",") + ")" : "var(--line)";
     card.style.setProperty("--ring", fill);
@@ -96,18 +120,18 @@ const paintUsage = (() => {
     draw(cards[0], data, "today");
     draw(cards[1], data, period);
     clearTimeout(resetTimer);
-    const reset = Math.min(...data.providers.filter(r => r.state === "full" && r.reset).map(r => r.reset));
+    const reset = Math.min(...data.providers.flatMap(r => [r.reset, ...(r.windows || []).map(w => w.reset)]).filter(Boolean));
     if (Number.isFinite(reset)) {
-      resetTimer = setTimeout(refresh, Math.min(2147483647, Math.max(1000, reset * 1000 - Date.now() + 250)));
+      resetTimer = setTimeout(() => refresh(popup.matches(":popover-open")), Math.min(600000, Math.max(1000, reset * 1000 - Date.now() + 250)));
     }
   }
-  async function refresh() {
+  async function refresh(limits = false) {
     try {
-      const data = await fetch("/usage", {cache:"no-store"}).then(r => r.json());
+      const data = await fetch(limits ? "/usage/limits" : "/usage", {cache:"no-store"}).then(r => r.json());
       paint(data, usageRange);
     } catch { cards[0].querySelector("small[role=status]").textContent = "ยังอ่านยอดไม่ได้"; }
   }
-  popup.addEventListener("toggle", () => { if (popup.matches(":popover-open")) refresh(); });
+  popup.addEventListener("toggle", () => { if (popup.matches(":popover-open")) refresh(true); });
   refresh();
 
   // ถามแค่ครั้งที่กำลังส่งจากหน้าต่างนี้ อีกหน้าต่างไม่แย่งคำตอบ

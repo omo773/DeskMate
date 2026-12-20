@@ -52,6 +52,7 @@ function showKeyState(box, saved) {
   box.querySelector("[role=status]").textContent = saved ? "บันทึกกุญแจแล้ว" : "ยังไม่ได้ใส่กุญแจ";
   box.querySelector(".ghost").hidden = !saved;
 }
+setupKeyBox(brainList.querySelector('[data-key="openai"]'), "OpenAI", "https://platform.openai.com/api-keys");
 setupKeyBox(brainList.querySelector('[data-key="claude"]'), "Claude", "https://console.anthropic.com");
 setupKeyBox(brainList.querySelector('[data-key="gemini"]'), "Gemini", "https://aistudio.google.com/apikey");
 
@@ -74,7 +75,7 @@ function renderProviders(d) {
         <span><b>${escHtml(b.label)}</b><small>${escHtml(b.note)}</small></span>
       </button>`).join("");
     const box = section.querySelector("[data-key]");
-    if (box) showKeyState(box, d.keys[group]);
+    if (box) showKeyState(box, d.keys[box.dataset.key]);
   }
   lastBrain = d.current;
 }
@@ -157,7 +158,7 @@ async function loadBrains() {
   document.getElementById("brainName2").textContent = "ตอนนี้: " + d.current_label;
   document.getElementById("currentBrain").textContent = "ตอนนี้: " + d.current_label;
   renderProviders(d);
-  document.getElementById("transBrain").innerHTML = d.brains.filter(b => !b.id.startsWith("chatgpt:")).map(b =>
+  document.getElementById("transBrain").innerHTML = d.brains.filter(b => !b.id.startsWith("chatgpt:") && !b.id.startsWith("openai:")).map(b =>
     `<option value="${escHtml(b.id)}" ${b.id === d.translate_brain ? "selected" : ""}>${esc(b.label)}</option>`).join("");
   const pet = await fetch("/pet").then(r => r.json());
   document.getElementById("noGodot").hidden = pet.godot;

@@ -133,7 +133,7 @@ let usageRange = "today";
 const fmtTok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + " ล้าน" : n >= 1000 ? (n / 1000).toFixed(1) + " พัน" : String(n);
 async function loadUsage() {
   let u;
-  try { u = await fetch("/usage").then(r => r.json()); } catch { return; }
+  try { u = await fetch("/usage/limits").then(r => r.json()); } catch { return; }
   paintUsage(u, usageRange);
   const rows = u[usageRange] || [];
   document.getElementById("usageWhen").textContent = usageRange === "today" ? "วันนี้" : "7 วันล่าสุด";

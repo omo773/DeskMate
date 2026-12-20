@@ -50,3 +50,6 @@ header #usageButton {
 .quotaItem[data-state=full] small::before { background: #ef5555; }
 #quotaAsk::backdrop { background: #14192399; }
 #quotaAsk button:last-child { background: var(--accent); color: var(--bg); }
+
+.apiMeter { padding: 10px 0; margin-bottom: 10px; border-block: 1px solid var(--line); }
+.apiMeter div { display:flex; justify-content:space-between; margin-top:5px; font-variant-numeric:tabular-nums; }

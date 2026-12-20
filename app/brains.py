@@ -36,7 +36,8 @@ GEMINI_MODELS = [
     ("gemini-3.1-pro-preview", "Gemini 3.1 Pro", "ฉลาดที่สุด ต้องเปิดจ่ายเงินก่อน (ไม่มีแบบฟรี)"),
 ]
 # ช่องเก็บกุญแจแต่ละค่ายใน demak_secrets.json
-KEY_NAMES = {"claude": "anthropic_api_key", "gemini": "gemini_api_key"}
+OPENAI_MODELS = {"gpt-5.4-mini": "GPT-5.4 mini", "gpt-5.4": "GPT-5.4"}
+KEY_NAMES = {"openai": "openai_api_key", "claude": "anthropic_api_key", "gemini": "gemini_api_key"}
 # รุ่นที่รองรับ "สมองสำรอง": ถ้า Claude ปฏิเสธจะตอบด้วยเหตุผลด้านความปลอดภัย ระบบของ Anthropic จะลองรุ่นอื่นให้เอง
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5"}
 
@@ -94,6 +95,8 @@ def label(brain_id: str) -> str:
     kind, _, name = brain_id.partition(":")
     if kind == "builtin":
         return engine.MODELS.get(name, engine.MODELS[engine.DEFAULT])["label"]
+    if kind == "openai":
+        return OPENAI_MODELS.get(name, name) + " (OpenAI API)"
     if kind == "claude":
         return next((l for m, l, _ in CLAUDE_MODELS if m == name), name) + " (API)"
     if kind == "gemini":
@@ -240,12 +243,16 @@ def list_brains() -> list[dict]:
     for model, name, note in GEMINI_MODELS:
         if has_key("gemini") or current() == f"gemini:{model}":
             out.append({"id": f"gemini:{model}", "label": name + " (API)", "kind": "gemini", "note": note + " · ใช้กุญแจ Gemini"})
+    if has_key("openai"):
+        for model in OPENAI_MODELS:
+            out.append({"id": "openai:" + model, "label": label("openai:" + model), "kind": "cloud",
+                        "note": "แชทและดูรูป · คิดค่าบริการ API แยกจาก ChatGPT"})
     for b in out:  # 🗂️ กลุ่มตามค่าย ให้หน้าเลือกสมองพับเป็นหมวด ไม่ยาวเป็นหางว่าว
         b["group"] = GROUPS.get(b["id"].partition(":")[0], "other")
     return out
 
 
-GROUPS = {"builtin": "local", "ollama": "local", "claude": "claude", "claudecode": "claude",
+GROUPS = {"openai": "chatgpt", "builtin": "local", "ollama": "local", "claude": "claude", "claudecode": "claude",
           "codex": "chatgpt", "chatgpt": "chatgpt", "gemini": "gemini", "geminicli": "gemini", "antigravity": "gemini"}
 
 
@@ -316,6 +323,9 @@ def _claude_code(system, history, model, images=None):
                 except ValueError:
                     continue
                 kind = m.get("type")
+                if kind == "rate_limit_event":
+                    import usage
+                    usage.observe_limits("claudecode", m)
                 if kind == "stream_event":
                     e = m.get("event", {})
                     d = e.get("delta", {})
@@ -444,6 +454,9 @@ def _codex(system, history, model="", images=None):
             m = json.loads(line)
         except ValueError:
             continue
+        if m.get("rate_limits"):
+            import usage
+            usage.observe_limits("codex", m)
         item = m.get("item") or {}
         if m.get("type") == "item.completed" and item.get("type") == "agent_message" and item.get("text"):
             texts.append(item["text"])
@@ -686,6 +699,8 @@ def _route(system: str, history: list[dict], brain_id: str | None = None, images
             raise BrainError(str(e)) from e
     elif kind == "claude":
         yield from _claude(system, history, name, images)
+    elif kind == "openai":
+        yield from _openai(system, history, name, images)
     elif kind == "gemini":
         yield from _gemini(system, history, name, images)
     elif kind == "geminicli":
@@ -742,6 +757,52 @@ def _ollama(system, history, model, images=None):
         raise BrainError(f"Ollama ตอบกลับว่า: {e.error}") from e
     except ConnectionError as e:
         raise BrainError("เชื่อมต่อ Ollama ไม่ได้ เปิดโปรแกรม Ollama ก่อนนะคะ") from e
+
+
+
+def _openai(system, history, model, images=None):
+    import base64
+    import httpx
+    key = _read(SECRETS_FILE).get(KEY_NAMES["openai"])
+    if not key or model not in OPENAI_MODELS:
+        raise BrainError("ตรวจรุ่นและกุญแจ OpenAI ในหน้าเลือกสมอง")
+    messages = [{"role": m["role"], "content": str(m["content"])} for m in history]
+    if images:
+        if not messages or messages[-1]["role"] != "user":
+            raise BrainError("กรุณาแนบรูปพร้อมคำถาม")
+        parts = [{"type": "input_text", "text": messages[-1]["content"]}]
+        for png in images:
+            parts.append({"type": "input_image", "image_url": "data:image/png;base64," + base64.b64encode(png).decode()})
+        messages[-1]["content"] = parts
+    body = dict(model=model, instructions=system, input=messages, store=False, stream=True)
+    try:
+        with httpx.stream("POST", "https://api.openai.com/v1/responses", json=body,
+                          headers={"Authorization": "Bearer " + key}, timeout=120) as response:
+            if response.status_code != 200:
+                raise BrainError({401:"ตรวจสอบกุญแจ OpenAI", 403:"บัญชีไม่มีสิทธิ์ใช้รุ่นนี้",
+                                  429:"OpenAI API จำกัดการใช้งาน ตรวจเครดิตหรือรอสักครู่"}.get(
+                                      response.status_code, "OpenAI API ตอบไม่ได้ กรุณาลองอีกครั้ง"))
+            sent = False
+            for line in response.iter_lines():
+                if not line.startswith("data:"):
+                    continue
+                event = json.loads(line[5:])
+                kind = event.get("type")
+                if kind in ("response.output_text.delta", "response.refusal.delta") and event.get("delta"):
+                    sent = True
+                    yield event["delta"]
+                elif kind == "response.completed":
+                    u = event["response"].get("usage") or {}
+                    if "input_tokens" in u and "output_tokens" in u:
+                        _exact(u["input_tokens"], u["output_tokens"])
+                    if sent:
+                        return
+                    break
+                elif kind in ("error", "response.failed", "response.incomplete"):
+                    break
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        raise BrainError("เชื่อมต่อ OpenAI API ไม่สำเร็จ ตรวจเครือข่ายและกุญแจ") from None
+    raise BrainError("OpenAI API ส่งคำตอบไม่ครบ กรุณาลองอีกครั้ง")
 
 
 def _gemini(system, history, model, images=None):

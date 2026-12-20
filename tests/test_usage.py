@@ -17,6 +17,7 @@ class QuotaTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.enterContext(patch.object(usage, "USAGE_FILE", Path(directory.name) / "usage.json"))
+        self.enterContext(patch.object(usage, "_limits", {}))
         self.calls = []
         self.backup = "antigravity:auto"
         self.error = "โควตา Claude Code เต็มชั่วคราว"
@@ -116,3 +117,43 @@ class QuotaTest(unittest.TestCase):
         with self.assertRaises(brains.BrainError):
             self.ask()
         self.assertEqual(self.calls, ["primary"] * 4)
+
+    def test_login_limits_expire(self):
+        now = int(time.time())
+        usage.observe_limits("claudecode", {"rate_limit_info":{"unifiedWindows":{
+            "five_hour":{"utilization":0.32, "resetsAt":now+50},
+            "seven_day":{"utilization":1, "resetsAt":now+30}}}})
+        usage.observe_limits("codex", {"rate_limits":{"primary":{
+            "usedPercent":41, "windowDurationMins":300, "resetsAt":now+60}}})
+        self.assertEqual(self.status()["codex"]["windows"][0]["left"],59)
+        self.assertEqual(self.status()["claudecode"]["state"], "full")
+        with patch.object(usage.time, "time", return_value=now+40):
+            self.assertEqual(self.status()["claudecode"]["windows"][0]["left"],68)
+        with patch.object(usage.time, "time", return_value=now+70):
+            self.assertEqual(self.status()["codex"]["windows"], [])
+
+    def test_openai_image_and_billing(self):
+        import httpx
+        self.enterContext(patch.object(brains, "SECRETS_FILE", usage.USAGE_FILE.with_name("mock.json")))
+        brains.set_key("fake", "openai")
+        lines = ['data: {"type":"response.output_text.delta","delta":"ok"}',
+                 'data: {"type":"response.completed","response":{"usage":{"input_tokens":15,"output_tokens":5}}}']
+        with patch.object(httpx, "stream") as stream:
+            response = stream.return_value.__enter__.return_value
+            response.status_code = 200
+            response.iter_lines.return_value = lines
+            self.assertEqual(self.ask("openai:gpt-5.4-mini", [b"sample"]), "ok")
+            body = stream.call_args.kwargs["json"]
+            self.assertFalse(body["store"])
+            self.assertEqual(body["input"][-1]["content"][-1]["type"], "input_image")
+            response.status_code = 401
+            with self.assertRaises(brains.BrainError):
+                self.ask("openai:gpt-5.4")
+        usage.record("codex:a", 30, 12, True)
+        usage.record("claude:a", 2, 3, True)
+        usage.record("gemini:b", 1, 2, False)
+        totals = usage.summary()["api"]
+        for period in ("today","week"):
+            self.assertEqual([r["tokens"] for r in totals[period]], [20,5,3])
+        brains.set_key("", "openai")
+        self.assertFalse(brains.has_key("openai"))

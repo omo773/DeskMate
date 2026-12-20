@@ -98,6 +98,8 @@ def _mark(kind, error=None):
             data = _read()
             quotas = data.setdefault("quota", {})
             if error:
+                if kind == "codex":
+                    _limits.pop(kind, None)
                 quotas[kind] = {"full": True, "reset": _reset_at(error)}
             elif kind in quotas:
                 del quotas[kind]
@@ -230,6 +232,82 @@ def connect(router):
             setattr(router, attr, wrapped)
 
 
+
+API_NAMES = {"openai": "OpenAI", "claude": "Claude", "gemini": "Gemini"}
+_limits = {}
+_last_query = -100.0
+
+
+def observe_limits(kind, event):
+    """เก็บเฉพาะข้อมูลรอบโควตาที่ค่ายส่งมา ในหน่วยความจำระหว่างเปิดแอป"""
+    try:
+        info = event.get("rate_limit_info") or {}
+        windows = info.get("unifiedWindows") or info.get("unified_windows") or event.get("rate_limits") or {}
+        rows = []
+        for key, w in windows.items():
+            if not isinstance(w, dict):
+                continue
+            minutes = w.get("windowDurationMins", w.get("window_minutes", {"five_hour":300, "seven_day":10080}.get(key)))
+            used = w.get("usedPercent", w.get("used_percent"))
+            if used is None and "utilization" in w:
+                used = float(w["utilization"]) * 100
+            end = w.get("resetsAt") or w.get("resets_at")
+            if not minutes or used is None or not end:
+                continue
+            end = int(end)
+            if end > 10**12:
+                end //= 1000
+            if time.time() < end < 10**10 and 0 <= float(used) <= 100:
+                rows.append(dict(minutes=int(minutes), left=round(100-float(used), 2), reset=end))
+        if rows:
+            with _lock:
+                _limits[kind] = (time.time(), rows)
+    except (AttributeError, ValueError, TypeError, OverflowError):
+        return
+
+
+def refresh_codex(exe):
+    """ถาม CLI ที่เชื่อมไว้เมื่อเปิดมิเตอร์ ไม่อ่านประวัติแชทหรือไฟล์บัญชี"""
+    import subprocess
+    global _last_query
+    with _lock:
+        if not exe or time.monotonic() - _last_query < 60:
+            return
+        _last_query = time.monotonic()
+    init = {"method":"initialize","id":1,"params":{"clientInfo":{"name":"deskmate","version":"1.0"}}}
+    request = {"method":"account/rateLimits/read","id":2,"params":{}}
+    try:
+        with subprocess.Popen([exe, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as proc:
+            timer = threading.Timer(8, proc.kill)
+            timer.start()
+            try:
+                proc.stdin.write(json.dumps(init) + "\n")
+                proc.stdin.flush()
+                for line in proc.stdout:
+                    msg = json.loads(line)
+                    if msg.get("id") == 1:
+                        if "error" in msg:
+                            break
+                        proc.stdin.write('{"method":"initialized"}\n' + json.dumps(request) + "\n")
+                        proc.stdin.flush()
+                    elif msg.get("id") == 2:
+                        limits = (msg.get("result") or {}).get("rateLimits")
+                        if limits:
+                            observe_limits("codex", {"rate_limits": limits})
+                            rows = _limits.get("codex", (0, []))[1]
+                            if rows and all(w["left"] > 0 for w in rows) and not _quota(_read(), "codex").get("reset"):
+                                _mark("codex")
+                        break
+            finally:
+                timer.cancel()
+                if proc.poll() is None:
+                    proc.terminate()
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
 def summary(label=lambda b: b, ready=lambda k: False) -> dict:
     """วันนี้ + 7 วันล่าสุด แยกตามสมอง สำหรับหน้า ⚙️"""
     data = _read()
@@ -255,9 +333,26 @@ def summary(label=lambda b: b, ready=lambda k: False) -> dict:
         available = kind == "local" or ready(kind)
         state = "free" if kind == "local" else "full" if q.get("full") else "ready" if available else "off"
         item = {"id": kind, "label": title, "state": state, "reset": q.get("reset")}
+        observed, windows = _limits.get(kind, (0, []))
+        now = time.time()
+        item["windows"] = [w for w in windows if w["reset"] > now] if available and now-observed < 600 else []
+        empty = [w["reset"] for w in item["windows"] if w["left"] == 0]
+        if empty:
+            item.update(state="full", reset=max(empty))
+        elif state == "full" and item["windows"] and not q.get("reset") and kind == "codex":
+            item.update(state="ready", reset=None)
+        elif state == "full":
+            item["windows"] = []
         for period in ("today", "week"):
             group = [r for r in result[period] if ("local" if r["free"] else r["id"].partition(":")[0]) == kind]
             item[period] = {"tokens": sum(r["in"] + r["out"] for r in group),
                             "estimated": any(r["estimated"] for r in group)}
         providers.append(item)
-    return {**result, "providers": providers}
+    api = {}
+    for period in ("today", "week"):
+        api[period] = []
+        for kind, title in API_NAMES.items():
+            rows_for_kind = [r for r in result[period] if r["id"].startswith(kind + ":")]
+            api[period].append(dict(label=title, tokens=sum(r["in"] + r["out"] for r in rows_for_kind),
+                                    estimated=any(r["estimated"] for r in rows_for_kind)))
+    return {**result, "providers": providers, "api": api}
